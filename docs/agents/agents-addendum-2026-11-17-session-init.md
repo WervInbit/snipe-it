@@ -213,3 +213,22 @@
 - PHP/Blade parser: 41 changed files parsed, zero failures. `git diff --check`
   has no errors. Ephemeral Passport keys and generated test uploads were
   removed after the run.
+## Combined Repository Reconciliation
+
+- The qualified legacy feature is committed in three scoped changes:
+  `f307df415d`, `da9a13d3bb`, and `2e48e63517`. The clean guide checkpoint was
+  then transplanted in four commits ending at `057296d9f6`.
+- Conflict resolution preserved the legacy, mobile/history, printer, CUPS, and
+  manual workstreams together. One stale guide-side RAM-speed investigation
+  entry was omitted because the repository's production record proves that
+  correction complete.
+- The combined guide gate initially exposed worktree-only CRLF conversion in
+  the two locked baseline SVGs. Refreshing those files from their identical Git
+  blobs under the committed `-text` policy restored the expected checksums; no
+  tracked content changed.
+- Final combined verification: `npm test` passes the registry and package
+  verifier, and `npm audit --audit-level=high` reports zero vulnerabilities.
+  The previously completed PHP evidence remains 2,290 tests / 11,316
+  assertions with four expected environment skips and zero failures.
+- Worktree and index are clean. No push, immutable build, production deploy,
+  database write, NAS change, printer/CUPS operation, or NUC access occurred.
