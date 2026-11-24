@@ -199,14 +199,14 @@ class AssetsController extends Controller
         $asset = null;
         $qr = app(QrLabelService::class);
         $rowKeys = array_unique(array_merge(array_keys($requestedTags), array_keys($serials))) ?: [1];
-        $legacyItemIds = array_values($request->input('legacy_profile_item_ids', []));
-        $usesLegacyEvidence = $legacyItemIds !== [];
+        $legacyProfileIds = array_values($request->input('legacy_profile_ids', []));
+        $usesLegacyEvidence = $legacyProfileIds !== [];
 
         if ($usesLegacyEvidence) {
             Gate::authorize('tests.manage_legacy_evidence');
             if (count($rowKeys) !== 1) {
                 throw ValidationException::withMessages([
-                    'legacy_profile_item_ids' => trans('tests.legacy_single_asset_only'),
+                    'legacy_profile_ids' => trans('tests.legacy_single_asset_only'),
                 ]);
             }
             DB::beginTransaction();
@@ -321,9 +321,9 @@ class AssetsController extends Controller
                 }
 
                 if ($usesLegacyEvidence) {
-                    $legacyAttestations->createForNewAsset(
+                    $legacyAttestations->createForNewAssetProfiles(
                         $asset,
-                        $legacyItemIds,
+                        $legacyProfileIds,
                         (string) $request->input('legacy_source_note'),
                         $request->input('legacy_source_tested_at'),
                         $request->user()

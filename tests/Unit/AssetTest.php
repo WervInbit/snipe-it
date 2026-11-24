@@ -218,7 +218,7 @@ class AssetTest extends TestCase
         $asset = Asset::factory()->for($model, 'model')->create(['image' => 'asset-image.jpg']);
 
         $this->assertEquals(
-            "{$urlBase}/assets/asset-image.jpg",
+            "{$urlBase}/models/asset-model-image.jpg",
             $asset->getImageUrl()
         );
 
@@ -248,7 +248,7 @@ class AssetTest extends TestCase
         $this->assertFalse($asset->refresh()->getImageUrl());
     }
 
-    public function testGetImageUrlPrefersModelNumberDefaultWhenOverrideDisabled()
+    public function testGetImageUrlAlwaysPrefersModelNumberDefaultOverLegacyAssetImage()
     {
         $urlBase = config('filesystems.disks.public.url');
 
@@ -276,7 +276,7 @@ class AssetTest extends TestCase
         $asset->update(['image_override_enabled' => true]);
 
         $this->assertEquals(
-            "{$urlBase}/assets/asset-image.jpg",
+            "{$urlBase}/model_numbers/{$primaryNumber->id}/default-front.jpg",
             $asset->fresh()->getImageUrl()
         );
     }

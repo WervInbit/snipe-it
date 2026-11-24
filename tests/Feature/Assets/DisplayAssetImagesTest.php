@@ -3,6 +3,7 @@
 namespace Tests\Feature\Assets;
 
 use App\Models\Asset;
+use App\Models\ModelNumberImage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +40,26 @@ class DisplayAssetImagesTest extends TestCase
         $this->actingAs($user)
             ->get(route('hardware.show', $asset))
             ->assertSee(trans('general.no_asset_images'));
+    }
+
+    public function test_model_number_product_image_displays_without_asset_or_model_image(): void
+    {
+        $asset = Asset::factory()->create([
+            'image' => null,
+            'image_override_enabled' => true,
+        ]);
+        $modelNumberImage = ModelNumberImage::create([
+            'model_number_id' => $asset->model_number_id,
+            'file_path' => 'model_numbers/'.$asset->model_number_id.'/front.jpg',
+            'caption' => 'Product front',
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.show', $asset))
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($modelNumberImage->file_path), false)
+            ->assertDontSee(trans('general.cover_image_notice'));
     }
 
     public function test_refurbisher_cannot_see_delete_button(): void

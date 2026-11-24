@@ -507,6 +507,13 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
             ]
         )->name('api.assets.latest-test-summary');
 
+        Route::get('{asset}/history',
+            [
+                Api\ReportsController::class,
+                'assetHistory'
+            ]
+        )->name('api.assets.history');
+
         Route::get('{asset}/images',
             [
                 Api\AssetsController::class,

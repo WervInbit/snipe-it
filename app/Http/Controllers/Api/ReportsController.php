@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Transformers\ActionlogsTransformer;
 use App\Models\Actionlog;
+use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Setting;
 use Illuminate\Http\Request;
@@ -22,6 +23,24 @@ class ReportsController extends Controller
     {
         $this->authorize('activity.view');
 
+        return $this->activityResponse($request);
+    }
+
+    /**
+     * Return activity for one asset without granting access to the global
+     * activity report. The asset policy keeps company and ordinary view
+     * boundaries intact for operational roles.
+     */
+    public function assetHistory(Request $request, Asset $asset): JsonResponse | array
+    {
+        $this->authorize('view', $asset);
+
+        return $this->activityResponse($request, $asset);
+    }
+
+    private function activityResponse(Request $request, ?Asset $asset = null): JsonResponse | array
+    {
+
         $actionlogs = Actionlog::with('item', 'adminuser', 'target', 'location');
 
 
@@ -34,7 +53,17 @@ class ReportsController extends Controller
                 ->where('target_type', '=', 'App\\Models\\'.ucwords($request->input('target_type')));
         }
 
-        if (($request->filled('item_type')) && ($request->filled('item_id'))) {
+        if ($asset) {
+            $actionlogs = $actionlogs->where(function ($query) use ($asset) {
+                $query->where(function ($itemQuery) use ($asset) {
+                    $itemQuery->where('item_id', $asset->id)
+                        ->where('item_type', Asset::class);
+                })->orWhere(function ($targetQuery) use ($asset) {
+                    $targetQuery->where('target_id', $asset->id)
+                        ->where('target_type', Asset::class);
+                });
+            });
+        } elseif (($request->filled('item_type')) && ($request->filled('item_id'))) {
             $actionlogs = $actionlogs->where(function($query) use ($request)
             {
                 $query->where('item_id', '=', $request->input('item_id'))

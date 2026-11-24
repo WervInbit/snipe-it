@@ -317,8 +317,6 @@ class TestResultController extends Controller
 
         $request->validate([
             'caption' => ['nullable', 'string', 'max:255'],
-            'enable_override' => ['nullable', 'boolean'],
-            'make_cover' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
@@ -340,15 +338,9 @@ class TestResultController extends Controller
 
         try {
             DB::transaction(function () use ($request, $asset, $photo, $targetPath, $caption, &$assetImage) {
-                $makeCover = $request->boolean('make_cover', true);
-                if ($makeCover) {
-                    $asset->images()->increment('sort_order');
-                    $sortOrder = 0;
-                } else {
-                    $sortOrder = $request->filled('sort_order')
-                        ? (int) $request->input('sort_order')
-                        : ((int) $asset->images()->max('sort_order') + 1);
-                }
+                $sortOrder = $request->filled('sort_order')
+                    ? (int) $request->input('sort_order')
+                    : ((int) $asset->images()->max('sort_order') + 1);
 
                 $assetImage = $asset->images()->create([
                     'file_path' => $targetPath,
@@ -358,11 +350,6 @@ class TestResultController extends Controller
                     'source_photo_id' => $photo->id,
                 ]);
 
-                if ($request->boolean('enable_override', true)) {
-                    $asset->image = Str::after($targetPath, 'assets/');
-                    $asset->image_override_enabled = true;
-                    $asset->save();
-                }
             });
         } catch (Throwable $exception) {
             Storage::disk('public')->delete($targetPath);
@@ -377,7 +364,7 @@ class TestResultController extends Controller
                 'sort_order' => (int) $assetImage->sort_order,
                 'source' => $assetImage->source,
             ],
-            'image_override_enabled' => (bool) $asset->fresh()->image_override_enabled,
+            'image_override_enabled' => false,
         ]);
     }
 

@@ -351,7 +351,7 @@ class LegacyWorkflowAttestationTest extends TestCase
         $this->actingAs($allowed)->get(route('hardware.legacy-workflow-items', [
             'model_id' => $model->id,
             'model_number_id' => $modelNumber->id,
-        ]))->assertOk()->assertSee('legacy_profile_item_ids[]', false);
+        ]))->assertOk()->assertSee('legacy_profile_ids[]', false);
     }
 
     public function test_create_form_offers_one_all_applicable_legacy_checkbox_and_an_optional_note(): void
@@ -361,10 +361,40 @@ class LegacyWorkflowAttestationTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('id="legacy_select_all"', false);
+        $response->assertDontSee('id="legacy_select_all" disabled', false);
         $response->assertSee(trans('tests.legacy_select_all'));
         $response->assertSee(trans('tests.legacy_source_note_help'));
         $response->assertSee('$selectAll.on(\'change\'', false);
-        $response->assertSee(".prop('checked', this.checked)", false);
+        $response->assertSee(".js-legacy-workflow-profile", false);
+        $response->assertDontSee('.js-legacy-workflow-item', false);
+        $response->assertDontSee('.js-legacy-profile-toggle', false);
+        $response->assertSee('selectAllRequested = this.checked', false);
+        $response->assertSee('model-selection:changed.legacy-evidence', false);
+        $response->assertSee('$modelSelect.data(\'selected-model-number-id\')', false);
+    }
+
+    public function test_legacy_options_show_only_overarching_workflows_and_hide_internal_steps(): void
+    {
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        [$profile, $requiredItem, $optionalItem] = $this->profileWithItems('Full diagnostics', 2);
+        $optionalItem->update(['is_required' => false]);
+
+        $response = $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.legacy-workflow-items', [
+                'model_id' => $model->id,
+                'model_number_id' => $modelNumber->id,
+            ]));
+
+        $response->assertOk();
+        $response->assertSee('class="js-legacy-workflow-profile"', false);
+        $response->assertSee(trans('tests.legacy_select_profile', ['profile' => $profile->name]));
+        $response->assertSee('value="'.$profile->id.'"', false);
+        $response->assertSee(trans('tests.legacy_profile_steps_included', ['count' => 2]));
+        $response->assertDontSee($requiredItem->item->name);
+        $response->assertDontSee($optionalItem->item->name);
+        $response->assertDontSee('legacy_profile_item_ids[]', false);
+        $this->assertSame(1, substr_count($response->getContent(), 'name="legacy_profile_ids[]"'));
     }
 
     public function test_latest_summary_exposes_active_and_stale_legacy_evidence(): void
@@ -498,7 +528,7 @@ class LegacyWorkflowAttestationTest extends TestCase
     {
         $model = AssetModel::factory()->create();
         $modelNumber = $model->ensurePrimaryModelNumber();
-        [, $profileItem] = $this->profileWithItems('Diagnostics', 1);
+        [$profile, $profileItem, $secondProfileItem] = $this->profileWithItems('Diagnostics', 2);
         $actor = User::factory()->superuser()->create();
         $labels = Mockery::mock(QrLabelService::class);
         $labels->shouldReceive('generate')->once()->with(Mockery::on(
@@ -512,7 +542,7 @@ class LegacyWorkflowAttestationTest extends TestCase
             'model_id' => $model->id,
             'model_number_id' => $modelNumber->id,
             'status_id' => Statuslabel::factory()->create()->id,
-            'legacy_profile_item_ids' => [$profileItem->id],
+            'legacy_profile_ids' => [$profile->id],
             'legacy_source_tested_at' => '2026-01-05',
         ]);
 
@@ -523,6 +553,12 @@ class LegacyWorkflowAttestationTest extends TestCase
             'workflow_profile_item_id' => $profileItem->id,
             'source_note' => '',
         ]);
+        $this->assertDatabaseHas('workflow_legacy_attestations', [
+            'asset_id' => $asset->id,
+            'workflow_profile_item_id' => $secondProfileItem->id,
+            'source_note' => '',
+        ]);
+        $this->assertSame(2, WorkflowLegacyAttestation::query()->where('asset_id', $asset->id)->count());
         $this->assertDatabaseMissing('workflow_runs', ['asset_id' => $asset->id]);
         $this->assertDatabaseCount('workflow_results', 0);
     }
@@ -542,14 +578,37 @@ class LegacyWorkflowAttestationTest extends TestCase
                 'model_id' => $model->id,
                 'model_number_id' => $modelNumber->id,
                 'status_id' => Statuslabel::factory()->create()->id,
-                'legacy_profile_item_ids' => [$profileItem->id],
+                'legacy_profile_ids' => [$profile->id],
                 'legacy_source_note' => 'This stale selection must not persist.',
+            ])
+            ->assertRedirect(route('hardware.create'))
+            ->assertSessionHasErrors('legacy_profile_ids');
+
+        $this->assertSame($before, Asset::query()->count());
+        $this->assertDatabaseMissing('assets', ['asset_tag' => 'LEGACY-ROLLBACK']);
+        $this->assertDatabaseCount('workflow_legacy_attestations', 0);
+    }
+
+    public function test_web_creation_rejects_individual_legacy_test_selection(): void
+    {
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        [, $profileItem] = $this->profileWithItems('Diagnostics', 1);
+        $before = Asset::query()->count();
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->from(route('hardware.create'))
+            ->post(route('hardware.store'), [
+                'asset_tags' => [1 => 'LEGACY-ITEM-NOT-ALLOWED'],
+                'model_id' => $model->id,
+                'model_number_id' => $modelNumber->id,
+                'status_id' => Statuslabel::factory()->create()->id,
+                'legacy_profile_item_ids' => [$profileItem->id],
             ])
             ->assertRedirect(route('hardware.create'))
             ->assertSessionHasErrors('legacy_profile_item_ids');
 
         $this->assertSame($before, Asset::query()->count());
-        $this->assertDatabaseMissing('assets', ['asset_tag' => 'LEGACY-ROLLBACK']);
         $this->assertDatabaseCount('workflow_legacy_attestations', 0);
     }
 

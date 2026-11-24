@@ -999,7 +999,27 @@ are unchanged by this manual pass.
   Asset-page dialogs also recover a stale mobile body-scroll lock only after
   no modal remains visible. Physical affected-phone acceptance remains a
   release check.
-- Pre-Snipe-IT asset intake now offers one checkbox for every applicable test
-  and workflow step while retaining granular exceptions. The source note and
-  original date are optional, making serial cabinet intake possible without
-  repetitive text entry; operator identity and acceptance time remain audited.
+- Pre-Snipe-IT asset intake now offers one checkbox for every applicable
+  overarching workflow. Internal tests are intentionally hidden: selecting a
+  workflow records all of its currently applicable required and optional steps
+  as legacy evidence. The source note and original date are optional, making
+  serial cabinet intake possible without repetitive text entry; operator
+  identity and acceptance time remain audited.
+- The legacy `All` control covers every applicable workflow. Individual
+  workflow controls support partial cabinet histories, but individual internal
+  test exceptions cannot be submitted; selected workflows are expanded and
+  revalidated on the server. The corrected legacy/create/API boundary passes
+  63 focused tests / 336 assertions.
+  It is immediately tappable on mobile, remembers selection while options load,
+  and follows the model selector's explicit model-number events instead of
+  waiting on a fragile generic change sequence.
+- Operational users may load activity for an asset they can view without
+  receiving access to the global activity report. Status events also have a
+  quick detail-page drawer, and status-note inputs appear only for a newly
+  selected status configured to require one.
+- Product images now resolve from model number, model, then category. Asset
+  uploads and promoted test photos remain condition/evidence gallery records
+  and no longer override product presentation.
+- Asset-list serialization no longer recalculates full workflow definitions per
+  row. On the 14-row dev dataset the measured path fell from about 10 seconds
+  and 14,293 queries to about 0.2 seconds and 38 queries.

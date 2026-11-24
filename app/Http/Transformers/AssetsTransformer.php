@@ -19,30 +19,42 @@ class AssetsTransformer
     {
         $array = [];
         foreach ($assets as $asset) {
-            $array[] = self::transformAsset($asset);
+            // List responses already carry persisted readiness and aggregate
+            // counts. Recomputing the complete workflow definition here made
+            // one page execute thousands of queries. Exact, current evidence
+            // remains available through the single-asset summary endpoint.
+            $array[] = self::transformAsset($asset, self::cachedWorkflowState($asset));
         }
 
         return (new DatatablesTransformer)->transformDatatables($array, $total);
     }
 
-    public function transformAsset(Asset $asset)
+    /**
+     * @param array{completed_ok:bool,status:string}|null $workflowState
+     */
+    public function transformAsset(Asset $asset, ?array $workflowState = null)
     {
         // This uses the getSettings() method so we're pulling from the cache versus querying the settings on single asset
         $setting = Setting::getSettings();
 
         $testRunsCount = (int) ($asset->test_runs_count ?? 0);
-        $testSummary = $asset->latestTestIssueSummary();
-        $liveTestsCompletedOk = !$testSummary['missing_run']
-            && $testSummary['failed']->isEmpty()
-            && $testSummary['incomplete']->isEmpty();
-        $testWorkflowStatus = match (true) {
-            !$liveTestsCompletedOk && $testSummary['failed']->isNotEmpty() => 'attention',
-            !$liveTestsCompletedOk && $testRunsCount > 0 => 'attention',
-            !$liveTestsCompletedOk => 'missing',
-            ($testSummary['evidence_basis'] ?? null) === 'legacy' => 'legacy',
-            ($testSummary['evidence_basis'] ?? null) === 'mixed' => 'mixed',
-            default => 'ok',
-        };
+        if ($workflowState === null) {
+            $testSummary = $asset->latestTestIssueSummary();
+            $liveTestsCompletedOk = !$testSummary['missing_run']
+                && $testSummary['failed']->isEmpty()
+                && $testSummary['incomplete']->isEmpty();
+            $testWorkflowStatus = match (true) {
+                !$liveTestsCompletedOk && $testSummary['failed']->isNotEmpty() => 'attention',
+                !$liveTestsCompletedOk && $testRunsCount > 0 => 'attention',
+                !$liveTestsCompletedOk => 'missing',
+                ($testSummary['evidence_basis'] ?? null) === 'legacy' => 'legacy',
+                ($testSummary['evidence_basis'] ?? null) === 'mixed' => 'mixed',
+                default => 'ok',
+            };
+        } else {
+            $liveTestsCompletedOk = $workflowState['completed_ok'];
+            $testWorkflowStatus = $workflowState['status'];
+        }
 
         $array = [
             'id' => (int) $asset->id,
@@ -215,6 +227,33 @@ class AssetsTransformer
         $array += $permissions_array;
 
         return $array;
+    }
+
+    /**
+     * Resolve the compact list badge from fields maintained whenever workflow
+     * results, legacy attestations, or the selected model change.
+     *
+     * @return array{completed_ok:bool,status:string}
+     */
+    private static function cachedWorkflowState(Asset $asset): array
+    {
+        $completed = (bool) $asset->getAttribute('tests_completed_ok');
+        $runCount = (int) ($asset->test_runs_count ?? 0);
+        $legacyCount = (int) ($asset->legacy_evidence_active_count ?? 0);
+        $failedCount = (int) ($asset->latest_tests_failed ?? 0);
+
+        $status = match (true) {
+            !$completed && ($failedCount > 0 || $runCount > 0) => 'attention',
+            !$completed => 'missing',
+            $legacyCount > 0 && $runCount > 0 => 'mixed',
+            $legacyCount > 0 => 'legacy',
+            default => 'ok',
+        };
+
+        return [
+            'completed_ok' => $completed,
+            'status' => $status,
+        ];
     }
 
     public function transformAssetsDatatable($assets)

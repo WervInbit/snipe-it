@@ -261,10 +261,7 @@ class ShowAssetTest extends TestCase
     public function testHistoryRequestWaitsForTheHistoryTabAndShowsRecoverableFeedback(): void
     {
         $asset = Asset::factory()->create();
-        $historyUrl = route('api.activity.index', [
-            'item_id' => $asset->id,
-            'item_type' => 'asset',
-        ]);
+        $historyUrl = route('api.assets.history', $asset);
 
         $response = $this->actingAs(User::factory()->superuser()->create())
             ->get(route('hardware.show', $asset));
@@ -306,6 +303,10 @@ class ShowAssetTest extends TestCase
         $response->assertOk();
         $response->assertSee(route('users.show', $actor), false);
         $response->assertSee(e($actor->present()->fullName()), false);
+        $response->assertSee('id="asset-status-history-drawer"', false);
+        $response->assertSee('data-status-history-open', false);
+        $response->assertSee(trans('general.performed_by'));
+        $response->assertDontSee('general.performed_by');
     }
 
     public function testDetailPageUploadTabIsNotFloatedRight(): void

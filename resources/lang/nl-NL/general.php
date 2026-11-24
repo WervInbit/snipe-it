@@ -626,6 +626,7 @@ return [
     'user_managed_passwords_allow' => 'Gebruikers toestaan hun eigen wachtwoorden te beheren',
     'from' => 'Van',
     'by' => 'Door',
+    'performed_by' => 'Uitgevoerd door',
     'version' => 'Version',
     'build' => 'build',
     'footer_credit' => '<a target="_blank" href="https://snipeitapp.com" rel="noopener">Snipe-IT</a> is open source software, made with <i class="fa fa-heart" aria-hidden="true" style="color: #a94442; font-size: 10px" /></i><span class="sr-only">love</span> by <a href="https://bsky.app/profile/snipeitapp.com" rel="noopener">@snipeitapp.com</a>.',

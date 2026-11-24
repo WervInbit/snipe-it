@@ -38,11 +38,18 @@ class AssetImagesApiTest extends TestCase
             ->assertJsonPath('payload.images.1.caption', 'Back');
     }
 
-    public function test_asset_images_api_returns_asset_overrides_when_enabled(): void
+    public function test_asset_gallery_never_overrides_model_number_product_images(): void
     {
         $asset = Asset::factory()->create([
             'image_override_enabled' => true,
-            'image' => null,
+            'image' => 'legacy-cover.jpg',
+        ]);
+
+        ModelNumberImage::create([
+            'model_number_id' => $asset->model_number_id,
+            'file_path' => 'model_numbers/'.$asset->model_number_id.'/product.jpg',
+            'caption' => 'Product image',
+            'sort_order' => 0,
         ]);
 
         $asset->images()->create([
@@ -64,8 +71,10 @@ class AssetImagesApiTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJsonPath('payload.source', 'asset_override')
-            ->assertJsonPath('payload.images.0.caption', 'First')
-            ->assertJsonPath('payload.images.1.caption', 'Second');
+            ->assertJsonPath('payload.image_override_enabled', false)
+            ->assertJsonPath('payload.asset_gallery_count', 2)
+            ->assertJsonPath('payload.source', 'model_number_default')
+            ->assertJsonPath('payload.images.0.caption', 'Product image')
+            ->assertJsonCount(1, 'payload.images');
     }
 }

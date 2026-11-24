@@ -38,4 +38,5 @@ return array(
     'add_user_override' => 'Gebruikersuitzondering toevoegen of vervangen',
     'status_change_note' => 'Statusnotitie',
     'status_change_note_help' => 'Alleen verplicht voor statussen die zijn ingesteld met een verplichte auditnotitie.',
+    'status_change_note_required' => 'Vul een statusnotitie in voordat u opslaat.',
 );

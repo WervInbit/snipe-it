@@ -34,6 +34,10 @@
                     return true;
                 })
                 ->all();
+            $selectedStatusLabel = $statusLabelsById->get((int) $selectedStatus);
+            $statusChanging = !$item->exists || (int) $selectedStatus !== (int) $item->status_id;
+            $showStatusNote = $errors->has('status_change_note')
+                || ($statusChanging && (bool) $selectedStatusLabel?->requires_note);
         @endphp
 
         @if (session('requires_ack_failed_tests'))
@@ -68,10 +72,14 @@
             class="form-control status_id"
             style="width:100%;"
             aria-label="status_id"
+            data-current-status-id="{{ $item->exists ? $item->status_id : '' }}"
+            data-is-create="{{ $item->exists ? '0' : '1' }}"
             {{ $required ? 'required' : '' }}
         >
             @foreach($__status_options as $key => $value)
-                <option value="{{ $key }}" {{ (string) $selectedStatus === (string) $key ? 'selected' : '' }}>
+                <option value="{{ $key }}"
+                        data-requires-note="{{ (bool) optional($statusLabelsById->get((int) $key))->requires_note ? '1' : '0' }}"
+                        {{ (string) $selectedStatus === (string) $key ? 'selected' : '' }}>
                     {{ $value }}
                 </option>
             @endforeach
@@ -82,10 +90,12 @@
             <p id="selected_status_status" style="display:none;"></p>
         </div>
 
-        <label for="status_change_note" style="margin-top:10px;">{{ trans('admin/statuslabels/table.status_change_note') }}</label>
-        <textarea class="form-control" name="status_change_note" id="status_change_note" rows="3" maxlength="65535">{{ old('status_change_note') }}</textarea>
-        <p class="help-block">{{ trans('admin/statuslabels/table.status_change_note_help') }}</p>
-        {!! $errors->first('status_change_note', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+        <div id="status_change_note_group" data-requires-status-note style="display:{{ $showStatusNote ? 'block' : 'none' }}">
+            <label for="status_change_note" style="margin-top:10px;">{{ trans('admin/statuslabels/table.status_change_note') }}</label>
+            <textarea class="form-control" name="status_change_note" id="status_change_note" rows="3" maxlength="65535" {{ $showStatusNote ? '' : 'disabled' }}>{{ old('status_change_note') }}</textarea>
+            <p class="help-block">{{ trans('admin/statuslabels/table.status_change_note_help') }}</p>
+            {!! $errors->first('status_change_note', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+        </div>
     </div>
     <div class="col-md-2 col-sm-12 text-left">
         @can('create', \App\Models\Statuslabel::class)
@@ -96,3 +106,34 @@
     </div>
 
 </div>
+
+<script nonce="{{ csrf_token() }}">
+    document.addEventListener('DOMContentLoaded', function () {
+        var statusSelect = document.getElementById('status_select_id');
+        var noteGroup = document.getElementById('status_change_note_group');
+        var noteInput = document.getElementById('status_change_note');
+
+        if (!statusSelect || !noteGroup || !noteInput) {
+            return;
+        }
+
+        function syncStatusNote() {
+            var option = statusSelect.options[statusSelect.selectedIndex];
+            var isCreate = statusSelect.getAttribute('data-is-create') === '1';
+            var currentStatusId = statusSelect.getAttribute('data-current-status-id') || '';
+            var statusChanging = isCreate || String(statusSelect.value) !== String(currentStatusId);
+            var required = option
+                && option.getAttribute('data-requires-note') === '1'
+                && statusChanging;
+            noteGroup.style.display = required ? 'block' : 'none';
+            noteInput.disabled = !required;
+            noteInput.required = required;
+            if (!required) {
+                noteInput.value = '';
+            }
+        }
+
+        statusSelect.addEventListener('change', syncStatusNote);
+        syncStatusNote();
+    });
+</script>

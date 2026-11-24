@@ -51,8 +51,40 @@
 - The owner clarified that cabinet assets will still be registered one by one,
   but operators will not enter repetitive notes. The source note is now
   optional, as is the historical date.
-- The create form retains granular evidence but adds a master checkbox for all
-  workflow items applicable to the selected model/model number. Individual
-  items can still be cleared for exceptions.
+- The create form adds a master checkbox for every overarching workflow
+  applicable to the selected model/model number. Operators can select complete
+  workflows, but internal tests are deliberately not exposed as exceptions.
 - Focused legacy and adjacent asset-form coverage passes 33 tests / 180
   assertions. This remains branch-only work; production was not deployed.
+
+## Asset workflow repair continuation
+
+- Asset History now uses asset-policy authorization through a dedicated API
+  endpoint, so operational roles can inspect one visible asset without global
+  report permission. A status-history side drawer provides immediate audit
+  context from the detail status row.
+- Status-note fields are conditional on a newly selected `requires_note`
+  status. General asset notes remain separate activity/history content.
+- Create-form float clearing and field ordering were repaired. Asset-specific
+  primary product-image upload was retired; model-number/model/category images
+  own product presentation, while asset images remain an evidence gallery.
+- Asset-list workflow state uses the maintained readiness flag and existing
+  aggregate counts instead of rebuilding complete workflow definitions for
+  every row. The representative 14-row dev call now uses 38 queries and about
+  0.2 seconds instead of 14,293 queries and about 10 seconds.
+- The legacy master checkbox includes every applicable workflow. Each workflow
+  is one selectable unit; its required and optional internal steps stay hidden
+  and are expanded into audit evidence on the server.
+- Focused repair, adjacent workflow/status/image, and final legacy suites pass;
+  PHP lint, Blade compilation, and whitespace checks pass. Authenticated Senior
+  Refurbisher HTTP checks pass. Browser visual automation stopped because URL
+  policy enforcement is unavailable for the selected Windows browser, so the
+  physical-phone and operator visual checks remain open. Nothing was deployed.
+- The owner's physical mobile check then found the legacy master disabled and
+  no choices visible. The endpoint itself returned 3 profiles / 22 internal
+  items; client state was one defect, and the exposed level was also wrong. The
+  master now accepts an early tap, model selection is read from Select2 metadata
+  and hidden values, and the final UI shows only the 3 overarching workflows.
+  Checkbox rows meet a 44 px mobile target; internal steps are never submitted
+  by the browser. The corrected legacy/create/API suite passes 63 tests / 336
+  assertions, with PHP lint, Blade compilation, and whitespace checks green.

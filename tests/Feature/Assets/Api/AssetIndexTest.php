@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Statuslabel;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\TestCase;
 
@@ -77,6 +78,31 @@ class AssetIndexTest extends TestCase
             ->getJson(route('api.assets.index'))
             ->assertOk()
             ->assertJsonPath('rows.0.test_workflow_status', 'missing');
+    }
+
+    public function testAssetApiIndexDoesNotRecalculateWorkflowDefinitionsPerRow(): void
+    {
+        Asset::factory()->count(10)->create();
+        $user = User::factory()->superuser()->create();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->actingAsForApi($user)
+            ->getJson(route('api.assets.index', [
+                'sort' => 'name',
+                'order' => 'asc',
+                'offset' => 0,
+                'limit' => 20,
+            ]))
+            ->assertOk()
+            ->assertJsonCount(10, 'rows');
+
+        $this->assertLessThan(
+            250,
+            count(DB::getQueryLog()),
+            'The asset list must not resolve complete workflow definitions once per row.'
+        );
     }
 
     public function testAssetApiIndexAdheresToCompanyScoping()

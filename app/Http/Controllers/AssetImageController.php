@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -42,7 +41,6 @@ class AssetImageController extends Controller
 
         $stored = [];
         $paths = [];
-        $firstRelativePath = null;
 
         DB::beginTransaction();
 
@@ -74,24 +72,10 @@ class AssetImageController extends Controller
                     'source' => 'asset_upload',
                 ]);
 
-                if ($firstRelativePath === null) {
-                    $firstRelativePath = Str::after($path, 'assets/');
-                }
-
                 $stored[] = [
                     'id' => $image->id,
                     'url' => Storage::disk('public')->url($path),
                 ];
-            }
-
-            if (!empty($stored)) {
-                if (!$asset->image) {
-                    $asset->image = $firstRelativePath;
-                }
-                $asset->image_override_enabled = true;
-                if (! $asset->save()) {
-                    throw new \RuntimeException('Unable to persist the asset image pointer.');
-                }
             }
 
             DB::commit();
@@ -155,36 +139,17 @@ class AssetImageController extends Controller
         $request->validate([
             'caption' => ['required', 'string', 'max:255'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
-            'make_cover' => ['nullable', 'boolean'],
-            'image_override_enabled' => ['nullable', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($asset, $assetImage, $request): void {
+        DB::transaction(function () use ($assetImage, $request): void {
             $assetImage->caption = $request->input('caption');
 
             if ($request->filled('sort_order')) {
                 $assetImage->sort_order = (int) $request->input('sort_order');
             }
 
-            if ($request->boolean('make_cover')) {
-                $asset->images()->where('id', '!=', $assetImage->id)->increment('sort_order');
-                $assetImage->sort_order = 0;
-
-                $asset->image = Str::after($assetImage->file_path, 'assets/');
-                $asset->image_override_enabled = true;
-
-            }
-
             if (! $assetImage->save()) {
                 throw new \RuntimeException('Unable to persist the asset image metadata.');
-            }
-
-            if ($request->has('image_override_enabled')) {
-                $asset->image_override_enabled = $request->boolean('image_override_enabled');
-            }
-
-            if ($asset->isDirty() && ! $asset->save()) {
-                throw new \RuntimeException('Unable to persist the asset image settings.');
             }
         });
 
@@ -201,7 +166,6 @@ class AssetImageController extends Controller
         $this->authorize('update', $asset);
         $this->authorize('manageImages', $asset);
 
-        $relative = Str::after($assetImage->file_path, 'assets/');
         $disk = Storage::disk('public');
         $contents = null;
 
@@ -214,12 +178,12 @@ class AssetImageController extends Controller
                 }
             }
 
-            DB::transaction(function () use ($asset, $assetImage, $relative) {
+            DB::transaction(function () use ($asset, $assetImage) {
                 if (! $assetImage->delete()) {
                     throw new \RuntimeException('Unable to delete the asset image record.');
                 }
 
-                if ($asset->image === $relative || $asset->images()->count() === 0) {
+                if ($asset->image || $asset->image_override_enabled) {
                     $asset->syncImageOverridePointers();
                 }
             });

@@ -26,7 +26,7 @@ class PromoteTestResultPhotoToAssetImageTest extends TestCase
         $this->withoutMiddleware(VerifyCsrfToken::class);
     }
 
-    public function test_test_result_photo_can_be_promoted_to_asset_override_image(): void
+    public function test_test_result_photo_can_be_published_to_asset_evidence_gallery(): void
     {
         Storage::fake('public');
         Storage::fake(config('filesystems.default'));
@@ -61,20 +61,18 @@ class PromoteTestResultPhotoToAssetImageTest extends TestCase
             route('test-results.photos.promote', [$asset, $run, $result, $photo]),
             [
                 'caption' => 'Promoted camera image',
-                'enable_override' => true,
-                'make_cover' => true,
             ]
         );
 
         $response
             ->assertOk()
             ->assertJsonPath('image.source', 'test_photo')
-            ->assertJsonPath('image_override_enabled', true);
+            ->assertJsonPath('image_override_enabled', false);
 
         $asset->refresh();
 
-        $this->assertTrue($asset->image_override_enabled);
-        $this->assertNotNull($asset->image);
+        $this->assertFalse($asset->image_override_enabled);
+        $this->assertNull($asset->image);
         $this->assertDatabaseHas('asset_images', [
             'asset_id' => $asset->id,
             'source' => 'test_photo',

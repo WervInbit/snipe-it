@@ -42,6 +42,38 @@
                 font-size: 1.6rem;
                 font-weight: 600;
             }
+
+            #legacy-workflow-fieldset .legacy-workflow-profile .panel-heading {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            #legacy-workflow-fieldset .legacy-workflow-profile .panel-heading .pull-right {
+                width: 100%;
+                float: none !important;
+            }
+        }
+
+        #legacy-workflow-fieldset .checkbox > label,
+        #legacy-workflow-fieldset .legacy-workflow-profile__toggle {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            min-height: 44px;
+            margin: 0;
+            padding: 10px 8px;
+            cursor: pointer;
+        }
+
+        #legacy-workflow-fieldset .checkbox > label > input[type="checkbox"],
+        #legacy-workflow-fieldset .legacy-workflow-profile__toggle > input[type="checkbox"] {
+            position: static;
+            width: 22px;
+            height: 22px;
+            margin: 0;
+            flex: 0 0 22px;
         }
     </style>
 @endpush
@@ -149,8 +181,6 @@
     @if ($item->id)
         @include ('partials.forms.edit.name', ['translated_name' => trans('admin/hardware/form.name')])
     @endif
-    @include ('partials.forms.edit.status', ['required' => false])
-    @include ('partials.forms.edit.notes')
 
     <div id="model_spec_content">
         @include('hardware.partials.spec-overrides', [
@@ -161,13 +191,13 @@
     </div>
     @if (!$item->id && Gate::allows('tests.manage_legacy_evidence'))
         @php
-            $legacySelectedIds = collect(old('legacy_profile_item_ids', []))->map(fn ($id) => (int) $id)->values();
+            $legacySelectedIds = collect(old('legacy_profile_ids', []))->map(fn ($id) => (int) $id)->values();
             $legacyOpen = $legacySelectedIds->isNotEmpty()
-                || $errors->has('legacy_profile_item_ids')
+                || $errors->has('legacy_profile_ids')
                 || $errors->has('legacy_source_note')
                 || $errors->has('legacy_source_tested_at');
         @endphp
-        <div class="col-md-12 col-sm-12" id="legacy-workflow-fieldset">
+        <div class="col-md-12 col-sm-12" id="legacy-workflow-fieldset" style="clear:both">
             <fieldset name="legacy-workflow-evidence">
                 <legend class="highlight">
                     <a id="legacy_workflow_info" href="#legacy_workflow_details" aria-expanded="{{ $legacyOpen ? 'true' : 'false' }}">
@@ -185,15 +215,17 @@
                     </div>
                     <div class="checkbox">
                         <label for="legacy_select_all">
-                            <input type="checkbox" id="legacy_select_all" disabled>
+                            <input type="checkbox"
+                                   id="legacy_select_all"
+                                   aria-describedby="legacy_select_all_help">
                             <strong>{{ trans('tests.legacy_select_all') }}</strong>
                         </label>
-                        <p class="help-block">{{ trans('tests.legacy_select_all_help') }}</p>
+                        <p class="help-block" id="legacy_select_all_help">{{ trans('tests.legacy_select_all_help') }}</p>
                     </div>
                     <div id="legacy-workflow-options" aria-live="polite">
                         <p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>
                     </div>
-                    {!! $errors->first('legacy_profile_item_ids', '<span class="alert-msg"><i class="fas fa-times"></i> :message</span>') !!}
+                    {!! $errors->first('legacy_profile_ids', '<span class="alert-msg"><i class="fas fa-times"></i> :message</span>') !!}
 
                     <div class="form-group{{ $errors->has('legacy_source_note') ? ' has-error' : '' }}">
                         <label for="legacy_source_note" class="col-md-3 control-label">
@@ -217,7 +249,10 @@
                 </div>
             </fieldset>
         </div>
+        <div class="clearfix"></div>
     @endif
+    @include ('partials.forms.edit.status', ['required' => false])
+    @include ('partials.forms.edit.notes')
     @include ('partials.forms.edit.location-cascade-select', ['translated_name' => trans('admin/hardware/form.default_location'), 'fieldname' => 'rtd_location_id', 'help_text' => trans('general.rtd_location_help')])
     <div class="form-group">
         <div class="col-md-7 col-md-offset-3">
@@ -271,11 +306,6 @@
             <p class="help-block">{{ trans('admin/hardware/general.available_for_sale_help') }}</p>
         </div>
     </div>
-
-
-
-    @include ('partials.forms.edit.image-upload', ['image_path' => app('assets_upload_path')])
-
 
     <div id='custom_fields_content'>
         <!-- Custom Fields -->
@@ -400,9 +430,19 @@
     var transformed_spec_vals={};
 
     function getModelSelectionContext() {
-        var rawValue = $('#model_select_id').val();
+        var $modelSelect = $('#model_select_id');
+        var selectedModelId = $modelSelect.data('selected-model-id') || $('#model_id_hidden').val();
+        var selectedModelNumberId = $modelSelect.data('selected-model-number-id') || $('#model_number_id').val();
+        if (selectedModelId && selectedModelNumberId) {
+            return { modelId: selectedModelId, modelNumberId: selectedModelNumberId };
+        }
+
+        var rawValue = $modelSelect.val();
         if (!rawValue) {
-            return { modelId: null, modelNumberId: null };
+            return {
+                modelId: selectedModelId || null,
+                modelNumberId: selectedModelNumberId || null
+            };
         }
 
         var parts = String(rawValue).split(':');
@@ -410,7 +450,10 @@
             return { modelId: parts[0], modelNumberId: parts[1] };
         }
 
-        return { modelId: rawValue, modelNumberId: null };
+        return {
+            modelId: selectedModelId || rawValue,
+            modelNumberId: selectedModelNumberId || null
+        };
     }
 
     function fetchCustomFields() {
@@ -593,6 +636,7 @@
         var requestSequence = 0;
         var activeRequest = null;
         var lastContextKey = null;
+        var selectAllRequested = $selectAll.prop('checked');
 
         $('#legacy_workflow_info').on('click', function (event) {
             event.preventDefault();
@@ -602,18 +646,21 @@
         });
 
         function syncLegacySelectAll() {
-            var $items = $options.find('.js-legacy-workflow-item');
-            var checked = $items.filter(':checked').length;
-            var total = $items.length;
+            var $profiles = $options.find('.js-legacy-workflow-profile');
+            var checked = $profiles.filter(':checked').length;
+            var total = $profiles.length;
 
             $selectAll
-                .prop('disabled', total === 0)
-                .prop('checked', total > 0 && checked === total)
-                .prop('indeterminate', checked > 0 && checked < total);
+                .prop('checked', total > 0 ? checked === total : selectAllRequested)
+                .prop('indeterminate', total > 0 && checked > 0 && checked < total);
+
+            if (total > 0) {
+                selectAllRequested = checked === total;
+            }
         }
 
         function clearLegacySelection(showNotice) {
-            $options.find('.js-legacy-workflow-item').prop('checked', false);
+            $options.find('.js-legacy-workflow-profile').prop('checked', false);
             syncLegacySelectAll();
             if (showNotice) {
                 $('#legacy_source_note').val('');
@@ -625,9 +672,13 @@
         function loadLegacyOptions(modelId, modelNumberId, isInitial) {
             var contextKey = String(modelId || '') + ':' + String(modelNumberId || '');
             if (!modelId || !modelNumberId) {
-                lastContextKey = contextKey;
+                if (lastContextKey !== null && !isInitial) {
+                    selectAllRequested = false;
+                    $selectAll.prop('checked', false).prop('indeterminate', false);
+                }
+                lastContextKey = null;
                 clearLegacySelection(!isInitial);
-                $selectAll.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
+                $selectAll.prop('indeterminate', false);
                 $options.html('<p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>');
                 return;
             }
@@ -635,6 +686,8 @@
             if (!isInitial && lastContextKey !== null && lastContextKey !== contextKey) {
                 restoreSelectionOnce = false;
                 clearLegacySelection(true);
+                selectAllRequested = false;
+                $selectAll.prop('checked', false).prop('indeterminate', false);
             }
             lastContextKey = contextKey;
             requestSequence += 1;
@@ -642,7 +695,7 @@
             if (activeRequest) {
                 activeRequest.abort();
             }
-            $selectAll.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
+            $selectAll.prop('indeterminate', false);
             $options.html('<p class="text-muted"><i class="fas fa-spinner fa-spin"></i> {{ trans('tests.legacy_loading') }}</p>');
 
             activeRequest = $.ajax({
@@ -657,33 +710,33 @@
                 $options.html(html);
                 if (restoreSelectionOnce) {
                     selectedFromValidation.forEach(function (id) {
-                        $options.find('.js-legacy-workflow-item[value="' + id + '"]').prop('checked', true);
+                        $options.find('.js-legacy-workflow-profile[value="' + id + '"]').prop('checked', true);
                     });
                     restoreSelectionOnce = false;
+                }
+                if (selectAllRequested) {
+                    $options.find('.js-legacy-workflow-profile')
+                        .prop('checked', true)
+                        .prop('indeterminate', false);
                 }
                 syncLegacySelectAll();
             }).fail(function (xhr, status) {
                 if (status === 'abort' || thisSequence !== requestSequence) {
                     return;
                 }
-                $selectAll.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
+                $selectAll.prop('indeterminate', false);
                 $options.html('<div class="alert alert-danger">{{ trans('tests.legacy_load_failed') }}</div>');
             });
         }
 
         $selectAll.on('change', function () {
-            $options.find('.js-legacy-workflow-item').prop('checked', this.checked);
+            selectAllRequested = this.checked;
+            $options.find('.js-legacy-workflow-profile')
+                .prop('checked', this.checked)
+                .prop('indeterminate', false);
             syncLegacySelectAll();
         });
-        $options.on('change', '.js-legacy-workflow-item', syncLegacySelectAll);
-        $options.on('click', '.js-legacy-profile-select', function () {
-            $(this).closest('.legacy-workflow-profile').find('.js-legacy-workflow-item').prop('checked', true);
-            syncLegacySelectAll();
-        });
-        $options.on('click', '.js-legacy-profile-clear', function () {
-            $(this).closest('.legacy-workflow-profile').find('.js-legacy-workflow-item').prop('checked', false);
-            syncLegacySelectAll();
-        });
+        $options.on('change', '.js-legacy-workflow-profile', syncLegacySelectAll);
 
         $('#model_select_id').on('change.legacy-evidence', function () {
             var context = getModelSelectionContext();
@@ -692,6 +745,12 @@
             } else {
                 loadLegacyOptions(context.modelId, null, false);
             }
+        });
+        $('#model_select_id').on('model-selection:changed.legacy-evidence', function (event, selection) {
+            loadLegacyOptions(selection.model_id, selection.model_number_id, lastContextKey === null);
+        });
+        $('#model_select_id').on('model-selection:cleared.legacy-evidence', function () {
+            loadLegacyOptions(null, null, false);
         });
         $(document).on('model-specification-loaded.legacy-evidence', function (event, modelId, modelNumberId) {
             loadLegacyOptions(modelId, modelNumberId, lastContextKey === null);

@@ -801,7 +801,7 @@ class AssetsController extends Controller
         ) {
             $this->authorize('view', $asset);
 
-            return (new AssetsTransformer)->transformAsset($asset, $request->input('components'));
+            return (new AssetsTransformer)->transformAsset($asset);
         }
         return response()->json(Helper::formatStandardApiResponse('error', null, trans('admin/hardware/message.does_not_exist')), 200);
     }
@@ -816,7 +816,8 @@ class AssetsController extends Controller
 
         return response()->json(Helper::formatStandardApiResponse('success', [
             'asset_id' => (int) $asset->id,
-            'image_override_enabled' => (bool) $asset->image_override_enabled,
+            'image_override_enabled' => false,
+            'asset_gallery_count' => $asset->images()->count(),
             'source' => $resolved['source'],
             'images' => $resolved['images'],
         ], trans('general.saved')));
@@ -903,6 +904,7 @@ class AssetsController extends Controller
     public function store(StoreAssetRequest $request): JsonResponse
     {
         if ($request->hasAny([
+            'legacy_profile_ids',
             'legacy_profile_item_ids',
             'legacy_source_note',
             'legacy_source_tested_at',

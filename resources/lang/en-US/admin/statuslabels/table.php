@@ -38,4 +38,5 @@ return array(
     'add_user_override' => 'Add or replace a user override',
     'status_change_note' => 'Status note',
     'status_change_note_help' => 'Required only for statuses configured to require an audit note.',
+    'status_change_note_required' => 'Enter a status note before saving.',
 );

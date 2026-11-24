@@ -7204,10 +7204,10 @@ there are multiple duplicate functions that still need to be removed, sku will b
   developed and locally qualified on this feature branch, but it has not been
   deployed to production. Its absence on the production create page is
   therefore expected and is not a role/permission failure.
-- Added one `all applicable tests and workflow steps` checkbox to the collapsed
-  pre-Snipe-IT section. It selects every applicable item returned for the
-  chosen model/model number, reflects partial selections, and leaves the
-  existing per-profile and per-item exceptions available.
+- Added one `all applicable workflows` checkbox to the collapsed pre-Snipe-IT
+  section. The only granular controls are the overarching workflows applicable
+  to the chosen model/model number; internal tests stay hidden and are included
+  together when their workflow is selected.
 - Removed the requirement to type a source note. The note and historical date
   are both optional; an empty note is stored as an empty audit field and shown
   as `None` on the evidence table. The accepting operator and timestamp remain
@@ -7215,3 +7215,59 @@ there are multiple duplicate functions that still need to be removed, sku will b
 - Guarded portable PHP 8.3.36 qualification passes the legacy intake and
   adjacent create/edit boundary: 33 tests / 180 assertions. No production
   host, database, migration, permission, or device changed.
+
+### 2026-11-24 - Asset Workflow Repair Batch Qualified Locally
+
+- Added an asset-scoped activity endpoint. A user who may view an asset can
+  now load that asset's History table without receiving global report access;
+  the global activity report remains separately protected. Asset detail also
+  exposes the status-event audit trail in an accessible side drawer while the
+  full History tab remains available.
+- Status notes now stay hidden and disabled unless the operator selects a new
+  status configured with `requires_note`. The create/edit and inline asset
+  status controls share that rule, and the inline control waits for an explicit
+  note save instead of submitting an empty transition.
+- Reordered the create form so model/model-number details and the collapsed
+  pre-Snipe-IT evidence section clear the surrounding Bootstrap floats before
+  status, general notes, and location. Removed the asset-level primary product
+  image upload from create/edit.
+- Product-image authority is now model-number image, then model image, then
+  category image. Asset gallery uploads and promoted workflow evidence remain
+  condition/damage evidence and can no longer replace the product image.
+  Existing gallery rows/files and legacy pointer columns are preserved.
+- Removed the asset-list transformer's per-row full workflow-definition
+  recalculation. The 14-row dev dataset fell from about 10.1 seconds / 14,293
+  queries to 199.5 ms / 38 queries in the controller measurement and 164 ms
+  over the authenticated HTTP path. Exact live readiness remains on the
+  single-asset summary path; write services keep the list cache current.
+- Clarified `All` for pre-Snipe-IT evidence: it selects every applicable
+  overarching workflow. Operators may select complete workflows individually,
+  but cannot attest individual internal tests; the server expands each selected
+  workflow to all of its currently applicable steps.
+- Qualification is green: the main repair suite reached 92 passing tests after
+  correcting two obsolete image-precedence expectations; the adjacent status,
+  legacy, workflow-integrity, image-security, and API suite passed 89 tests;
+  the final expanded legacy suite passed 18 tests / 114 assertions. Changed
+  PHP lint, Blade cache compilation, and `git diff --check` pass.
+- Authenticated Senior Refurbisher HTTP checks return 200 for asset history
+  (about 380 ms on the one-row dev example) and the asset list. Windows visual
+  automation could not perform the final layout pass because its browser URL
+  policy enforcement is unavailable. Physical phone scrolling, production-like
+  workflow-profile data, and the actual operator visual pass remain release
+  acceptance checks. Production, shared databases, and devices were unchanged.
+- Mobile operator follow-up exposed a real legacy-selector state defect: the
+  master checkbox was disabled until the child-option AJAX request completed,
+  and the loader could miss the model number when relying on the generic select
+  change sequence. The master is now immediately tappable and remembers an
+  early `All` choice, model context resolves from Select2 metadata plus hidden
+  values, and direct model-selection/clear events drive option loading. Mobile
+  profile and child checkboxes use 44 px rows and 22 px controls. Authenticated
+  dev verification initially showed an enabled master plus 3 profiles and 22
+  internal items for the representative HP model. Owner clarification then
+  removed those internal controls: the intended surface is only the 3 workflow
+  choices, with their 22 steps expanded server-side. The corrected legacy,
+  create-form, and API boundary passes 63 tests / 336 assertions; PHP lint,
+  Blade compilation, and `git diff --check` pass.
+- Removed the serial-intake-specific instruction from the optional legacy source
+  note. The form now says only `Optional` / `Optioneel`, so personal rollout
+  guidance is not exposed as product guidance.

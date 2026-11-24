@@ -33,7 +33,7 @@ class EditAssetTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function testEditPageHidesOptionalInformationBlockAndPlacesNotesBelowStatus(): void
+    public function testEditPagePlacesOperationalFieldsAfterModelDetailsAndOmitsPrimaryImageUpload(): void
     {
         $asset = Asset::factory()->create();
         $response = $this->actingAs(User::factory()->editAssets()->create())
@@ -51,8 +51,30 @@ class EditAssetTest extends TestCase
         $this->assertNotFalse($notesPos);
         $this->assertNotFalse($modelSpecPos);
         $this->assertTrue(str_contains($content, 'name="status_change_note"'));
+        $this->assertTrue(str_contains($content, 'data-requires-status-note'));
+        $this->assertTrue($modelSpecPos < $statusPos);
         $this->assertTrue($statusPos < $notesPos);
-        $this->assertTrue($notesPos < $modelSpecPos);
+        $this->assertFalse(str_contains($content, 'id="image-upload"'));
+    }
+
+    public function testCreatePageKeepsLegacyWorkflowClearOfFollowingFormRows(): void
+    {
+        $response = $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.create'));
+
+        $response->assertOk();
+        $content = $response->getContent();
+        $legacyPos = strpos($content, 'id="legacy-workflow-fieldset"');
+        $statusPos = strpos($content, 'name="status_id"');
+        $locationPos = strpos($content, 'name="rtd_location_id"');
+
+        $this->assertNotFalse($legacyPos);
+        $this->assertNotFalse($statusPos);
+        $this->assertNotFalse($locationPos);
+        $this->assertTrue($legacyPos < $statusPos);
+        $this->assertTrue($statusPos < $locationPos);
+        $response->assertSee('id="legacy-workflow-fieldset" style="clear:both"', false);
+        $response->assertDontSee('id="image-upload"', false);
     }
 
     public function testCreateAndEditPagesRenderMobileFloatingSaveButton(): void

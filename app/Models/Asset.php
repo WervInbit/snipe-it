@@ -27,7 +27,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Watson\Validating\ValidatingTrait;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -966,11 +965,6 @@ class Asset extends Depreciable
     public function getImageUrl()
     {
         $defaultModelNumberImage = $this->firstModelNumberImagePath();
-        $shouldUseAssetOverride = $this->image_override_enabled || !$defaultModelNumberImage;
-
-        if ($shouldUseAssetOverride && $this->image && !empty($this->image)) {
-            return Storage::disk('public')->url(app('assets_upload_path').e($this->image));
-        }
 
         if ($defaultModelNumberImage) {
             return Storage::disk('public')->url($defaultModelNumberImage);
@@ -996,32 +990,8 @@ class Asset extends Depreciable
         $images = collect();
 
         $modelDefaults = $this->modelNumberDefaultImages();
-        $overrideImages = $this->images()->get();
 
-        if ($modelDefaults->isNotEmpty() && !$this->image_override_enabled) {
-            $source = 'model_number_default';
-            $images = $modelDefaults->map(function (ModelNumberImage $image) {
-                return [
-                    'id' => (int) $image->id,
-                    'source' => 'model_number_default',
-                    'sort_order' => (int) $image->sort_order,
-                    'caption' => $image->caption,
-                    'url' => Storage::disk('public')->url($image->file_path),
-                ];
-            });
-        } elseif ($overrideImages->isNotEmpty()) {
-            $source = 'asset_override';
-            $images = $overrideImages->map(function (AssetImage $image) {
-                return [
-                    'id' => (int) $image->id,
-                    'source' => $image->source ?: 'asset_upload',
-                    'source_photo_id' => $image->source_photo_id ? (int) $image->source_photo_id : null,
-                    'sort_order' => (int) $image->sort_order,
-                    'caption' => $image->caption,
-                    'url' => Storage::disk('public')->url($image->file_path),
-                ];
-            });
-        } elseif ($modelDefaults->isNotEmpty()) {
+        if ($modelDefaults->isNotEmpty()) {
             $source = 'model_number_default';
             $images = $modelDefaults->map(function (ModelNumberImage $image) {
                 return [
@@ -1035,11 +1005,13 @@ class Asset extends Depreciable
         } else {
             $legacy = $this->legacyFallbackImageUrl();
             if ($legacy) {
-                $source = 'legacy';
+                $source = $this->model && ! empty($this->model->image)
+                    ? 'model'
+                    : 'category';
                 $images = collect([
                     [
                         'id' => null,
-                        'source' => 'legacy',
+                        'source' => $source,
                         'sort_order' => 0,
                         'caption' => null,
                         'url' => $legacy,
@@ -1056,10 +1028,8 @@ class Asset extends Depreciable
 
     public function syncImageOverridePointers(): void
     {
-        $first = $this->images()->first();
-
-        $this->image = $first ? Str::after($first->file_path, 'assets/') : null;
-        $this->image_override_enabled = $first ? true : false;
+        $this->image = null;
+        $this->image_override_enabled = false;
         if (! $this->save()) {
             throw new \RuntimeException('Unable to persist asset image override pointers.');
         }
@@ -1114,10 +1084,6 @@ class Asset extends Depreciable
 
     private function legacyFallbackImageUrl(): string|false
     {
-        if ($this->image && !empty($this->image)) {
-            return Storage::disk('public')->url(app('assets_upload_path').e($this->image));
-        }
-
         if ($this->model && !empty($this->model->image)) {
             return Storage::disk('public')->url(app('models_upload_path').e($this->model->image));
         }

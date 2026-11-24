@@ -101,27 +101,28 @@ class StoreAssetRequest extends ImageUploadRequest
                     'string',
                     'max:65535',
                 ],
-                'legacy_profile_item_ids' => [
+                'legacy_profile_ids' => [
                     Rule::prohibitedIf(!Gate::allows('tests.manage_legacy_evidence')),
                     'nullable',
                     'array',
                     'max:100',
                 ],
-                'legacy_profile_item_ids.*' => [
+                'legacy_profile_ids.*' => [
                     'integer',
                     'distinct:strict',
-                    'exists:workflow_profile_items,id',
+                    'exists:workflow_profiles,id',
                 ],
+                'legacy_profile_item_ids' => ['missing'],
                 'legacy_source_note' => [
                     Rule::prohibitedIf(!Gate::allows('tests.manage_legacy_evidence')),
-                    Rule::prohibitedIf(!$this->filled('legacy_profile_item_ids')),
+                    Rule::prohibitedIf(!$this->filled('legacy_profile_ids')),
                     'nullable',
                     'string',
                     'max:2000',
                 ],
                 'legacy_source_tested_at' => [
                     Rule::prohibitedIf(!Gate::allows('tests.manage_legacy_evidence')),
-                    Rule::prohibitedIf(!$this->filled('legacy_profile_item_ids')),
+                    Rule::prohibitedIf(!$this->filled('legacy_profile_ids')),
                     'nullable',
                     'date',
                     'before_or_equal:today',

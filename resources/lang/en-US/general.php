@@ -660,6 +660,7 @@ return [
     'user_managed_passwords_allow' => 'Allow users to manage their own passwords',
     'from' => 'From',
     'by' => 'By',
+    'performed_by' => 'Performed by',
     'version' => 'Version',
     'build' => 'build',
     'use_cloned_image' => 'Clone image from original',

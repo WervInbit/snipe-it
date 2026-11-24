@@ -113,11 +113,8 @@ class ActivityReportTest extends TestCase
             'note' => 'Unrelated asset activity',
         ]);
 
-        $response = $this->actingAsForApi(User::factory()->superuser()->create())
-            ->getJson(route('api.activity.index', [
-                'item_id' => $asset->id,
-                'item_type' => 'asset',
-            ]));
+        $response = $this->actingAsForApi(User::factory()->viewAssets()->create())
+            ->getJson(route('api.assets.history', $asset));
 
         $response->assertOk();
         $notes = collect($response->json('rows'))->pluck('note');
@@ -132,6 +129,20 @@ class ActivityReportTest extends TestCase
             'History Intake',
             $itemRow['log_meta'][trans('admin/locations/message.current_location')]['new']
         );
+    }
+
+    public function testAssetHistoryDoesNotGrantGlobalActivityReportAccess(): void
+    {
+        $asset = Asset::factory()->create();
+        $user = User::factory()->viewAssets()->create();
+
+        $this->actingAsForApi($user)
+            ->getJson(route('api.assets.history', $asset))
+            ->assertOk();
+
+        $this->actingAsForApi($user)
+            ->getJson(route('api.activity.index'))
+            ->assertForbidden();
     }
 
 }

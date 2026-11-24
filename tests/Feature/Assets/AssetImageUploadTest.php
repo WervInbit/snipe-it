@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\CreatesPolyglotRasterUploads;
 use Tests\TestCase;
@@ -304,8 +303,8 @@ class AssetImageUploadTest extends TestCase
         Storage::disk('public')->assertExists($image->file_path);
 
 
-        // Deleting the cover image should clear the asset image
-        $this->assertSame(Str::after($image->file_path, 'assets/'), $asset->fresh()->image);
+        // Gallery evidence never becomes the product image.
+        $this->assertNull($asset->fresh()->image);
         $response = $this->actingAs($user)->delete(route('asset-images.destroy', [$asset, $image]));
         $response->assertRedirect();
 
@@ -321,24 +320,24 @@ class AssetImageUploadTest extends TestCase
 
         $response->assertRedirect();
         $this->assertEquals(1, $asset->images()->count());
-        $this->assertNotNull($asset->fresh()->image);
+        $this->assertNull($asset->fresh()->image);
     }
 
-    public function test_first_image_becomes_asset_cover_and_deleting_updates_cover(): void
+    public function test_gallery_uploads_and_deletes_do_not_change_product_image_pointer(): void
     {
         Storage::fake('public');
 
         $asset = Asset::factory()->create();
         $user = User::factory()->superuser()->create();
 
-        // Upload first image, sets cover
+        // Upload first condition image.
         $this->actingAs($user)->post(route('asset-images.store', $asset), [
             'image' => [UploadedFile::fake()->image('front.jpg')],
             'caption' => ['Front'],
         ]);
 
         $first = $asset->images()->first();
-        $this->assertSame(Str::after($first->file_path, 'assets/'), $asset->refresh()->image);
+        $this->assertNull($asset->refresh()->image);
 
         // Upload second image
         $this->actingAs($user)->post(route('asset-images.store', $asset), [
@@ -348,9 +347,9 @@ class AssetImageUploadTest extends TestCase
 
         $second = $asset->images()->get()->last();
 
-        // Delete first image, cover should switch to second
+        // Deleting gallery images never promotes another image to product image.
         $this->actingAs($user)->delete(route('asset-images.destroy', [$asset, $first]));
-        $this->assertSame(Str::after($second->file_path, 'assets/'), $asset->refresh()->image);
+        $this->assertNull($asset->refresh()->image);
 
         // Delete second image, cover should be null
         $this->actingAs($user)->delete(route('asset-images.destroy', [$asset, $second]));

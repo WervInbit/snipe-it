@@ -9,6 +9,10 @@
 {{-- Page content --}}
 @section('content')
 @include('identifiers.existing', ['identifierRecord' => $asset])
+@php
+    $statusEvents = $asset->statusEvents()->with(['fromStatus', 'toStatus', 'user'])->get();
+    $assetProductImageUrl = $asset->getImageUrl();
+@endphp
 
 @push('css')
 <style>
@@ -86,6 +90,58 @@
 }
 .row-new-striped > .row.asset-detail-edit-row .asset-detail-control:last-child {
     margin-bottom: 0;
+}
+.status-history-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    display: none;
+    background: rgba(15, 23, 42, 0.42);
+}
+.status-history-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 1041;
+    width: min(520px, 92vw);
+    height: 100vh;
+    padding: 20px;
+    overflow-y: auto;
+    background: #fff;
+    box-shadow: -8px 0 24px rgba(15, 23, 42, 0.24);
+    transform: translateX(105%);
+    transition: transform 180ms ease;
+}
+.status-history-drawer.is-open {
+    transform: translateX(0);
+}
+.status-history-drawer-backdrop.is-open {
+    display: block;
+}
+.status-history-drawer__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.status-history-drawer__header h2 {
+    margin: 0;
+    font-size: 20px;
+}
+.status-history-drawer__event {
+    padding: 12px 0;
+    border-top: 1px solid #e5e7eb;
+}
+.status-history-drawer__event:first-child {
+    border-top: 0;
+}
+.status-history-drawer__transition {
+    margin: 4px 0;
+    font-weight: 600;
+}
+body.status-history-drawer-open {
+    overflow: hidden;
 }
 @media screen and (max-width: 991px) {
     #details .row-new-striped,
@@ -775,10 +831,10 @@
                             <div class="col-md-3 col-xs-12 col-sm-push-9 info-stack">
 
                                 <div class="col-md-12 text-center">
-                                    @if (($asset->image) || (($asset->model) && ($asset->model->image!='')))
+                                    @if ($assetProductImageUrl)
                                         <div class="text-center col-md-12" style="padding-bottom: 15px;">
-                                            <a href="{{ ($asset->getImageUrl()) ? $asset->getImageUrl() : null }}" data-toggle="lightbox" data-type="image">
-                                                <img src="{{ ($asset->getImageUrl()) ? $asset->getImageUrl() : null }}" class="assetimg img-responsive" alt="{{ $asset->getDisplayNameAttribute() }}">
+                                            <a href="{{ $assetProductImageUrl }}" data-toggle="lightbox" data-type="image">
+                                                <img src="{{ $assetProductImageUrl }}" class="assetimg img-responsive" alt="{{ $asset->getDisplayNameAttribute() }}">
                                             </a>
                                         </div>
                                     @else
@@ -1060,6 +1116,14 @@
                                                     <a href="{{ route('statuslabels.show', $asset->assetstatus->id) }}">
                                                         {{ $asset->assetstatus->name }}</a>
                                                     <label class="label label-default">{{ $statusType }}</label>
+                                                    <button type="button"
+                                                            class="btn btn-default btn-xs hidden-print"
+                                                            data-status-history-open
+                                                            aria-controls="asset-status-history-drawer"
+                                                            aria-expanded="false">
+                                                        <i class="fas fa-history" aria-hidden="true"></i>
+                                                        {{ trans('general.status_history') }}
+                                                    </button>
                                                     </div>
 
                                                     @if ($canUseDetailStatusForm)
@@ -1079,23 +1143,30 @@
                                                                     @endphp
                                                                     <option value="{{ $key }}"
                                                                             data-protected-transition="{{ (\App\Models\Asset::statusRequiresTestAck($optionStatus) || ($currentStatusIsLocked && (string) $asset->status_id !== (string) $key)) ? '1' : '0' }}"
+                                                                            data-requires-note="{{ (bool) $optionStatus?->requires_note ? '1' : '0' }}"
                                                                             {{ (string) $selectedStatus === (string) $key ? 'selected' : '' }}>
                                                                         {{ $value }}
                                                                     </option>
                                                                 @endforeach
                                                             </select>
                                                             {!! $errors->first('status_id', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
-                                                            <label for="status_change_note_detail_{{ $asset->id }}" style="margin-top:10px;">{{ trans('admin/statuslabels/table.status_change_note') }}</label>
-                                                            <textarea
-                                                                class="form-control"
-                                                                name="status_change_note"
-                                                                id="status_change_note_detail_{{ $asset->id }}"
-                                                                rows="2"
-                                                                maxlength="65535"
-                                                                form="{{ $detailStatusFormId }}"
-                                                            >{{ old('status_change_note') }}</textarea>
-                                                            <p class="help-block">{{ trans('admin/statuslabels/table.status_change_note_help') }}</p>
-                                                            {!! $errors->first('status_change_note', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                                                            <div id="status_change_note_detail_group_{{ $asset->id }}" style="display:none;">
+                                                                <label for="status_change_note_detail_{{ $asset->id }}" style="margin-top:10px;">{{ trans('admin/statuslabels/table.status_change_note') }}</label>
+                                                                <textarea
+                                                                    class="form-control"
+                                                                    name="status_change_note"
+                                                                    id="status_change_note_detail_{{ $asset->id }}"
+                                                                    rows="2"
+                                                                    maxlength="65535"
+                                                                    form="{{ $detailStatusFormId }}"
+                                                                    disabled
+                                                                >{{ old('status_change_note') }}</textarea>
+                                                                <p class="help-block">{{ trans('admin/statuslabels/table.status_change_note_help') }}</p>
+                                                                {!! $errors->first('status_change_note', '<span class="alert-msg" aria-hidden="true"><i class="fas fa-times" aria-hidden="true"></i> :message</span>') !!}
+                                                                <button type="button" class="btn btn-primary btn-sm" data-status-note-submit>
+                                                                    {{ trans('general.save') }}
+                                                                </button>
+                                                            </div>
                                                         </div>
                                                     @endif
                                                 </div>
@@ -2192,7 +2263,6 @@
                                 && $user->can('manageImages', $asset);
                         @endphp
                         <div class="row">
-                            <div class="col-12 text-muted small mb-2">{{ trans('general.cover_image_notice') }}</div>
                             <div class="col-12">
                                 <div class="alert alert-warning" role="note">
                                     <i class="fas fa-globe" aria-hidden="true"></i>
@@ -2257,9 +2327,6 @@
                 <div class="tab-pane fade" id="history">
                         <div class="row">
                             <div class="col-md-12">
-                                @php
-                                    $statusEvents = $asset->statusEvents()->with(['fromStatus', 'toStatus', 'user'])->get();
-                                @endphp
                                 @if ($statusEvents->isNotEmpty())
                                     <div class="panel panel-default">
                                         <div class="panel-heading">
@@ -2341,7 +2408,7 @@
                                              "fileName": "export-asset-{{  $asset->id }}-history",
                                              "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]
                                            }'
-                                        data-history-url="{{ route('api.activity.index', ['item_id' => $asset->id, 'item_type' => 'asset']) }}"
+                                        data-history-url="{{ route('api.assets.history', $asset) }}"
                                         data-cookie-id-table="assetHistory"
                                         data-cookie="true">
                                 </table>
@@ -2398,9 +2465,102 @@
         </div><!-- nav-tabs-custom -->
     </div>
 
+    <div class="status-history-drawer-backdrop hidden-print" data-status-history-close aria-hidden="true"></div>
+    <aside id="asset-status-history-drawer"
+           class="status-history-drawer hidden-print"
+           role="dialog"
+           aria-modal="true"
+           aria-labelledby="asset-status-history-title"
+           aria-hidden="true">
+        <div class="status-history-drawer__header">
+            <h2 id="asset-status-history-title">{{ trans('general.status_history') }}</h2>
+            <button type="button" class="btn btn-default btn-sm" data-status-history-close aria-label="{{ trans('general.close') }}">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+        </div>
+        @forelse ($statusEvents as $event)
+            <article class="status-history-drawer__event">
+                <div class="text-muted small">{{ Helper::getFormattedDateObject($event->created_at, 'datetime', false) }}</div>
+                <div class="status-history-drawer__transition">
+                    {{ optional($event->fromStatus)->name ?? trans('general.none') }}
+                    &rarr;
+                    {{ optional($event->toStatus)->name ?? trans('general.none') }}
+                </div>
+                <div>
+                    <strong>{{ trans('general.performed_by') }}:</strong>
+                    @if ($event->user)
+                        <a href="{{ route('users.show', $event->user->id) }}">{{ $event->user->present()->fullName() }}</a>
+                    @else
+                        {{ trans('general.system') }}
+                    @endif
+                </div>
+                @if ($event->guard_override_reason || $event->note)
+                    <div>
+                        <strong>{{ trans('general.notes') }}:</strong>
+                        @if ($event->guard_override_reason)
+                            <span class="label label-warning">{{ __('Readiness overridden') }}</span>
+                            {{ $event->guard_override_reason }}
+                            @if ($event->note)<br>@endif
+                        @endif
+                        {{ $event->note }}
+                    </div>
+                @endif
+            </article>
+        @empty
+            <p class="text-muted">{{ trans('general.no_results') }}</p>
+        @endforelse
+    </aside>
+
 @stop
 @section('moar_scripts')
     @include ('partials.bootstrap-table')
+    <script nonce="{{ csrf_token() }}">
+        (function () {
+            var drawer = document.getElementById('asset-status-history-drawer');
+            var backdrop = document.querySelector('.status-history-drawer-backdrop');
+            var openButton = document.querySelector('[data-status-history-open]');
+            var closeButtons = document.querySelectorAll('[data-status-history-close]');
+            var previousFocus = null;
+
+            if (!drawer || !backdrop || !openButton) {
+                return;
+            }
+
+            function openDrawer() {
+                previousFocus = document.activeElement;
+                drawer.classList.add('is-open');
+                backdrop.classList.add('is-open');
+                drawer.setAttribute('aria-hidden', 'false');
+                openButton.setAttribute('aria-expanded', 'true');
+                document.body.classList.add('status-history-drawer-open');
+                var closeButton = drawer.querySelector('[data-status-history-close]');
+                if (closeButton) {
+                    closeButton.focus();
+                }
+            }
+
+            function closeDrawer() {
+                drawer.classList.remove('is-open');
+                backdrop.classList.remove('is-open');
+                drawer.setAttribute('aria-hidden', 'true');
+                openButton.setAttribute('aria-expanded', 'false');
+                document.body.classList.remove('status-history-drawer-open');
+                if (previousFocus && typeof previousFocus.focus === 'function') {
+                    previousFocus.focus();
+                }
+            }
+
+            openButton.addEventListener('click', openDrawer);
+            closeButtons.forEach(function (button) {
+                button.addEventListener('click', closeDrawer);
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && drawer.classList.contains('is-open')) {
+                    closeDrawer();
+                }
+            });
+        })();
+    </script>
     <script nonce="{{ csrf_token() }}">
         (function () {
             var $ = window.jQuery || window.$;
@@ -2512,6 +2672,9 @@
             var reasonInput = modalElement.querySelector('#asset-status-override-reason-{{ $asset->id }}');
             var identifierInput = modalElement.querySelector('#asset-status-identifier-{{ $asset->id }}');
             var errorBox = modalElement.querySelector('[data-status-guard-error]');
+            var noteGroup = document.getElementById('status_change_note_detail_group_{{ $asset->id }}');
+            var noteInput = document.getElementById('status_change_note_detail_{{ $asset->id }}');
+            var noteSubmit = noteGroup ? noteGroup.querySelector('[data-status-note-submit]') : null;
 
             function setHidden(element, hidden) {
                 element.classList.toggle('hidden', hidden);
@@ -2534,6 +2697,29 @@
             function restoreCurrentSelection() {
                 select.value = currentStatusId;
                 $(select).trigger('change.select2');
+                updateRequiredNote();
+            }
+
+            function selectedOptionRequiresNote() {
+                var option = select.options[select.selectedIndex];
+                return !!option
+                    && option.dataset.requiresNote === '1'
+                    && String(select.value) !== currentStatusId;
+            }
+
+            function updateRequiredNote() {
+                if (!noteGroup || !noteInput) {
+                    return;
+                }
+
+                var required = selectedOptionRequiresNote();
+                noteGroup.style.display = required ? '' : 'none';
+                noteInput.disabled = !required;
+                noteInput.required = required;
+                if (!required) {
+                    noteInput.value = '';
+                    noteInput.setCustomValidity('');
+                }
             }
 
             function renderGuard(guard) {
@@ -2600,11 +2786,16 @@
             }
 
             select.addEventListener('change', function () {
+                updateRequiredNote();
                 if (String(select.value) === currentStatusId) {
                     return;
                 }
 
                 var option = select.options[select.selectedIndex];
+                if (option && option.dataset.requiresNote === '1') {
+                    noteInput.focus();
+                    return;
+                }
                 if (!option || option.dataset.protectedTransition !== '1') {
                     form.submit();
                     return;
@@ -2612,6 +2803,34 @@
 
                 previewStatus();
             });
+
+            if (noteSubmit && noteInput) {
+                noteSubmit.addEventListener('click', function () {
+                    if (!selectedOptionRequiresNote()) {
+                        return;
+                    }
+
+                    if (noteInput.value.trim() === '') {
+                        noteInput.setCustomValidity('{{ trans('admin/statuslabels/table.status_change_note_required') }}');
+                        noteInput.reportValidity();
+                        return;
+                    }
+
+                    noteInput.setCustomValidity('');
+                    var option = select.options[select.selectedIndex];
+                    if (option && option.dataset.protectedTransition === '1') {
+                        previewStatus();
+                        return;
+                    }
+
+                    form.submit();
+                });
+                noteInput.addEventListener('input', function () {
+                    noteInput.setCustomValidity('');
+                });
+            }
+
+            updateRequiredNote();
 
             confirmButton.addEventListener('click', function () {
                 if (!currentGuard || !confirmationHash || submitting) {

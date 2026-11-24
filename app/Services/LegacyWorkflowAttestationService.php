@@ -30,7 +30,8 @@ class LegacyWorkflowAttestationService
         array $profileItemIds,
         string $sourceNote,
         ?string $sourceTestedAt,
-        User $actor
+        User $actor,
+        string $validationKey = 'legacy_profile_item_ids'
     ): Collection {
         $requestedIds = collect($profileItemIds)
             ->map(fn ($id): int => (int) $id)
@@ -39,7 +40,7 @@ class LegacyWorkflowAttestationService
 
         if ($requestedIds->isEmpty() || $requestedIds->unique()->count() !== $requestedIds->count()) {
             throw ValidationException::withMessages([
-                'legacy_profile_item_ids' => trans('tests.legacy_duplicate_selection'),
+                $validationKey => trans('tests.legacy_duplicate_selection'),
             ]);
         }
 
@@ -66,7 +67,7 @@ class LegacyWorkflowAttestationService
         $unknown = $requestedIds->diff($applicable->keys());
         if ($unknown->isNotEmpty()) {
             throw ValidationException::withMessages([
-                'legacy_profile_item_ids' => trans('tests.legacy_selection_changed'),
+                $validationKey => trans('tests.legacy_selection_changed'),
             ]);
         }
 
@@ -105,6 +106,81 @@ class LegacyWorkflowAttestationService
         $lockedAsset->refreshTestCompletionFlag();
 
         return $created;
+    }
+
+    /**
+     * Record every currently applicable item in each selected workflow profile.
+     *
+     * @param array<int, int|string> $profileIds
+     * @return Collection<int, WorkflowLegacyAttestation>
+     */
+    public function createForNewAssetProfiles(
+        Asset $asset,
+        array $profileIds,
+        string $sourceNote,
+        ?string $sourceTestedAt,
+        User $actor
+    ): Collection {
+        $requestedProfileIds = collect($profileIds)
+            ->map(fn ($id): int => (int) $id)
+            ->filter()
+            ->values();
+
+        if (
+            $requestedProfileIds->isEmpty()
+            || $requestedProfileIds->unique()->count() !== $requestedProfileIds->count()
+        ) {
+            throw ValidationException::withMessages([
+                'legacy_profile_ids' => trans('tests.legacy_duplicate_selection'),
+            ]);
+        }
+
+        $profiles = WorkflowProfile::query()
+            ->active()
+            ->forAsset($asset)
+            ->whereHas('items')
+            ->ordered()
+            ->get();
+        $applicableProfiles = collect();
+
+        foreach ($profiles as $profile) {
+            $definition = $this->definitions->forProfile($asset, $profile);
+            $profileItemIds = $definition['profile_items']
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->values();
+
+            if ($profileItemIds->isNotEmpty()) {
+                $applicableProfiles->put((int) $profile->id, $profileItemIds);
+            }
+        }
+
+        if ($requestedProfileIds->diff($applicableProfiles->keys())->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'legacy_profile_ids' => trans('tests.legacy_selection_changed'),
+            ]);
+        }
+
+        $profileItemIds = $requestedProfileIds
+            ->flatMap(fn (int $profileId): Collection => $applicableProfiles->get($profileId, collect()))
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($profileItemIds === []) {
+            throw ValidationException::withMessages([
+                'legacy_profile_ids' => trans('tests.legacy_selection_changed'),
+            ]);
+        }
+
+        return $this->createForNewAsset(
+            $asset,
+            $profileItemIds,
+            $sourceNote,
+            $sourceTestedAt,
+            $actor,
+            'legacy_profile_ids'
+        );
     }
 
     public function supersedeForResult(Asset $asset, TestResult $result): void
