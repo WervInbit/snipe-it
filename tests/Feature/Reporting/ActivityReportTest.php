@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Models\Actionlog;
 use App\Models\Location;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\TestCase;
 
@@ -143,6 +144,46 @@ class ActivityReportTest extends TestCase
         $this->actingAsForApi($user)
             ->getJson(route('api.activity.index'))
             ->assertForbidden();
+    }
+
+    public function testAssetHistoryPaginatesAProductionSizedTimelineWithBoundedQueries(): void
+    {
+        $asset = Asset::factory()->create();
+        Actionlog::query()
+            ->where('item_id', $asset->id)
+            ->where('item_type', Asset::class)
+            ->delete();
+        Actionlog::factory()->count(1000)->create([
+            'item_id' => $asset->id,
+            'item_type' => Asset::class,
+            'action_type' => 'note',
+            'log_meta' => null,
+        ]);
+        $user = User::factory()->viewAssets()->create();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $response = $this->actingAsForApi($user)->getJson(route('api.assets.history', [
+            'asset' => $asset,
+            'limit' => 50,
+            'offset' => 500,
+            'sort' => 'created_at',
+            'order' => 'desc',
+        ]));
+
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('total', 1000)
+            ->assertJsonCount(50, 'rows');
+        $this->assertLessThan(
+            60,
+            $queryCount,
+            'One history page must not perform work proportional to the full timeline.'
+        );
     }
 
 }

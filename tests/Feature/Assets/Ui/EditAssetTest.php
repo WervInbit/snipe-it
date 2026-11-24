@@ -33,6 +33,66 @@ class EditAssetTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function testAssetEditorCanLoadCandidateModelSpecificationsWithoutModelViewPermission(): void
+    {
+        $asset = Asset::factory()->create();
+        Asset::query()->whereKey($asset)->update([
+            'name' => null,
+            'model_id' => null,
+            'model_number_id' => null,
+        ]);
+        $asset->refresh();
+
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        $user = User::factory()->viewAssets()->editAssets()->create();
+
+        $this->assertFalse($user->hasAccess('models.view'));
+        $this->assertTrue($user->can('view', $asset));
+        $this->assertTrue($user->can('update', $asset));
+        $this->assertFalse($user->can('view', $model));
+
+        $this->actingAs($user)
+            ->get(route('models.spec-form', [
+                'model' => $model,
+                'asset_id' => $asset->id,
+                'model_number_id' => $modelNumber->id,
+            ]))
+            ->assertOk()
+            ->assertSee('name="model_number_id"', false);
+    }
+
+    public function testTagOnlyAssetCanReceiveAModelWithoutAnAssetName(): void
+    {
+        $asset = Asset::factory()->create();
+        Asset::query()->whereKey($asset)->update([
+            'name' => null,
+            'model_id' => null,
+            'model_number_id' => null,
+        ]);
+        $asset->refresh();
+
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        $user = User::factory()->viewAssets()->editAssets()->create();
+
+        $this->actingAs($user)
+            ->from(route('hardware.edit', $asset))
+            ->put(route('hardware.update', $asset), [
+                'redirect_option' => 'item',
+                'asset_tags' => $asset->asset_tag,
+                'status_id' => $asset->status_id,
+                'model_id_selector' => $model->id.':'.$modelNumber->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('hardware.show', $asset));
+
+        $asset->refresh();
+        $this->assertNull($asset->name);
+        $this->assertSame($model->id, $asset->model_id);
+        $this->assertSame($modelNumber->id, $asset->model_number_id);
+    }
+
     public function testEditPagePlacesOperationalFieldsAfterModelDetailsAndOmitsPrimaryImageUpload(): void
     {
         $asset = Asset::factory()->create();

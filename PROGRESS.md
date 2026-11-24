@@ -7271,3 +7271,43 @@ there are multiple duplicate functions that still need to be removed, sku will b
 - Removed the serial-intake-specific instruction from the optional legacy source
   note. The form now says only `Optional` / `Optioneel`, so personal rollout
   guidance is not exposed as product guidance.
+
+### 2026-11-24 - Pre-production Asset Workflow Audit And Repairs
+
+- Removed the historical `All` selector after operator testing showed that it
+  would incorrectly include Shipping for prechecked cabinet devices. The form
+  exposes only applicable overarching workflows; internal steps remain hidden
+  and are expanded and validated on the server. Note and historical date stay
+  optional.
+- Reproduced the tag-only model assignment failure as two unauthorized model
+  lookups. Asset create/edit permission now authorizes candidate specification
+  markup, and the composite model-number select carries category/manufacturer
+  metadata without calling the protected model-detail API. A tag-only asset
+  can therefore receive a model while its optional name remains empty.
+- Made the internal asset-images API contract explicit: product/catalogue
+  images and physical-device evidence are separate collections. The earlier
+  ambiguous flat fields were removed before any external client existed.
+- Hardened fast asset-list readiness data with verification time, evidence
+  basis, stale/live/cached source labels, fail-closed rendering, and scoped
+  invalidation across workflow, catalogue, model-number, attribute, and
+  component changes. Invalidation occurs before deletes so foreign-key actions
+  cannot hide affected assets. The migration rejects older flags as unverified;
+  a new quiet rebuild command is required by the release runbook during
+  maintenance and does not add asset-history events.
+- Accepted physical-phone scrolling and added a deterministic 1,000-row asset
+  History test covering offset pagination, 50-row pages, and bounded queries.
+  Real production timing remains a post-rollout observation because no current
+  asset has a comparable timeline.
+- Changed-area qualification passes 69 tests / 403 assertions. Locked Node
+  install, all four Node security/compatibility tests, and the production asset
+  build pass; generated bundles remain unchanged. The full non-LDAP suite ran
+  2,308 tests / 11,397 assertions with four expected skips. Its seven failures
+  are existing production-config byte assertions against CRLF files in this
+  stale Windows checkout despite the repository's LF attributes; no changed
+  application test failed.
+- The refreshed production dependency audit remains a release blocker: 10
+  findings (2 high / 7 moderate / 1 low), with `probe-image-size` and
+  `source-map-js` as the HIGH items. The full lock including build/development
+  tooling has 35 findings (2 critical / 11 high / 16 moderate / 6 low).
+- No production deployment, database migration, permission seeding, shared
+  device, printer, CUPS node, or NAS content was changed during this audit.

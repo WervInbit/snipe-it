@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\TestType;
 use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
+use App\Services\WorkflowReadinessCacheInvalidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,6 +86,7 @@ class WorkflowProfileController extends Controller
 
             return $profile;
         });
+        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()
             ->route('settings.workflow-profiles.index')
@@ -122,6 +124,7 @@ class WorkflowProfileController extends Controller
             $workflowProfile->categories()->sync($categoryIds);
             $workflowProfile->prerequisites()->sync($dependencies);
         });
+        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()
             ->route('settings.workflow-profiles.index')

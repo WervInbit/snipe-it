@@ -395,6 +395,8 @@ class AssetModelsController extends Controller
             $modelNumber->selectlist_meta = [
                 'model_id' => $model->id,
                 'model_number_id' => $modelNumber->id,
+                'category_id' => $model->category_id,
+                'manufacturer_id' => $model->manufacturer_id,
                 'model_name' => $model->name,
                 'model_number_code' => $code,
                 'model_number_label' => $label,

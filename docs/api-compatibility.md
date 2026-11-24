@@ -48,6 +48,29 @@ Snipe-IT documentation.
   compatibility aliases. Their presence is not a promise that the corresponding
   upstream workflow remains supported.
 
+### Asset image and workflow-status payloads
+
+- `GET /api/v1/hardware/{asset}/images` separates catalogue presentation from
+  physical-device evidence. `payload.product_images` contains the resolved
+  model-number/model/category source and ordered product images;
+  `payload.evidence_gallery` contains the ordered asset evidence rows with
+  source metadata. The former flat `source`/`images`, gallery count, and
+  `image_override_enabled` response fields were removed before production;
+  there are no supported external consumers of that earlier internal shape.
+- Asset-list rows expose `test_workflow_status_source` as `cached` or `stale`
+  and include `workflow_readiness_checked_at` for verified cached results.
+  A missing verification timestamp fails closed even if an old boolean flag is
+  true. Single-asset transformation computes current workflow state and labels
+  its source `live`.
+- Workflow/catalogue/model/component edits invalidate affected cached
+  readiness. This keeps the paginated list fast without presenting a stale
+  green result as current evidence.
+- The cache-metadata migration deliberately invalidates pre-migration flags;
+  they are not labeled as newly verified. Deployment must run
+  `php artisan workflow:refresh-readiness-cache` during maintenance before
+  traffic returns. The command rebuilds active assets quietly, without adding
+  asset-history entries.
+
 ## Imports, statuses, labels, and configuration
 
 - The import mapping screen and the validators in the installed build define

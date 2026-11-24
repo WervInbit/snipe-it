@@ -33,9 +33,12 @@ class AssetImagesApiTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJsonPath('payload.source', 'model_number_default')
-            ->assertJsonPath('payload.images.0.caption', 'Front')
-            ->assertJsonPath('payload.images.1.caption', 'Back');
+            ->assertJsonPath('payload.product_images.source', 'model_number_default')
+            ->assertJsonPath('payload.product_images.images.0.caption', 'Front')
+            ->assertJsonPath('payload.product_images.images.1.caption', 'Back')
+            ->assertJsonCount(0, 'payload.evidence_gallery')
+            ->assertJsonMissingPath('payload.source')
+            ->assertJsonMissingPath('payload.images');
     }
 
     public function test_asset_gallery_never_overrides_model_number_product_images(): void
@@ -71,10 +74,16 @@ class AssetImagesApiTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJsonPath('payload.image_override_enabled', false)
-            ->assertJsonPath('payload.asset_gallery_count', 2)
-            ->assertJsonPath('payload.source', 'model_number_default')
-            ->assertJsonPath('payload.images.0.caption', 'Product image')
-            ->assertJsonCount(1, 'payload.images');
+            ->assertJsonPath('payload.product_images.source', 'model_number_default')
+            ->assertJsonPath('payload.product_images.images.0.caption', 'Product image')
+            ->assertJsonCount(1, 'payload.product_images.images')
+            ->assertJsonPath('payload.evidence_gallery.0.caption', 'First')
+            ->assertJsonPath('payload.evidence_gallery.0.source', 'asset_upload')
+            ->assertJsonPath('payload.evidence_gallery.0.sort_order', 0)
+            ->assertJsonPath('payload.evidence_gallery.1.caption', 'Second')
+            ->assertJsonPath('payload.evidence_gallery.1.sort_order', 5)
+            ->assertJsonCount(2, 'payload.evidence_gallery')
+            ->assertJsonMissingPath('payload.image_override_enabled')
+            ->assertJsonMissingPath('payload.asset_gallery_count');
     }
 }

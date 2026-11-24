@@ -202,6 +202,7 @@ class ProductionContainerConfigurationTest extends TestCase
         $backup = strpos($runbook, 'run --rm app php artisan snipeit:backup');
         $migration = strpos($runbook, 'run --rm app php artisan migrate --force');
         $permissionSeed = strpos($runbook, '--class=ProductionPermissionGroupSeeder --force');
+        $readinessRebuild = strpos($runbook, 'php artisan workflow:refresh-readiness-cache');
         $maintenanceUp = strpos($runbook, 'exec app php artisan up');
         $startWriters = strpos($runbook, 'up -d --no-build queue scheduler');
 
@@ -210,6 +211,7 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertNotFalse($backup);
         $this->assertNotFalse($migration);
         $this->assertNotFalse($permissionSeed);
+        $this->assertNotFalse($readinessRebuild);
         $this->assertNotFalse($maintenanceUp);
         $this->assertNotFalse($startWriters);
         $this->assertTrue(
@@ -217,7 +219,8 @@ class ProductionContainerConfigurationTest extends TestCase
             && $stopWriters < $backup
             && $backup < $migration
             && $migration < $permissionSeed
-            && $permissionSeed < $maintenanceUp
+            && $permissionSeed < $readinessRebuild
+            && $readinessRebuild < $maintenanceUp
             && $maintenanceUp < $startWriters,
             'The runbook must stop writers before backup/migration, merge the required role floor, and restart them only after maintenance mode is disabled.',
         );

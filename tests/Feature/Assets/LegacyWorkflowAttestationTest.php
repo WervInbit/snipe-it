@@ -354,21 +354,18 @@ class LegacyWorkflowAttestationTest extends TestCase
         ]))->assertOk()->assertSee('legacy_profile_ids[]', false);
     }
 
-    public function test_create_form_offers_one_all_applicable_legacy_checkbox_and_an_optional_note(): void
+    public function test_create_form_offers_only_overarching_workflow_choices_and_an_optional_note(): void
     {
         $response = $this->actingAs(User::factory()->superuser()->create())
             ->get(route('hardware.create'));
 
         $response->assertOk();
-        $response->assertSee('id="legacy_select_all"', false);
-        $response->assertDontSee('id="legacy_select_all" disabled', false);
-        $response->assertSee(trans('tests.legacy_select_all'));
+        $response->assertDontSee('id="legacy_select_all"', false);
         $response->assertSee(trans('tests.legacy_source_note_help'));
-        $response->assertSee('$selectAll.on(\'change\'', false);
         $response->assertSee(".js-legacy-workflow-profile", false);
         $response->assertDontSee('.js-legacy-workflow-item', false);
         $response->assertDontSee('.js-legacy-profile-toggle', false);
-        $response->assertSee('selectAllRequested = this.checked', false);
+        $response->assertDontSee('selectAllRequested', false);
         $response->assertSee('model-selection:changed.legacy-evidence', false);
         $response->assertSee('$modelSelect.data(\'selected-model-number-id\')', false);
     }

@@ -8,29 +8,32 @@
   summary API states, and asset-list filtering.
 - [x] Keep label printing as a separate explicit post-create action and verify
   that intake creates no workflow run or result rows.
-- [x] Keep serial legacy intake lightweight: provide one checkbox that selects
-  every workflow item applicable to the chosen model, retain individual
-  exceptions underneath, and allow the source note and historical date to be
-  left blank.
+- [x] Keep serial legacy intake lightweight: show only complete applicable
+  workflows, with no `All` shortcut and no individual internal-test controls.
+  Operators select only the workflows that were actually completed; Shipping
+  is therefore never implied for cabinet devices. The source note and
+  historical date may be left blank.
 - [x] Complete the supported full non-LDAP SQLite gate and local Senior
   Refurbisher journey. The refreshed 2026-11-17 guarded gate passed with 2,290
   tests and 11,316 assertions (2 expected external-MariaDB skips and 2
   expected Windows symbolic-link skips); focused/adjacent coverage and the
   prior authenticated create/start/revoke plus Chrome AJAX journeys pass.
 - [ ] After local acceptance, prepare the additive migration/permission-seeder
-  production release and take a fresh verified backup. No production action is
-  authorized by the implementation checkpoint.
+  production release, run `workflow:refresh-readiness-cache` during maintenance
+  after the migration, and take a fresh verified backup. No production action
+  is authorized by the implementation checkpoint.
 
 ## Release Dependency Gate - 2026-11-17
 
 - [ ] Triage and remediate the current application-root npm audit before an
   immutable production build. `npm audit --omit=dev --audit-level=high`
-  currently reports 10 lockfile advisories: 1 critical, 2 high, and 7 moderate.
-  The full root lock reports 34 advisories, including development tooling.
+  reports 10 lockfile advisories as of 2026-11-24: 2 high, 7 moderate,
+  1 low, and no critical findings. The complete lock reports 35 advisories
+  including development tooling: 2 critical, 11 high, 16 moderate, and 6 low.
 - [ ] Trace which reported packages are present in the shipped browser assets.
-  Prioritize the critical DOMPurify path through jsPDF and the high
-  `probe-image-size`/`source-map-js` paths; npm reports non-major fixes for
-  these. Re-run `npm ci`, Node tests, the production asset build, relevant
+  Prioritize the production `probe-image-size` and `source-map-js` HIGH paths;
+  npm reports fixes for both. DOMPurify is now LOW in the production audit.
+  Re-run `npm ci`, Node tests, the production asset build, relevant
   export/browser smoke checks, and both production/full audits after updates.
 - [ ] Handle the Bootstrap 3/AdminLTE 2 moderate findings as a deliberate UI
   migration or documented patched-baseline decision. Do not use
@@ -131,10 +134,13 @@ working tree for its owning task; this manual commit does not publish it.
   are recovered only when no modal remains open, History loads on first use
   with progress/error/retry feedback, and activity metadata resolves only the
   referenced lookup rows instead of loading whole lookup tables.
-- [ ] Validate the scroll recovery on the affected physical phone and time a
-  representative production-sized asset History request before release. Keep
-  this as acceptance evidence; do not reopen the completed local code work
-  unless the device or timing check exposes another cause.
+- [x] Validate the scroll recovery on the affected physical phone. The owner
+  accepted mobile scrolling on 2026-11-24.
+- [x] Exercise History with a deterministic 1,000-row asset timeline. The
+  paginated request returns the requested 50-row page with bounded queries;
+  this supplements the existing lazy-load/error/retry and lookup-query tests.
+  No production asset currently has a comparable history, so real production
+  timing remains an observation after rollout rather than a pre-release gate.
 
 ## Printer Operations - 2026-11-12
 

@@ -13,6 +13,7 @@ use App\Models\SnipeModel;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -330,19 +331,25 @@ class AssetModelsController extends Controller
 
     public function getSpecificationForm(Request $request, AssetModel $model, EffectiveAttributeResolver $resolver): View
     {
-        $this->authorize('view', $model);
-
         $asset = null;
-        if ($request->filled('asset_id')) {
-            $asset = Asset::find($request->input('asset_id'));
+        $assetFormAuthorized = Gate::allows('create', Asset::class);
 
-            if ($asset) {
-                $this->authorize('view', $asset);
+        if ($request->filled('asset_id')) {
+            $requestedAsset = Asset::find($request->input('asset_id'));
+
+            if ($requestedAsset) {
+                $this->authorize('view', $requestedAsset);
+                $assetFormAuthorized = $assetFormAuthorized || Gate::allows('update', $requestedAsset);
+                $asset = $requestedAsset;
 
                 if ($asset->model_id !== $model->id) {
                     $asset = null;
                 }
             }
+        }
+
+        if (Gate::denies('view', $model) && ! $assetFormAuthorized) {
+            abort(403);
         }
 
         $model->loadMissing(['modelNumbers' => fn ($query) => $query->orderBy('code')]);

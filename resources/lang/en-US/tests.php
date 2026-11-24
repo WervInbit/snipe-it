@@ -105,8 +105,6 @@ return [
     'legacy_mixed' => 'Mixed evidence',
     'legacy_select_items' => 'Select workflows',
     'legacy_select_profile' => 'Select the complete :profile workflow',
-    'legacy_select_all' => 'All applicable workflows were completed before Snipe-IT',
-    'legacy_select_all_help' => 'Selects every applicable overarching workflow for the chosen model. Its internal steps are included automatically and are not selected separately.',
     'legacy_profile_steps_included' => 'Includes all :count configured steps in this workflow.',
     'legacy_clear' => 'Clear',
     'legacy_optional' => 'Optional',

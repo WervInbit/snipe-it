@@ -431,6 +431,15 @@ installations retain their settings and administrators.
    already stored on those groups. It can deliberately restore a required
    baseline grant that was explicitly denied on a same-name foundation group;
    use a separately named custom group when a deployment needs a narrower role.
+
+   When the release includes
+   `2026_11_24_120000_add_workflow_readiness_cache_metadata`, rebuild the
+   invalidated list cache before restoring traffic. This evaluates existing
+   workflow evidence without adding asset-history entries:
+
+   ```sh
+   "${production_compose[@]}" run --rm app php artisan workflow:refresh-readiness-cache
+   ```
    Preserved legacy grants do not replace newly introduced split abilities. In
    particular, historical `models.delete` alone cannot delete/restore models or
    delete model numbers without the Admin-only `models.manage_lifecycle` grant.

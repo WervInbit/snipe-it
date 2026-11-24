@@ -77,7 +77,47 @@ class AssetIndexTest extends TestCase
         $this->actingAsForApi(User::factory()->superuser()->create())
             ->getJson(route('api.assets.index'))
             ->assertOk()
-            ->assertJsonPath('rows.0.test_workflow_status', 'missing');
+            ->assertJsonPath('rows.0.test_workflow_status', 'missing')
+            ->assertJsonPath('rows.0.test_workflow_status_source', 'stale')
+            ->assertJsonPath('rows.0.workflow_readiness_checked_at', null);
+    }
+
+    public function testAssetApiIndexFailsClosedWhenCachedReadinessHasNoVerificationTimestamp(): void
+    {
+        $asset = Asset::factory()->create();
+        $asset->forceFill([
+            'tests_completed_ok' => true,
+            'workflow_readiness_checked_at' => null,
+            'workflow_readiness_basis' => 'legacy',
+        ])->saveQuietly();
+
+        $this->actingAsForApi(User::factory()->superuser()->create())
+            ->getJson(route('api.assets.index'))
+            ->assertOk()
+            ->assertJsonPath('rows.0.tests_completed_ok', false)
+            ->assertJsonPath('rows.0.test_workflow_status', 'missing')
+            ->assertJsonPath('rows.0.test_workflow_status_source', 'stale');
+    }
+
+    public function testAssetApiIndexLabelsVerifiedReadinessAsCached(): void
+    {
+        $asset = Asset::factory()->create();
+        $asset->forceFill([
+            'tests_completed_ok' => true,
+            'workflow_readiness_checked_at' => now(),
+            'workflow_readiness_basis' => 'legacy',
+        ])->saveQuietly();
+
+        $this->actingAsForApi(User::factory()->superuser()->create())
+            ->getJson(route('api.assets.index'))
+            ->assertOk()
+            ->assertJsonPath('rows.0.tests_completed_ok', true)
+            ->assertJsonPath('rows.0.test_workflow_status', 'legacy')
+            ->assertJsonPath('rows.0.test_workflow_status_source', 'cached')
+            ->assertJsonPath(
+                'rows.0.workflow_readiness_checked_at.datetime',
+                $asset->workflow_readiness_checked_at->format('Y-m-d H:i:s')
+            );
     }
 
     public function testAssetApiIndexDoesNotRecalculateWorkflowDefinitionsPerRow(): void

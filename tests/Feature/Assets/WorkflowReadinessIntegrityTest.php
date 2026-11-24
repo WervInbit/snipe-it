@@ -16,6 +16,7 @@ use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
 use App\Services\WorkflowRunDefinitionService;
 use App\Services\WorkflowReadinessService;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -30,7 +31,67 @@ class WorkflowReadinessIntegrityTest extends TestCase
 
         $asset->refreshTestCompletionFlag();
 
+        $asset->refresh();
+        $this->assertTrue((bool) $asset->tests_completed_ok);
+        $this->assertNotNull($asset->workflow_readiness_checked_at);
+        $this->assertSame('actual', $asset->workflow_readiness_basis);
+    }
+
+    public function test_workflow_configuration_change_invalidates_persisted_readiness_metadata(): void
+    {
+        [$asset, $profile, $profileItems, $hash] = $this->workflow();
+        $run = $this->createWorkflowRun($asset, $profile, $hash);
+        $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
+        $asset->refreshTestCompletionFlag();
+
         $this->assertTrue((bool) $asset->fresh()->tests_completed_ok);
+
+        $profileItems[0]->update(['sort_order' => 50]);
+
+        $asset->refresh();
+        $this->assertFalse((bool) $asset->tests_completed_ok);
+        $this->assertNull($asset->workflow_readiness_checked_at);
+        $this->assertNull($asset->workflow_readiness_basis);
+    }
+
+    public function test_model_number_deletion_invalidates_readiness_before_foreign_keys_are_cleared(): void
+    {
+        $asset = Asset::factory()->create();
+        $modelNumber = $asset->modelNumber;
+        $asset->forceFill([
+            'tests_completed_ok' => true,
+            'workflow_readiness_checked_at' => now(),
+            'workflow_readiness_basis' => 'actual',
+        ])->saveQuietly();
+
+        $modelNumber->delete();
+
+        $asset->refresh();
+        $this->assertNull($asset->model_number_id);
+        $this->assertFalse((bool) $asset->tests_completed_ok);
+        $this->assertNull($asset->workflow_readiness_checked_at);
+        $this->assertNull($asset->workflow_readiness_basis);
+    }
+
+    public function test_readiness_rebuild_command_refreshes_stale_assets_without_audit_history(): void
+    {
+        [$asset, $profile, $profileItems, $hash] = $this->workflow();
+        $run = $this->createWorkflowRun($asset, $profile, $hash);
+        $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
+        $asset->forceFill([
+            'tests_completed_ok' => false,
+            'workflow_readiness_checked_at' => null,
+            'workflow_readiness_basis' => null,
+        ])->saveQuietly();
+        $historyCount = $asset->assetlog()->count();
+
+        $this->assertSame(0, Artisan::call('workflow:refresh-readiness-cache', ['--chunk' => 1]));
+
+        $asset->refresh();
+        $this->assertTrue((bool) $asset->tests_completed_ok);
+        $this->assertNotNull($asset->workflow_readiness_checked_at);
+        $this->assertSame('actual', $asset->workflow_readiness_basis);
+        $this->assertSame($historyCount, $asset->assetlog()->count());
     }
 
     public function test_empty_partial_duplicate_and_nvt_runs_fail_closed(): void

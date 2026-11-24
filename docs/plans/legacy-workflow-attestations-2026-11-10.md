@@ -14,9 +14,14 @@ results empty until a real workflow is run.
 
 - Web single-asset creation only; no bulk/import/clone/API intake.
 - Collapsed by default and permission-gated.
-- Applicable items are grouped by active workflow profile after model/model
-  number selection. Nothing is selected by default.
-- Selected items require a shared source/reason; original date is optional.
+- Applicable internal items are grouped and presented as complete active
+  workflows after model/model-number selection. Nothing is selected by
+  default, and individual internal steps are not exposed.
+- There is deliberately no `All` shortcut. Operators select only complete
+  workflows that actually occurred, so Shipping is not implicitly included
+  for prechecked cabinet devices that have not been shipped.
+- The shared source/reason and original date are both optional. Actor and
+  acceptance time are always recorded automatically.
 - The visible state is `Legacy accepted - not executed in Snipe-IT`, never
   `passed`.
 - New/unselected/changed requirements stay pending. Per-item hashes prevent an
@@ -64,3 +69,5 @@ must not drop populated evidence or run snapshots.
   pending result was materialized in the open mixed run.
 - Chrome JavaScript: collapsed/open state, grouped AJAX options, profile
   selection controls, and stale context clearing passed.
+- 2026-11-24 follow-up: removed the broad `All` selector after owner testing;
+  the create form now exposes only applicable overarching workflows.

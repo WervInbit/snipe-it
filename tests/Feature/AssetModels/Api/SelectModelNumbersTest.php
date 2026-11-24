@@ -32,6 +32,8 @@ class SelectModelNumbersTest extends TestCase
                     ->where('id', $model->id.':'.$active->id)
                     ->where('model_id', $model->id)
                     ->where('model_number_id', $active->id)
+                    ->where('category_id', $model->category_id)
+                    ->where('manufacturer_id', $model->manufacturer_id)
                     ->where('is_deprecated', false)
                     ->etc()
                 )

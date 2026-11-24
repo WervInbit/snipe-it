@@ -125,6 +125,7 @@ class Asset extends Depreciable
         'deleted_at'  => 'datetime',
         'is_sellable'  => 'boolean',
         'tests_completed_ok' => 'boolean',
+        'workflow_readiness_checked_at' => 'datetime',
         'image_override_enabled' => 'boolean',
     ];
 
@@ -404,6 +405,8 @@ class Asset extends Depreciable
         static::saving(function (Asset $asset) {
             if ($asset->exists && ($asset->isDirty('model_id') || $asset->isDirty('model_number_id'))) {
                 $asset->tests_completed_ok = false;
+                $asset->workflow_readiness_checked_at = null;
+                $asset->workflow_readiness_basis = null;
                 $asset->unsetRelation('model');
                 $asset->unsetRelation('modelNumber');
             }
@@ -955,8 +958,9 @@ class Asset extends Depreciable
     /**
      * Get the image URL of the asset.
      *
-     * Check first to see if there is a specific image uploaded to the asset,
-     * and if not, check for an image uploaded to the asset model.
+     * Resolve catalogue/product presentation from model-number defaults, then
+     * the model and category. Asset uploads are evidence-gallery records and
+     * deliberately do not replace product presentation.
      *
      * @author [A. Gianotto] [<snipe@snipe.net>]
      * @since  [v2.0]
@@ -1024,6 +1028,26 @@ class Asset extends Depreciable
             'source' => $source,
             'images' => $images->values()->all(),
         ];
+    }
+
+    /**
+     * Ordered evidence-gallery payload. These images document this physical
+     * asset and deliberately do not replace catalogue/product imagery.
+     */
+    public function evidenceImagePayload(): array
+    {
+        return $this->images->map(function (AssetImage $image) {
+            return [
+                'id' => (int) $image->id,
+                'source' => $image->source,
+                'source_photo_id' => $image->source_photo_id !== null
+                    ? (int) $image->source_photo_id
+                    : null,
+                'sort_order' => (int) $image->sort_order,
+                'caption' => $image->caption,
+                'url' => Storage::disk('public')->url($image->file_path),
+            ];
+        })->values()->all();
     }
 
     public function syncImageOverridePointers(): void
@@ -1444,13 +1468,25 @@ class Asset extends Depreciable
     /**
      * Recalculate the "all tests passed" flag based on sale-blocking workflows.
      */
-    public function refreshTestCompletionFlag(): void
+    public function refreshTestCompletionFlag(bool $quiet = false): void
     {
         $summary = $this->latestTestIssueSummary();
 
         $this->tests_completed_ok = !$summary['missing_run']
             && $summary['failed']->isEmpty()
             && $summary['incomplete']->isEmpty();
+        $this->workflow_readiness_checked_at = now();
+        $this->workflow_readiness_basis = in_array(
+            $summary['evidence_basis'] ?? null,
+            ['legacy', 'mixed', 'actual'],
+            true
+        ) ? $summary['evidence_basis'] : null;
+
+        if ($quiet) {
+            $this->saveQuietly();
+
+            return;
+        }
 
         $this->save();
     }

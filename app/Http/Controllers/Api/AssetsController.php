@@ -816,10 +816,8 @@ class AssetsController extends Controller
 
         return response()->json(Helper::formatStandardApiResponse('success', [
             'asset_id' => (int) $asset->id,
-            'image_override_enabled' => false,
-            'asset_gallery_count' => $asset->images()->count(),
-            'source' => $resolved['source'],
-            'images' => $resolved['images'],
+            'product_images' => $resolved,
+            'evidence_gallery' => $asset->evidenceImagePayload(),
         ], trans('general.saved')));
     }
 

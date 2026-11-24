@@ -11,9 +11,10 @@ use App\Models\Category;
 use App\Models\ComponentDefinition;
 use App\Models\TestType;
 use App\Models\WorkflowProfileItem;
+use App\Services\WorkflowReadinessCacheInvalidator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 
 class TestTypeController extends Controller
@@ -67,6 +68,7 @@ class TestTypeController extends Controller
         $testType->categories()->sync($categoryIds);
         $testType->componentCategories()->sync($componentCategoryIds);
         $testType->componentDefinitions()->sync($componentDefinitionIds);
+        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()
             ->route('settings.testtypes.index')
@@ -91,6 +93,7 @@ class TestTypeController extends Controller
         $testtype->categories()->sync($categoryIds);
         $testtype->componentCategories()->sync($componentCategoryIds);
         $testtype->componentDefinitions()->sync($componentDefinitionIds);
+        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()->route('settings.testtypes.index')
             ->with('success', trans('admin/testtypes/message.update.success'));

@@ -30,7 +30,7 @@ class AssetsTransformer
     }
 
     /**
-     * @param array{completed_ok:bool,status:string}|null $workflowState
+     * @param array{completed_ok:bool,status:string,source:string,checked_at:mixed}|null $workflowState
      */
     public function transformAsset(Asset $asset, ?array $workflowState = null)
     {
@@ -51,9 +51,13 @@ class AssetsTransformer
                 ($testSummary['evidence_basis'] ?? null) === 'mixed' => 'mixed',
                 default => 'ok',
             };
+            $testWorkflowStatusSource = 'live';
+            $workflowReadinessCheckedAt = null;
         } else {
             $liveTestsCompletedOk = $workflowState['completed_ok'];
             $testWorkflowStatus = $workflowState['status'];
+            $testWorkflowStatusSource = $workflowState['source'];
+            $workflowReadinessCheckedAt = $workflowState['checked_at'];
         }
 
         $array = [
@@ -70,6 +74,11 @@ class AssetsTransformer
             'tests_completed_ok' => $liveTestsCompletedOk,
             'test_runs_count' => $testRunsCount,
             'test_workflow_status' => $testWorkflowStatus,
+            'test_workflow_status_source' => $testWorkflowStatusSource,
+            'workflow_readiness_checked_at' => Helper::getFormattedDateObject(
+                $workflowReadinessCheckedAt,
+                'datetime'
+            ),
             'legacy_evidence_active_count' => (int) ($asset->legacy_evidence_active_count ?? 0),
             'legacy_evidence_superseded_count' => (int) ($asset->legacy_evidence_superseded_count ?? 0),
             'legacy_evidence_revoked_count' => (int) ($asset->legacy_evidence_revoked_count ?? 0),
@@ -233,7 +242,7 @@ class AssetsTransformer
      * Resolve the compact list badge from fields maintained whenever workflow
      * results, legacy attestations, or the selected model change.
      *
-     * @return array{completed_ok:bool,status:string}
+     * @return array{completed_ok:bool,status:string,source:string,checked_at:mixed}
      */
     private static function cachedWorkflowState(Asset $asset): array
     {
@@ -241,18 +250,35 @@ class AssetsTransformer
         $runCount = (int) ($asset->test_runs_count ?? 0);
         $legacyCount = (int) ($asset->legacy_evidence_active_count ?? 0);
         $failedCount = (int) ($asset->latest_tests_failed ?? 0);
+        $checkedAt = $asset->getAttribute('workflow_readiness_checked_at');
+        $basis = $asset->getAttribute('workflow_readiness_basis');
+
+        if ($checkedAt === null) {
+            return [
+                'completed_ok' => false,
+                'status' => ($failedCount > 0 || $runCount > 0 || $legacyCount > 0)
+                    ? 'attention'
+                    : 'missing',
+                'source' => 'stale',
+                'checked_at' => null,
+            ];
+        }
 
         $status = match (true) {
             !$completed && ($failedCount > 0 || $runCount > 0) => 'attention',
             !$completed => 'missing',
-            $legacyCount > 0 && $runCount > 0 => 'mixed',
-            $legacyCount > 0 => 'legacy',
+            $basis === 'mixed' => 'mixed',
+            $basis === 'legacy' => 'legacy',
+            $basis === null && $legacyCount > 0 && $runCount > 0 => 'mixed',
+            $basis === null && $legacyCount > 0 => 'legacy',
             default => 'ok',
         };
 
         return [
             'completed_ok' => $completed,
             'status' => $status,
+            'source' => 'cached',
+            'checked_at' => $checkedAt,
         ];
     }
 

@@ -105,8 +105,6 @@ return [
     'legacy_mixed' => 'Gemengd bewijs',
     'legacy_select_items' => 'Workflows selecteren',
     'legacy_select_profile' => 'De volledige workflow :profile selecteren',
-    'legacy_select_all' => 'Alle toepasselijke workflows zijn vóór Snipe-IT uitgevoerd',
-    'legacy_select_all_help' => 'Selecteert voor het gekozen model iedere overkoepelende workflow. De interne stappen worden automatisch meegenomen en zijn niet afzonderlijk te selecteren.',
     'legacy_profile_steps_included' => 'Omvat alle :count ingestelde stappen in deze workflow.',
     'legacy_clear' => 'Wissen',
     'legacy_optional' => 'Optioneel',

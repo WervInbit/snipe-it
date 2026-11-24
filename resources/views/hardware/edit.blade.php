@@ -213,15 +213,6 @@
                     <div id="legacy-workflow-selection-cleared" class="alert alert-info" style="display:none">
                         {{ trans('tests.legacy_selection_cleared') }}
                     </div>
-                    <div class="checkbox">
-                        <label for="legacy_select_all">
-                            <input type="checkbox"
-                                   id="legacy_select_all"
-                                   aria-describedby="legacy_select_all_help">
-                            <strong>{{ trans('tests.legacy_select_all') }}</strong>
-                        </label>
-                        <p class="help-block" id="legacy_select_all_help">{{ trans('tests.legacy_select_all_help') }}</p>
-                    </div>
                     <div id="legacy-workflow-options" aria-live="polite">
                         <p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>
                     </div>
@@ -630,13 +621,11 @@
         var $details = $('#legacy_workflow_details');
         var $icon = $('#legacy_workflow_info_icon');
         var $options = $('#legacy-workflow-options');
-        var $selectAll = $('#legacy_select_all');
         var selectedFromValidation = @json($legacySelectedIds->all());
         var restoreSelectionOnce = selectedFromValidation.length > 0;
         var requestSequence = 0;
         var activeRequest = null;
         var lastContextKey = null;
-        var selectAllRequested = $selectAll.prop('checked');
 
         $('#legacy_workflow_info').on('click', function (event) {
             event.preventDefault();
@@ -645,23 +634,8 @@
             $(this).attr('aria-expanded', $icon.hasClass('fa-caret-down') ? 'true' : 'false');
         });
 
-        function syncLegacySelectAll() {
-            var $profiles = $options.find('.js-legacy-workflow-profile');
-            var checked = $profiles.filter(':checked').length;
-            var total = $profiles.length;
-
-            $selectAll
-                .prop('checked', total > 0 ? checked === total : selectAllRequested)
-                .prop('indeterminate', total > 0 && checked > 0 && checked < total);
-
-            if (total > 0) {
-                selectAllRequested = checked === total;
-            }
-        }
-
         function clearLegacySelection(showNotice) {
             $options.find('.js-legacy-workflow-profile').prop('checked', false);
-            syncLegacySelectAll();
             if (showNotice) {
                 $('#legacy_source_note').val('');
                 $('#legacy_source_tested_at').val('');
@@ -672,13 +646,8 @@
         function loadLegacyOptions(modelId, modelNumberId, isInitial) {
             var contextKey = String(modelId || '') + ':' + String(modelNumberId || '');
             if (!modelId || !modelNumberId) {
-                if (lastContextKey !== null && !isInitial) {
-                    selectAllRequested = false;
-                    $selectAll.prop('checked', false).prop('indeterminate', false);
-                }
                 lastContextKey = null;
                 clearLegacySelection(!isInitial);
-                $selectAll.prop('indeterminate', false);
                 $options.html('<p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>');
                 return;
             }
@@ -686,8 +655,6 @@
             if (!isInitial && lastContextKey !== null && lastContextKey !== contextKey) {
                 restoreSelectionOnce = false;
                 clearLegacySelection(true);
-                selectAllRequested = false;
-                $selectAll.prop('checked', false).prop('indeterminate', false);
             }
             lastContextKey = contextKey;
             requestSequence += 1;
@@ -695,7 +662,6 @@
             if (activeRequest) {
                 activeRequest.abort();
             }
-            $selectAll.prop('indeterminate', false);
             $options.html('<p class="text-muted"><i class="fas fa-spinner fa-spin"></i> {{ trans('tests.legacy_loading') }}</p>');
 
             activeRequest = $.ajax({
@@ -714,29 +680,13 @@
                     });
                     restoreSelectionOnce = false;
                 }
-                if (selectAllRequested) {
-                    $options.find('.js-legacy-workflow-profile')
-                        .prop('checked', true)
-                        .prop('indeterminate', false);
-                }
-                syncLegacySelectAll();
             }).fail(function (xhr, status) {
                 if (status === 'abort' || thisSequence !== requestSequence) {
                     return;
                 }
-                $selectAll.prop('indeterminate', false);
                 $options.html('<div class="alert alert-danger">{{ trans('tests.legacy_load_failed') }}</div>');
             });
         }
-
-        $selectAll.on('change', function () {
-            selectAllRequested = this.checked;
-            $options.find('.js-legacy-workflow-profile')
-                .prop('checked', this.checked)
-                .prop('indeterminate', false);
-            syncLegacySelectAll();
-        });
-        $options.on('change', '.js-legacy-workflow-profile', syncLegacySelectAll);
 
         $('#model_select_id').on('change.legacy-evidence', function () {
             var context = getModelSelectionContext();
@@ -963,20 +913,26 @@
             modelSelect.val(null).trigger('change');
         });
 
-        function syncFromModel(model) {
-            if (model.category && categorySelect.val() != model.category.id) {
-                categorySelect.val(model.category.id).trigger('change', [true]);
+        function syncFromModelSelection(model) {
+            if (!model) {
+                return;
             }
-            if (model.manufacturer && manufacturerSelect.val() != model.manufacturer.id) {
-                manufacturerSelect.val(model.manufacturer.id).trigger('change', [true]);
+
+            if (model.category_id && categorySelect.val() != model.category_id) {
+                categorySelect.val(model.category_id).trigger('change', [true]);
+            }
+            if (model.manufacturer_id && manufacturerSelect.val() != model.manufacturer_id) {
+                manufacturerSelect.val(model.manufacturer_id).trigger('change', [true]);
             }
         }
 
+        modelSelect.on('select2:select', function (event) {
+            syncFromModelSelection(event.params.data);
+        });
+
         modelSelect.on('change', function () {
-            var context = getModelSelectionContext();
-            if (context.modelId) {
-                $.getJSON("{{ config('app.url') }}/api/v1/models/" + context.modelId, syncFromModel);
-            }
+            var selection = modelSelect.select2('data');
+            syncFromModelSelection(selection && selection.length ? selection[0] : null);
         });
     });
 

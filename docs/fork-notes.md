@@ -1005,14 +1005,10 @@ are unchanged by this manual pass.
   as legacy evidence. The source note and original date are optional, making
   serial cabinet intake possible without repetitive text entry; operator
   identity and acceptance time remain audited.
-- The legacy `All` control covers every applicable workflow. Individual
-  workflow controls support partial cabinet histories, but individual internal
-  test exceptions cannot be submitted; selected workflows are expanded and
-  revalidated on the server. The corrected legacy/create/API boundary passes
-  63 focused tests / 336 assertions.
-  It is immediately tappable on mobile, remembers selection while options load,
-  and follows the model selector's explicit model-number events instead of
-  waiting on a fragile generic change sequence.
+- Pre-Snipe-IT evidence has no `All` shortcut. Operators select only the
+  applicable overarching workflows that actually occurred; Shipping is not
+  implied for cabinet devices. Individual internal tests remain hidden, and
+  each selected workflow is expanded and revalidated on the server.
 - Operational users may load activity for an asset they can view without
   receiving access to the global activity report. Status events also have a
   quick detail-page drawer, and status-note inputs appear only for a newly
@@ -1023,3 +1019,20 @@ are unchanged by this manual pass.
 - Asset-list serialization no longer recalculates full workflow definitions per
   row. On the 14-row dev dataset the measured path fell from about 10 seconds
   and 14,293 queries to about 0.2 seconds and 38 queries.
+- Workflow list caches now record their verification time and evidence basis.
+  Catalogue, workflow, model-number, attribute, and component-context changes
+  invalidate affected caches; API rows label verified cached versus stale
+  state, and stale state fails closed without reintroducing per-row definition
+  queries. The additive migration invalidates older unverified flags; the
+  release runbook rebuilds active-asset caches quietly during maintenance.
+- The internal asset-images API now returns separate `product_images` and
+  `evidence_gallery` objects. The ambiguous flat fields and override/count
+  fields were removed before production because there are no external clients.
+- Tag-only assets can receive a model/model-number while keeping the optional
+  asset name empty. Candidate specifications are authorized through the asset
+  create/edit permission, and the form uses select-list metadata instead of an
+  unauthorized model-detail API request.
+- Physical mobile scrolling was accepted by the owner. A synthetic 1,000-row
+  History timeline also verifies 50-row pagination with bounded query count;
+  representative production timing is unavailable because no current asset
+  has that history volume.

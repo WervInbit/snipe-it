@@ -11,6 +11,23 @@ use App\Models\Maintenance;
 use App\Models\User;
 use App\Models\Setting;
 use App\Models\SnipeSCIMConfig;
+use App\Models\AssetAttributeOverride;
+use App\Models\AssetExpectedComponentState;
+use App\Models\AssetModel;
+use App\Models\AttributeDefinition;
+use App\Models\AttributeOption;
+use App\Models\Category;
+use App\Models\ComponentDefinition;
+use App\Models\ComponentDefinitionSubcomponentTemplate;
+use App\Models\ComponentExpectedSubcomponentState;
+use App\Models\ComponentInstance;
+use App\Models\ComponentInstanceAttribute;
+use App\Models\ModelNumber;
+use App\Models\ModelNumberAttribute;
+use App\Models\ModelNumberComponentTemplate;
+use App\Models\TestType;
+use App\Models\WorkflowProfile;
+use App\Models\WorkflowProfileItem;
 use App\Observers\AccessoryObserver;
 use App\Observers\AssetObserver;
 use App\Observers\UserObserver;
@@ -19,6 +36,7 @@ use App\Observers\ConsumableObserver;
 use App\Observers\LicenseObserver;
 use App\Observers\SettingObserver;
 use App\Observers\MaintenanceObserver;
+use App\Observers\WorkflowReadinessInvalidationObserver;
 use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -94,6 +112,29 @@ class AppServiceProvider extends ServiceProvider
         Consumable::observe(ConsumableObserver::class);
         License::observe(LicenseObserver::class);
         Setting::observe(SettingObserver::class);
+        foreach (
+            [
+                AssetAttributeOverride::class,
+                AssetExpectedComponentState::class,
+                AssetModel::class,
+                AttributeDefinition::class,
+                AttributeOption::class,
+                Category::class,
+                ComponentDefinition::class,
+                ComponentDefinitionSubcomponentTemplate::class,
+                ComponentExpectedSubcomponentState::class,
+                ComponentInstance::class,
+                ComponentInstanceAttribute::class,
+                ModelNumber::class,
+                ModelNumberAttribute::class,
+                ModelNumberComponentTemplate::class,
+                TestType::class,
+                WorkflowProfile::class,
+                WorkflowProfileItem::class,
+            ] as $readinessContextModel
+        ) {
+            $readinessContextModel::observe(WorkflowReadinessInvalidationObserver::class);
+        }
     }
 
     /**
