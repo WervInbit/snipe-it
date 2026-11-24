@@ -21,13 +21,25 @@ use Illuminate\Support\Facades\Storage;
 
 class ActionlogsTransformer
 {
+    private const CHANGED_INFO_LOOKUPS = [
+        'rtd_location_id' => ['cache' => 'location', 'model' => Location::class, 'with_trashed' => true],
+        'location_id' => ['cache' => 'location', 'model' => Location::class, 'with_trashed' => true],
+        'supplier_id' => ['cache' => 'supplier', 'model' => Supplier::class, 'with_trashed' => true],
+        'model_id' => ['cache' => 'model', 'model' => AssetModel::class, 'with_trashed' => true],
+        'status_id' => ['cache' => 'status', 'model' => Statuslabel::class, 'with_trashed' => true],
+        'company_id' => ['cache' => 'company', 'model' => Company::class, 'with_trashed' => false],
+    ];
+
+    private array $changedInfoNameCache = [];
 
     public function transformActionlogs (Collection $actionlogs, $total)
     {
         $array = array();
         $settings = Setting::getSettings();
+        $this->changedInfoNameCache = [];
+        $this->preloadChangedInfoLookups($actionlogs);
         foreach ($actionlogs as $actionlog) {
-            $array[] = self::transformActionlog($actionlog, $settings);
+            $array[] = $this->transformActionlog($actionlog, $settings);
         }
         return (new DatatablesTransformer)->transformDatatables($array, $total);
     }
@@ -54,10 +66,6 @@ class ActionlogsTransformer
 
         static $custom_fields = false;
 
-        if ($custom_fields === false) {
-            $custom_fields = CustomField::all();
-        }
-
         if ($actionlog->filename!='') {
             $icon =  Helper::filetype_icon($actionlog->filename);
         }
@@ -77,7 +85,10 @@ class ActionlogsTransformer
 
                     // this is a custom field
                     if (str_starts_with($fieldname, '_snipeit_')) {
-                        
+                        if ($custom_fields === false) {
+                            $custom_fields = CustomField::all();
+                        }
+
                         foreach ($custom_fields as $custom_field) {
 
                             if ($custom_field->db_column == $fieldname) {
@@ -216,36 +227,13 @@ class ActionlogsTransformer
 
     public function changedInfo(array $clean_meta)
     {
-        static $location = false;
-        static $supplier = false;
-        static $model = false;
-        static $status = false;
-        static $company = false;
-
-
-        if ($location === false) {
-            $location = Location::select('id', 'name')->withTrashed()->get();
-        }
-        if ($supplier === false) {
-            $supplier = Supplier::select('id', 'name')->withTrashed()->get();
-        }
-        if ($model === false) {
-            $model = AssetModel::select('id', 'name')->withTrashed()->get();
-        }
-        if ($status === false) {
-            $status = Statuslabel::select('id', 'name')->withTrashed()->get();
-        }
-        if ($company === false) {
-            $company = Company::select('id', 'name')->get();
-        }
-
         if(array_key_exists('rtd_location_id',$clean_meta)) {
 
-            $oldRtd = $location->find($clean_meta['rtd_location_id']['old']);
-            $oldRtdName = $oldRtd ? e($oldRtd->name) : trans('general.deleted');
+            $oldRtd = $this->resolveChangedInfoName('rtd_location_id', $clean_meta['rtd_location_id']['old']);
+            $oldRtdName = $oldRtd !== null ? e($oldRtd) : trans('general.deleted');
 
-            $newRtd = $location->find($clean_meta['rtd_location_id']['new']);
-            $newRtdName = $newRtd ? e($newRtd->name) : trans('general.deleted');
+            $newRtd = $this->resolveChangedInfoName('rtd_location_id', $clean_meta['rtd_location_id']['new']);
+            $newRtdName = $newRtd !== null ? e($newRtd) : trans('general.deleted');
 
             $clean_meta['rtd_location_id']['old'] = $clean_meta['rtd_location_id']['old'] ? "[id: ".$clean_meta['rtd_location_id']['old']."] ". $oldRtdName : '';
             $clean_meta['rtd_location_id']['new'] = $clean_meta['rtd_location_id']['new'] ? "[id: ".$clean_meta['rtd_location_id']['new']."] ". $newRtdName : '';
@@ -256,11 +244,11 @@ class ActionlogsTransformer
 
         if (array_key_exists('location_id', $clean_meta)) {
 
-            $oldLocation = $location->find($clean_meta['location_id']['old']);
-            $oldLocationName = $oldLocation ? e($oldLocation->name) : trans('general.deleted');
+            $oldLocation = $this->resolveChangedInfoName('location_id', $clean_meta['location_id']['old']);
+            $oldLocationName = $oldLocation !== null ? e($oldLocation) : trans('general.deleted');
 
-            $newLocation = $location->find($clean_meta['location_id']['new']);
-            $newLocationName = $newLocation ? e($newLocation->name) : trans('general.deleted');
+            $newLocation = $this->resolveChangedInfoName('location_id', $clean_meta['location_id']['new']);
+            $newLocationName = $newLocation !== null ? e($newLocation) : trans('general.deleted');
 
 
             $clean_meta['location_id']['old'] = $clean_meta['location_id']['old'] ? "[id: ".$clean_meta['location_id']['old']."] ". $oldLocationName : '';
@@ -271,11 +259,11 @@ class ActionlogsTransformer
 
         if(array_key_exists('model_id', $clean_meta)) {
 
-            $oldModel = $model->find($clean_meta['model_id']['old']);
-            $oldModelName = $oldModel ? e($oldModel->name) : trans('admin/models/message.deleted');
+            $oldModel = $this->resolveChangedInfoName('model_id', $clean_meta['model_id']['old']);
+            $oldModelName = $oldModel !== null ? e($oldModel) : trans('admin/models/message.deleted');
 
-            $newModel = $model->find($clean_meta['model_id']['new']);
-            $newModelName = $newModel ? e($newModel->name) : trans('admin/models/message.deleted');
+            $newModel = $this->resolveChangedInfoName('model_id', $clean_meta['model_id']['new']);
+            $newModelName = $newModel !== null ? e($newModel) : trans('admin/models/message.deleted');
 
             $clean_meta['model_id']['old'] = "[id: ".$clean_meta['model_id']['old']."] ".$oldModelName;
             $clean_meta['model_id']['new'] = "[id: ".$clean_meta['model_id']['new']."] ".$newModelName; /** model is required at asset creation */
@@ -285,11 +273,11 @@ class ActionlogsTransformer
         }
         if(array_key_exists('company_id', $clean_meta)) {
 
-            $oldCompany = $company->find($clean_meta['company_id']['old']);
-            $oldCompanyName = $oldCompany ? e($oldCompany->name) : trans('admin/company/message.deleted');
+            $oldCompany = $this->resolveChangedInfoName('company_id', $clean_meta['company_id']['old']);
+            $oldCompanyName = $oldCompany !== null ? e($oldCompany) : trans('admin/company/message.deleted');
 
-            $newCompany = $company->find($clean_meta['company_id']['new']);
-            $newCompanyName = $newCompany ? e($newCompany->name) : trans('admin/company/message.deleted');
+            $newCompany = $this->resolveChangedInfoName('company_id', $clean_meta['company_id']['new']);
+            $newCompanyName = $newCompany !== null ? e($newCompany) : trans('admin/company/message.deleted');
 
             $clean_meta['company_id']['old'] = $clean_meta['company_id']['old'] ? "[id: ".$clean_meta['company_id']['old']."] ". $oldCompanyName : trans('general.unassigned');
             $clean_meta['company_id']['new'] = $clean_meta['company_id']['new'] ? "[id: ".$clean_meta['company_id']['new']."] ". $newCompanyName : trans('general.unassigned');
@@ -298,11 +286,11 @@ class ActionlogsTransformer
         }
         if(array_key_exists('supplier_id', $clean_meta)) {
 
-            $oldSupplier = $supplier->find($clean_meta['supplier_id']['old']);
-            $oldSupplierName = $oldSupplier ? e($oldSupplier->name) : trans('admin/suppliers/message.deleted');
+            $oldSupplier = $this->resolveChangedInfoName('supplier_id', $clean_meta['supplier_id']['old']);
+            $oldSupplierName = $oldSupplier !== null ? e($oldSupplier) : trans('admin/suppliers/message.deleted');
 
-            $newSupplier = $supplier->find($clean_meta['supplier_id']['new']);
-            $newSupplierName = $newSupplier ? e($newSupplier->name) : trans('admin/suppliers/message.deleted');
+            $newSupplier = $this->resolveChangedInfoName('supplier_id', $clean_meta['supplier_id']['new']);
+            $newSupplierName = $newSupplier !== null ? e($newSupplier) : trans('admin/suppliers/message.deleted');
 
             $clean_meta['supplier_id']['old'] = $clean_meta['supplier_id']['old'] ? "[id: ".$clean_meta['supplier_id']['old']."] ". $oldSupplierName : trans('general.unassigned');
             $clean_meta['supplier_id']['new'] = $clean_meta['supplier_id']['new'] ? "[id: ".$clean_meta['supplier_id']['new']."] ". $newSupplierName : trans('general.unassigned');
@@ -311,11 +299,11 @@ class ActionlogsTransformer
         }
         if(array_key_exists('status_id', $clean_meta)) {
 
-            $oldStatus = $status->find($clean_meta['status_id']['old']);
-            $oldStatusName = $oldStatus ? e($oldStatus->name) : trans('admin/statuslabels/message.deleted_label');
+            $oldStatus = $this->resolveChangedInfoName('status_id', $clean_meta['status_id']['old']);
+            $oldStatusName = $oldStatus !== null ? e($oldStatus) : trans('admin/statuslabels/message.deleted_label');
 
-            $newStatus = $status->find($clean_meta['status_id']['new']);
-            $newStatusName = $newStatus ? e($newStatus->name) : trans('admin/statuslabels/message.deleted_label');
+            $newStatus = $this->resolveChangedInfoName('status_id', $clean_meta['status_id']['new']);
+            $newStatusName = $newStatus !== null ? e($newStatus) : trans('admin/statuslabels/message.deleted_label');
 
             $clean_meta['status_id']['old'] = $clean_meta['status_id']['old'] ? "[id: ".$clean_meta['status_id']['old']."] ". $oldStatusName : trans('general.unassigned');
             $clean_meta['status_id']['new'] = $clean_meta['status_id']['new'] ? "[id: ".$clean_meta['status_id']['new']."] ". $newStatusName : trans('general.unassigned');
@@ -329,6 +317,78 @@ class ActionlogsTransformer
 
         return $clean_meta;
 
+    }
+
+    private function preloadChangedInfoLookups(Collection $actionlogs): void
+    {
+        $idsByCache = [];
+        $configByCache = [];
+
+        foreach ($actionlogs as $actionlog) {
+            $meta = json_decode($actionlog->log_meta ?? '', true);
+            if (!is_array($meta)) {
+                continue;
+            }
+
+            foreach (self::CHANGED_INFO_LOOKUPS as $field => $config) {
+                if (!isset($meta[$field]) || !is_array($meta[$field])) {
+                    continue;
+                }
+
+                $cacheKey = $config['cache'];
+                $configByCache[$cacheKey] = $config;
+                foreach (['old', 'new'] as $side) {
+                    $id = $meta[$field][$side] ?? null;
+                    if (is_scalar($id) && (string) $id !== '') {
+                        $idsByCache[$cacheKey][(string) $id] = $id;
+                    }
+                }
+            }
+        }
+
+        foreach ($idsByCache as $cacheKey => $ids) {
+            $config = $configByCache[$cacheKey];
+            $this->loadChangedInfoNames($config, array_values($ids));
+        }
+    }
+
+    private function resolveChangedInfoName(string $field, mixed $id): ?string
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        $config = self::CHANGED_INFO_LOOKUPS[$field];
+        $cacheKey = $config['cache'];
+        $idKey = (string) $id;
+
+        if (!array_key_exists($idKey, $this->changedInfoNameCache[$cacheKey] ?? [])) {
+            $this->loadChangedInfoNames($config, [$id]);
+        }
+
+        return $this->changedInfoNameCache[$cacheKey][$idKey] ?? null;
+    }
+
+    private function loadChangedInfoNames(array $config, array $ids): void
+    {
+        $cacheKey = $config['cache'];
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => $id !== null && $id !== '')));
+        if ($ids === []) {
+            return;
+        }
+
+        foreach ($ids as $id) {
+            $this->changedInfoNameCache[$cacheKey][(string) $id] = null;
+        }
+
+        $query = $config['model']::query()->select('id', 'name');
+        if ($config['with_trashed']) {
+            $query->withTrashed();
+        }
+
+        foreach ($query->whereIn('id', $ids)->get() as $record) {
+            $this->changedInfoNameCache[$cacheKey][(string) $record->id] = $record->name;
+        }
     }
 
 

@@ -2310,6 +2310,25 @@
                             </div>
 
                             <div class="col-md-12">
+                                <div
+                                        class="alert alert-info hidden"
+                                        id="assetHistoryStatus"
+                                        role="status"
+                                        aria-live="polite"
+                                        aria-hidden="true"
+                                        data-history-status>
+                                    <span data-history-loading>
+                                        <x-icon type="spinner" />
+                                        {{ trans('general.loading') }}
+                                    </span>
+                                    <span class="hidden" data-history-error>
+                                        {{ trans('general.history_load_failed') }}
+                                        <button type="button" class="btn btn-default btn-sm" data-history-retry>
+                                            <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                                            {{ trans('general.retry') }}
+                                        </button>
+                                    </span>
+                                </div>
                                 <table
                                         data-columns="{{ \App\Presenters\HistoryPresenter::dataTableLayout() }}"
                                         class="table table-striped snipe-table"
@@ -2322,7 +2341,7 @@
                                              "fileName": "export-asset-{{  $asset->id }}-history",
                                              "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]
                                            }'
-                                        data-url="{{ route('api.activity.index', ['item_id' => $asset->id, 'item_type' => 'asset']) }}"
+                                        data-history-url="{{ route('api.activity.index', ['item_id' => $asset->id, 'item_type' => 'asset']) }}"
                                         data-cookie-id-table="assetHistory"
                                         data-cookie="true">
                                 </table>
@@ -2382,6 +2401,93 @@
 @stop
 @section('moar_scripts')
     @include ('partials.bootstrap-table')
+    <script nonce="{{ csrf_token() }}">
+        (function () {
+            var $ = window.jQuery || window.$;
+            var table = document.getElementById('assetHistory');
+            var status = document.querySelector('[data-history-status]');
+            var retry = document.querySelector('[data-history-retry]');
+            var readyTimer = null;
+            var readyAttempts = 0;
+            var requestInProgress = false;
+            var historyLoaded = false;
+
+            if (!$ || !table || !status || !retry || !$.fn || !$.fn.bootstrapTable) {
+                return;
+            }
+
+            var $table = $(table);
+            var $status = $(status);
+
+            function showLoading() {
+                $status.removeClass('hidden alert-danger').addClass('alert-info').attr('aria-hidden', 'false');
+                $status.find('[data-history-loading]').removeClass('hidden');
+                $status.find('[data-history-error]').addClass('hidden');
+            }
+
+            function showError() {
+                requestInProgress = false;
+                $status.removeClass('hidden alert-info').addClass('alert-danger').attr('aria-hidden', 'false');
+                $status.find('[data-history-loading]').addClass('hidden');
+                $status.find('[data-history-error]').removeClass('hidden');
+            }
+
+            function hideStatus() {
+                requestInProgress = false;
+                historyLoaded = true;
+                $status.addClass('hidden').attr('aria-hidden', 'true');
+            }
+
+            function loadHistory(force) {
+                if (requestInProgress || (historyLoaded && !force)) {
+                    return;
+                }
+
+                if (!$table.data('bootstrap.table')) {
+                    readyAttempts += 1;
+                    if (readyAttempts > 50) {
+                        showError();
+                        return;
+                    }
+
+                    window.clearTimeout(readyTimer);
+                    readyTimer = window.setTimeout(loadHistory, 20);
+                    return;
+                }
+
+                readyAttempts = 0;
+                requestInProgress = true;
+                showLoading();
+                $table.off('.assetHistoryLoad')
+                    .one('load-success.bs.table.assetHistoryLoad', hideStatus)
+                    .one('load-error.bs.table.assetHistoryLoad', showError);
+
+                var options = $table.bootstrapTable('getOptions') || {};
+                if (options.url) {
+                    $table.bootstrapTable('refresh', { silent: false });
+                    return;
+                }
+
+                $table.bootstrapTable('refreshOptions', {
+                    url: table.dataset.historyUrl
+                });
+            }
+
+            $(document).on('shown.bs.tab', 'a[href="#history"]', function () {
+                loadHistory(false);
+            });
+            retry.addEventListener('click', function () {
+                readyAttempts = 0;
+                loadHistory(true);
+            });
+
+            $(function () {
+                if (window.location.hash === '#history' || document.getElementById('history').classList.contains('active')) {
+                    loadHistory(false);
+                }
+            });
+        })();
+    </script>
     <script nonce="{{ csrf_token() }}">
         (function () {
             var select = document.getElementById('status_select_detail_{{ $asset->id }}');
@@ -2590,6 +2696,33 @@
             if (!$ || !$.fn || !$.fn.modal) {
                 return;
             }
+
+            var componentModals = $('#assetComponentStorageModal, #assetComponentTrayModal');
+            var assetModalSelector = [
+                '#asset-status-confirmation-{{ $asset->id }}',
+                '#assetComponentStorageModal',
+                '#assetComponentTrayModal',
+                '#hardware-tests-workflow-override-modal',
+                '#photoViewerModal'
+            ].join(', ');
+
+            // Keep every asset modal next to Bootstrap's body-level backdrop.
+            // Nested tab content can create a stacking context which traps touch
+            // scrolling behind the backdrop on mobile browsers.
+            componentModals.appendTo(document.body);
+
+            $(document).on('hidden.bs.modal.assetScrollRecovery', assetModalSelector, function () {
+                window.setTimeout(function () {
+                    if ($('.modal.in:visible, .modal:visible').length) {
+                        return;
+                    }
+
+                    // Bootstrap normally clears these itself. Recover only when
+                    // a transition left a stale lock and no modal is still open.
+                    $('body').removeClass('modal-open');
+                    $('.modal-backdrop').remove();
+                }, 0);
+            });
 
             $('#assetComponentStorageModal').on('show.bs.modal', function (event) {
                 var button = $(event.relatedTarget);

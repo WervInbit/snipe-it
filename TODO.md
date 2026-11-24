@@ -122,9 +122,15 @@ working tree for its owning task; this manual commit does not publish it.
   The root cause was additive aggregation of repeated RAM speed; the distinct
   aggregation migration was deployed on 2026-09-29 and production asset
   `INBIT-AA0010` now resolves to 3200 MHz while retaining 16 GB.
-- [ ] Reproduce and fix intermittent phone scrolling on hardware detail pages.
-  Separately profile the slow History tab and add immediate loading/progress
-  feedback so operators can distinguish a long request from a frozen page.
+- [x] Implement the code-side hardware-detail scroll and History fixes. Asset
+  modals are hoisted out of tab stacking contexts, stale Bootstrap body locks
+  are recovered only when no modal remains open, History loads on first use
+  with progress/error/retry feedback, and activity metadata resolves only the
+  referenced lookup rows instead of loading whole lookup tables.
+- [ ] Validate the scroll recovery on the affected physical phone and time a
+  representative production-sized asset History request before release. Keep
+  this as acceptance evidence; do not reopen the completed local code work
+  unless the device or timing check exposes another cause.
 
 ## Printer Operations - 2026-11-12
 

@@ -258,6 +258,43 @@ class ShowAssetTest extends TestCase
         $response->assertSee(trans('general.status_history'));
     }
 
+    public function testHistoryRequestWaitsForTheHistoryTabAndShowsRecoverableFeedback(): void
+    {
+        $asset = Asset::factory()->create();
+        $historyUrl = route('api.activity.index', [
+            'item_id' => $asset->id,
+            'item_type' => 'asset',
+        ]);
+
+        $response = $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.show', $asset));
+
+        $response->assertOk();
+        $response->assertSee('data-history-url="' . e($historyUrl) . '"', false);
+        $response->assertDontSee('data-url="' . e($historyUrl) . '"', false);
+        $response->assertSee('data-history-status', false);
+        $response->assertSee('data-history-retry', false);
+        $response->assertSee("shown.bs.tab', 'a[href=\"#history\"]'", false);
+        $response->assertSee("load-error.bs.table.assetHistoryLoad", false);
+    }
+
+    public function testComponentModalsAreHoistedAndRecoverStaleMobileScrollLocks(): void
+    {
+        $asset = Asset::factory()->create();
+
+        $response = $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.show', $asset));
+
+        $response->assertOk();
+        $response->assertSee("var componentModals = $('#assetComponentStorageModal, #assetComponentTrayModal');", false);
+        $response->assertSee('componentModals.appendTo(document.body);', false);
+        $response->assertSee("$(document).on('hidden.bs.modal.assetScrollRecovery', assetModalSelector", false);
+        $response->assertSee("'#hardware-tests-workflow-override-modal'", false);
+        $response->assertSee("'#photoViewerModal'", false);
+        $response->assertSee("$('body').removeClass('modal-open');", false);
+        $response->assertSee("$('.modal-backdrop').remove();", false);
+    }
+
     public function testDetailPageRendersStatusEventActorLink(): void
     {
         $actor = User::factory()->superuser()->create();

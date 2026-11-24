@@ -147,6 +147,7 @@ return [
     'gravatar_email'        => 'Gravatar E-mailadres',
     'gravatar_url'          => '<a href="http://gravatar.com"><small>Verander je avatar op Gravatar.com</small></a>.',
     'history'  			    => 'Historie',
+    'history_load_failed'   => 'De historie kon niet worden geladen. Probeer het opnieuw.',
     'history_for'  			=> 'Geschiedenis van',
     'id'  					=> 'ID',
     'image'                 => 'Afbeelding',

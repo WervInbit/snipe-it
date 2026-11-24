@@ -22,7 +22,7 @@ class ReportsController extends Controller
     {
         $this->authorize('activity.view');
 
-        $actionlogs = Actionlog::with('item', 'user', 'adminuser', 'target', 'location');
+        $actionlogs = Actionlog::with('item', 'adminuser', 'target', 'location');
 
 
         if ($request->filled('search')) {

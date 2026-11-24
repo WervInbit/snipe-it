@@ -986,3 +986,16 @@ are unchanged by this manual pass.
   Chrome execution of the collapsed/AJAX/model-change controls. Production was
   not changed; migration, permission seeding, immutable-image qualification,
   backup, and deploy smoke remain a separate release operation.
+
+### 2026-11-24
+
+- Asset History now loads its paginated activity request only when the tab is
+  opened and exposes accessible loading, failure, and retry feedback instead
+  of appearing frozen during a slow response.
+- Activity-history metadata now batches only referenced lookup IDs and delays
+  custom-field work until custom metadata is present, avoiding whole-table
+  location/model/status/supplier/company reads on ordinary history pages.
+- Asset component dialogs now use body-level Bootstrap placement consistently.
+  Asset-page dialogs also recover a stale mobile body-scroll lock only after
+  no modal remains visible. Physical affected-phone acceptance remains a
+  release check.

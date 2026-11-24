@@ -159,6 +159,7 @@ return [
     'gravatar_email'        => 'Gravatar Email Address',
     'gravatar_url'          => '<a href="http://gravatar.com"><small>Change your avatar at Gravatar.com</small></a>.',
     'history'  			    => 'History',
+    'history_load_failed'   => 'History could not be loaded. Please try again.',
     'history_for'  			=> 'History for',
     'id'  					=> 'ID',
     'image'                 => 'Image',

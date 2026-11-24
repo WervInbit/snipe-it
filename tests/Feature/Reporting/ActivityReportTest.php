@@ -6,11 +6,8 @@ use App\Models\Asset;
 use App\Models\Company;
 use App\Models\User;
 use App\Models\Actionlog;
-use Database\Factories\ActionlogFactory;
+use App\Models\Location;
 use Illuminate\Testing\Fluent\AssertableJson;
-use Illuminate\Testing\TestResponse;
-use League\Csv\Reader;
-use PHPUnit\Framework\Assert;
 use Tests\TestCase;
 
 class ActivityReportTest extends TestCase
@@ -84,6 +81,57 @@ class ActivityReportTest extends TestCase
 
 
 
+    }
+
+    public function testAssetHistoryIncludesItemAndTargetActivityOnlyForTheRequestedAsset(): void
+    {
+        $asset = Asset::factory()->create();
+        $otherAsset = Asset::factory()->create();
+        $historyLocation = Location::factory()->create(['name' => 'History Intake']);
+
+        Actionlog::factory()->create([
+            'item_id' => $asset->id,
+            'item_type' => Asset::class,
+            'note' => 'Requested asset item activity',
+            'log_meta' => json_encode([
+                'location_id' => [
+                    'old' => null,
+                    'new' => $historyLocation->id,
+                ],
+            ]),
+        ]);
+        Actionlog::factory()->create([
+            'item_id' => $otherAsset->id,
+            'item_type' => Asset::class,
+            'target_id' => $asset->id,
+            'target_type' => Asset::class,
+            'note' => 'Requested asset target activity',
+        ]);
+        Actionlog::factory()->create([
+            'item_id' => $otherAsset->id,
+            'item_type' => Asset::class,
+            'note' => 'Unrelated asset activity',
+        ]);
+
+        $response = $this->actingAsForApi(User::factory()->superuser()->create())
+            ->getJson(route('api.activity.index', [
+                'item_id' => $asset->id,
+                'item_type' => 'asset',
+            ]));
+
+        $response->assertOk();
+        $notes = collect($response->json('rows'))->pluck('note');
+
+        $this->assertTrue($notes->contains('Requested asset item activity'));
+        $this->assertTrue($notes->contains('Requested asset target activity'));
+        $this->assertFalse($notes->contains('Unrelated asset activity'));
+
+        $itemRow = collect($response->json('rows'))
+            ->firstWhere('note', 'Requested asset item activity');
+        $this->assertStringContainsString(
+            'History Intake',
+            $itemRow['log_meta'][trans('admin/locations/message.current_location')]['new']
+        );
     }
 
 }

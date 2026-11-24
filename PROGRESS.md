@@ -7170,3 +7170,30 @@ there are multiple duplicate functions that still need to be removed, sku will b
   as a release gate: trace the shipped jsPDF/DOMPurify and build-tool paths,
   apply non-breaking updates first, rebuild/test, and keep the Bootstrap 3 /
   AdminLTE 2 major migration separate. No automatic audit fix was applied.
+
+### 2026-11-24 - Mobile Scroll And History Fixes Qualified Locally
+
+- Treated the two retained asset-detail issues as separate defects. Bootstrap
+  disables body overflow while a modal is active; component dialogs were still
+  nested in tab content while other fork dialogs already used the established
+  body-level pattern. Component dialogs are now hoisted beside the backdrop,
+  and all asset-page dialogs share a guarded recovery that removes a stale body
+  lock/backdrop only when no dialog remains visible.
+- The server-paginated asset History table no longer requests data during the
+  initial detail-page render. Opening History starts its first request, shows
+  an accessible loading state, exposes an error with Retry, supports direct
+  `#history` links, and retains the successful result when tabs are revisited.
+- History transformation no longer eager-loads its unused `user` relation,
+  scans all custom fields for rows without custom-field metadata, or loads full
+  location/model/status/supplier/company tables. It batches only the IDs named
+  by the current page while retaining soft-deleted display names.
+- Added endpoint-scope, deferred-view, modal-recovery, and lookup-query
+  regressions. Guarded portable PHP 8.3.36 qualification passes 28 focused
+  tests / 153 assertions; Node security/backport tests pass 4/4; PHP lint,
+  Blade cache compilation, and `git diff --check` pass. Focused PHPStan passes
+  for `ReportsController`; the transformer reports only its two unchanged
+  pre-existing nullable-expression findings at the remote-IP/user-agent fields.
+- Work continues on `codex/legacy-workflow-attestations`, synchronized with its
+  remote branch at starting commit `b9a914e03e`. Production, shared databases,
+  and devices were not changed. Physical affected-phone scroll acceptance and
+  a production-sized History timing check remain before release.
