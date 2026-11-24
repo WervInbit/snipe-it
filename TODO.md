@@ -8,6 +8,10 @@
   summary API states, and asset-list filtering.
 - [x] Keep label printing as a separate explicit post-create action and verify
   that intake creates no workflow run or result rows.
+- [x] Keep serial legacy intake lightweight: provide one checkbox that selects
+  every workflow item applicable to the chosen model, retain individual
+  exceptions underneath, and allow the source note and historical date to be
+  left blank.
 - [x] Complete the supported full non-LDAP SQLite gate and local Senior
   Refurbisher journey. The refreshed 2026-11-17 guarded gate passed with 2,290
   tests and 11,316 assertions (2 expected external-MariaDB skips and 2

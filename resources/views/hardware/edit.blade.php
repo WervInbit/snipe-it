@@ -183,13 +183,23 @@
                     <div id="legacy-workflow-selection-cleared" class="alert alert-info" style="display:none">
                         {{ trans('tests.legacy_selection_cleared') }}
                     </div>
+                    <div class="checkbox">
+                        <label for="legacy_select_all">
+                            <input type="checkbox" id="legacy_select_all" disabled>
+                            <strong>{{ trans('tests.legacy_select_all') }}</strong>
+                        </label>
+                        <p class="help-block">{{ trans('tests.legacy_select_all_help') }}</p>
+                    </div>
                     <div id="legacy-workflow-options" aria-live="polite">
                         <p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>
                     </div>
                     {!! $errors->first('legacy_profile_item_ids', '<span class="alert-msg"><i class="fas fa-times"></i> :message</span>') !!}
 
                     <div class="form-group{{ $errors->has('legacy_source_note') ? ' has-error' : '' }}">
-                        <label for="legacy_source_note" class="col-md-3 control-label">{{ trans('tests.legacy_source_note') }}</label>
+                        <label for="legacy_source_note" class="col-md-3 control-label">
+                            {{ trans('tests.legacy_source_note') }}
+                            <span class="text-muted">({{ trans('tests.legacy_optional') }})</span>
+                        </label>
                         <div class="col-md-7">
                             <textarea class="form-control" name="legacy_source_note" id="legacy_source_note" maxlength="2000" rows="3">{{ old('legacy_source_note') }}</textarea>
                             <p class="help-block">{{ trans('tests.legacy_source_note_help') }}</p>
@@ -577,6 +587,7 @@
         var $details = $('#legacy_workflow_details');
         var $icon = $('#legacy_workflow_info_icon');
         var $options = $('#legacy-workflow-options');
+        var $selectAll = $('#legacy_select_all');
         var selectedFromValidation = @json($legacySelectedIds->all());
         var restoreSelectionOnce = selectedFromValidation.length > 0;
         var requestSequence = 0;
@@ -590,8 +601,20 @@
             $(this).attr('aria-expanded', $icon.hasClass('fa-caret-down') ? 'true' : 'false');
         });
 
+        function syncLegacySelectAll() {
+            var $items = $options.find('.js-legacy-workflow-item');
+            var checked = $items.filter(':checked').length;
+            var total = $items.length;
+
+            $selectAll
+                .prop('disabled', total === 0)
+                .prop('checked', total > 0 && checked === total)
+                .prop('indeterminate', checked > 0 && checked < total);
+        }
+
         function clearLegacySelection(showNotice) {
             $options.find('.js-legacy-workflow-item').prop('checked', false);
+            syncLegacySelectAll();
             if (showNotice) {
                 $('#legacy_source_note').val('');
                 $('#legacy_source_tested_at').val('');
@@ -604,6 +627,7 @@
             if (!modelId || !modelNumberId) {
                 lastContextKey = contextKey;
                 clearLegacySelection(!isInitial);
+                $selectAll.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
                 $options.html('<p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>');
                 return;
             }
@@ -618,6 +642,7 @@
             if (activeRequest) {
                 activeRequest.abort();
             }
+            $selectAll.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
             $options.html('<p class="text-muted"><i class="fas fa-spinner fa-spin"></i> {{ trans('tests.legacy_loading') }}</p>');
 
             activeRequest = $.ajax({
@@ -636,19 +661,28 @@
                     });
                     restoreSelectionOnce = false;
                 }
+                syncLegacySelectAll();
             }).fail(function (xhr, status) {
                 if (status === 'abort' || thisSequence !== requestSequence) {
                     return;
                 }
+                $selectAll.prop('disabled', true).prop('checked', false).prop('indeterminate', false);
                 $options.html('<div class="alert alert-danger">{{ trans('tests.legacy_load_failed') }}</div>');
             });
         }
 
+        $selectAll.on('change', function () {
+            $options.find('.js-legacy-workflow-item').prop('checked', this.checked);
+            syncLegacySelectAll();
+        });
+        $options.on('change', '.js-legacy-workflow-item', syncLegacySelectAll);
         $options.on('click', '.js-legacy-profile-select', function () {
             $(this).closest('.legacy-workflow-profile').find('.js-legacy-workflow-item').prop('checked', true);
+            syncLegacySelectAll();
         });
         $options.on('click', '.js-legacy-profile-clear', function () {
             $(this).closest('.legacy-workflow-profile').find('.js-legacy-workflow-item').prop('checked', false);
+            syncLegacySelectAll();
         });
 
         $('#model_select_id').on('change.legacy-evidence', function () {

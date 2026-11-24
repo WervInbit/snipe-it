@@ -354,6 +354,19 @@ class LegacyWorkflowAttestationTest extends TestCase
         ]))->assertOk()->assertSee('legacy_profile_item_ids[]', false);
     }
 
+    public function test_create_form_offers_one_all_applicable_legacy_checkbox_and_an_optional_note(): void
+    {
+        $response = $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.create'));
+
+        $response->assertOk();
+        $response->assertSee('id="legacy_select_all"', false);
+        $response->assertSee(trans('tests.legacy_select_all'));
+        $response->assertSee(trans('tests.legacy_source_note_help'));
+        $response->assertSee('$selectAll.on(\'change\'', false);
+        $response->assertSee(".prop('checked', this.checked)", false);
+    }
+
     public function test_latest_summary_exposes_active_and_stale_legacy_evidence(): void
     {
         $asset = Asset::factory()->create();
@@ -481,7 +494,7 @@ class LegacyWorkflowAttestationTest extends TestCase
         $this->assertSame(0, WorkflowLegacyAttestation::query()->active()->count());
     }
 
-    public function test_single_asset_web_creation_commits_asset_and_evidence_without_printing_or_results(): void
+    public function test_single_asset_web_creation_accepts_legacy_evidence_without_a_note_or_results(): void
     {
         $model = AssetModel::factory()->create();
         $modelNumber = $model->ensurePrimaryModelNumber();
@@ -500,7 +513,6 @@ class LegacyWorkflowAttestationTest extends TestCase
             'model_number_id' => $modelNumber->id,
             'status_id' => Statuslabel::factory()->create()->id,
             'legacy_profile_item_ids' => [$profileItem->id],
-            'legacy_source_note' => 'Accepted from the signed cabinet worksheet.',
             'legacy_source_tested_at' => '2026-01-05',
         ]);
 
@@ -509,7 +521,7 @@ class LegacyWorkflowAttestationTest extends TestCase
         $this->assertDatabaseHas('workflow_legacy_attestations', [
             'asset_id' => $asset->id,
             'workflow_profile_item_id' => $profileItem->id,
-            'source_note' => 'Accepted from the signed cabinet worksheet.',
+            'source_note' => '',
         ]);
         $this->assertDatabaseMissing('workflow_runs', ['asset_id' => $asset->id]);
         $this->assertDatabaseCount('workflow_results', 0);

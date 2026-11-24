@@ -54,7 +54,7 @@
                                             {{ $attestation->accepted_by_name_snapshot ?: trans('tests.legacy_unknown') }}
                                             <br><small class="text-muted">{{ optional($attestation->accepted_at)->format('Y-m-d H:i') }}</small>
                                         </td>
-                                        <td>{{ $attestation->source_note }}</td>
+                                        <td>{{ $attestation->source_note ?: trans('general.none') }}</td>
                                         <td>
                                             @if ($state === 'active' && Gate::allows('tests.manage_legacy_evidence'))
                                                 <form method="POST" action="{{ route('hardware.legacy-workflow-attestations.revoke', [$asset, $attestation]) }}">

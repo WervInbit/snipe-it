@@ -45,3 +45,14 @@
   The affected physical phone still needs an operator scroll check, and a
   representative production-sized History request still needs timing before
   release acceptance.
+
+## Serial legacy-intake clarification
+
+- The owner clarified that cabinet assets will still be registered one by one,
+  but operators will not enter repetitive notes. The source note is now
+  optional, as is the historical date.
+- The create form retains granular evidence but adds a master checkbox for all
+  workflow items applicable to the selected model/model number. Individual
+  items can still be cleared for exceptions.
+- Focused legacy and adjacent asset-form coverage passes 33 tests / 180
+  assertions. This remains branch-only work; production was not deployed.

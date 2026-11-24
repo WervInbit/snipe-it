@@ -999,3 +999,7 @@ are unchanged by this manual pass.
   Asset-page dialogs also recover a stale mobile body-scroll lock only after
   no modal remains visible. Physical affected-phone acceptance remains a
   release check.
+- Pre-Snipe-IT asset intake now offers one checkbox for every applicable test
+  and workflow step while retaining granular exceptions. The source note and
+  original date are optional, making serial cabinet intake possible without
+  repetitive text entry; operator identity and acceptance time remain audited.

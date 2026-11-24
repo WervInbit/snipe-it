@@ -115,7 +115,6 @@ class StoreAssetRequest extends ImageUploadRequest
                 'legacy_source_note' => [
                     Rule::prohibitedIf(!Gate::allows('tests.manage_legacy_evidence')),
                     Rule::prohibitedIf(!$this->filled('legacy_profile_item_ids')),
-                    'required_with:legacy_profile_item_ids',
                     'nullable',
                     'string',
                     'max:2000',

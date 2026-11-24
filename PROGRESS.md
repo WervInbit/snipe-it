@@ -7197,3 +7197,21 @@ there are multiple duplicate functions that still need to be removed, sku will b
   remote branch at starting commit `b9a914e03e`. Production, shared databases,
   and devices were not changed. Physical affected-phone scroll acceptance and
   a production-sized History timing check remain before release.
+
+### 2026-11-24 - Serial Legacy Intake Simplified
+
+- Clarified the release state: the legacy workflow-evidence implementation is
+  developed and locally qualified on this feature branch, but it has not been
+  deployed to production. Its absence on the production create page is
+  therefore expected and is not a role/permission failure.
+- Added one `all applicable tests and workflow steps` checkbox to the collapsed
+  pre-Snipe-IT section. It selects every applicable item returned for the
+  chosen model/model number, reflects partial selections, and leaves the
+  existing per-profile and per-item exceptions available.
+- Removed the requirement to type a source note. The note and historical date
+  are both optional; an empty note is stored as an empty audit field and shown
+  as `None` on the evidence table. The accepting operator and timestamp remain
+  recorded automatically.
+- Guarded portable PHP 8.3.36 qualification passes the legacy intake and
+  adjacent create/edit boundary: 33 tests / 180 assertions. No production
+  host, database, migration, permission, or device changed.
