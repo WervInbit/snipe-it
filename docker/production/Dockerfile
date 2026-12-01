@@ -20,7 +20,7 @@ ENV NODE_ENV=production
 RUN npm run production
 
 
-FROM php:8.2-fpm-bookworm@sha256:5623a1f394cfc9ec9710efc975db6d746618f1c3e047649232d5432a0b2f942c AS php-base
+FROM php:8.2-fpm-bookworm@sha256:3874fa1a0d2b3f02daac3e3c3fc844df761b42e00770405d1df244237ddcae2a AS php-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -31,6 +31,7 @@ RUN apt-get update \
         curl \
         default-mysql-client \
         gosu \
+        libpam0g=1.5.2-6+deb12u3 \
         libpcre2-8-0=10.42-1+deb12u2 \
         libssh2-1=1.10.0-3+deb12u1 \
     && rm -rf /var/lib/apt/lists/*
@@ -75,7 +76,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=composer:2.8@sha256:5248900ab8b5f7f880c2d62180e40960cd87f60149ec9a1abfd62ac72a02577c /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 /usr/bin/composer /usr/local/bin/composer
 COPY composer.json composer.lock patches.lock.json ./
 COPY patches/ patches/
 
@@ -158,16 +159,23 @@ CMD ["php-fpm", "--nodaemonize"]
 EXPOSE 9000
 
 
-FROM nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:93722936b82ec8a1178d48448e619226680d2de3706a1640800e186cd5fa7fd3 AS web
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS web
 
 USER root
 
-RUN apk add --no-cache --upgrade \
+RUN apk add --no-cache \
         libcrypto3=3.5.9-r2 \
-        libexpat=2.11.0-r0 \
         libssl3=3.5.9-r2 \
-        libuuid=2.42.3-r1
+        musl=1.2.6-r3 \
+        nginx=1.30.8-r0 \
+        pcre2=10.49-r0 \
+        zlib=1.4-r0 \
+    && sed -i 's/^nginx:x:100:101:/nginx:x:101:101:/' /etc/passwd \
+    && mkdir -p /etc/nginx/conf.d \
+    && rm -f /etc/nginx/http.d/default.conf \
+    && chown -R 101:101 /run/nginx /var/lib/nginx /var/log/nginx
 
+COPY docker/production/nginx-main.conf /etc/nginx/nginx.conf
 COPY docker/production/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=application-build /var/www/html/public/ /var/www/html/public/
 
@@ -176,5 +184,7 @@ RUN rm -rf /var/www/html/public/uploads \
     && chown -R nginx:nginx /var/www/html/public
 
 USER nginx
+
+CMD ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]
 
 EXPOSE 8080

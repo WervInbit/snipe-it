@@ -35,7 +35,7 @@
     "doctrine/instantiator": "^1.3",
     "eduardokum/laravel-mail-auto-embed": "^2.0",
     "endroid/qr-code": "^4.7",
-    "enshrined/svg-sanitize": "^0.22.0",
+    "enshrined/svg-sanitize": "^1.1.1",
     "erusev/parsedown": "^1.7",
     "fakerphp/faker": "^1.24",
     "guzzlehttp/guzzle": "^7.0.1",
@@ -43,14 +43,14 @@
     "javiereguiluz/easyslugger": "^1.0",
     "laravel-notification-channels/google-chat": "^3.0",
     "laravel-notification-channels/microsoft-teams": "^1.2",
-    "laravel/framework": "^11.55",
+    "laravel/framework": "^11.56.1",
     "laravel/helpers": "^1.4",
     "laravel/passport": "^12.0",
     "laravel/slack-notification-channel": "^3.4",
     "laravel/socialite": "^5.6",
     "laravel/tinker": "^2.6",
     "laravel/ui": "^4.0",
-    "league/csv": "^9.7",
+    "league/csv": "^9.29.1",
     "league/flysystem-aws-s3-v3": "^3.0",
     "livewire/livewire": "^3.8.3",
     "neitanod/forceutf8": "^2.0",
@@ -149,14 +149,22 @@
     "optimize-autoloader": true,
     "discard-changes": true,
     "process-timeout": 3000,
-    "audit": {
-      "ignore": {
-        "CVE-2026-48019": "Official Laravel f336ba7 CRLF validation fix is pinned by checksum in patches.lock.json and covered by framework-level regression tests.",
-        "CVE-2026-102279": "Production rejects APP_DEBUG=true at container startup, so the vulnerable Laravel debug error page is not exposed.",
-        "GHSA-5vg9-5847-vvmq": "Official Laravel f336ba7 CRLF validation fix is pinned by checksum in patches.lock.json and covered by framework-level regression tests.",
-        "GHSA-crmm-hgp2-wgrp": "Official Laravel 12df688 local temporary URL path fix is pinned by checksum in patches.lock.json; local serving also remains disabled by default."
+    "policy": {
+      "advisories": {
+        "block": true,
+        "audit": "fail",
+        "ignore-id": {
+          "CVE-2026-48019": "Official Laravel f336ba7 CRLF validation fix is pinned by checksum in patches.lock.json and covered by framework-level regression tests.",
+          "CVE-2026-102279": "Production rejects APP_DEBUG=true at container startup, so the vulnerable Laravel debug error page is not exposed.",
+          "CVE-2026-128083": "Application code and routes do not invoke Laravel Concurrency::run; a repository test keeps this prerequisite absent.",
+          "GHSA-5vg9-5847-vvmq": "Official Laravel f336ba7 CRLF validation fix is pinned by checksum in patches.lock.json and covered by framework-level regression tests.",
+          "GHSA-crmm-hgp2-wgrp": "Official Laravel 12df688 local temporary URL path fix is pinned by checksum in patches.lock.json; local serving also remains disabled by default."
+        }
       },
-      "abandoned": "report"
+      "abandoned": {
+        "block": false,
+        "audit": "report"
+      }
     },
     "allow-plugins": {
       "cweagans/composer-patches": true,

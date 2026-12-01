@@ -1062,3 +1062,22 @@ are unchanged by this manual pass.
   History timeline also verifies 50-row pagination with bounded query count;
   representative production timing is unavailable because no current asset
   has that history volume.
+
+### 2026-12-01
+
+- Production container inputs were refreshed after the current scanner database
+  identified fixable HIGH/CRITICAL findings in the earlier PHP/Debian,
+  Alpine/Nginx, Laravel, Symfony, and SVG Sanitizer stack. The application now
+  builds on the pinned patched PHP 8.2 Bookworm and Alpine 3.24 inputs, with an
+  explicitly non-root Alpine Nginx runtime compatible with read-only services.
+- Composer 2.11 advisory policy blocks unreviewed packages during resolution and
+  audit. Every retained Laravel advisory has a specific documented prerequisite
+  or checksum-pinned backport; a repository test keeps the unused vulnerable
+  Concurrency invocation absent.
+- SVG Sanitizer 1.1.1 is covered by malicious-DTD and malformed-input regression
+  tests. Laravel, Symfony, league/csv, phpseclib, and compatible transitive
+  dependencies were refreshed through the lockfile.
+- The exact application and web images must still pass current image scans and
+  the production-clone rehearsal after the final code commit; release evidence
+  is maintained in
+  `docs/releases/asset-workflow-production-preparation-2026-12-01.md`.

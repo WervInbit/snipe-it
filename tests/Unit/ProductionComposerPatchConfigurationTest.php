@@ -55,6 +55,49 @@ class ProductionComposerPatchConfigurationTest extends TestCase
         }
     }
 
+    public function test_composer_security_policy_blocks_unreviewed_advisories(): void
+    {
+        $composer = $this->readJson('composer.json');
+        $advisories = $composer['config']['policy']['advisories'];
+
+        $this->assertTrue($advisories['block']);
+        $this->assertSame('fail', $advisories['audit']);
+
+        foreach ([
+            'CVE-2026-48019',
+            'CVE-2026-102279',
+            'CVE-2026-128083',
+            'GHSA-5vg9-5847-vvmq',
+            'GHSA-crmm-hgp2-wgrp',
+        ] as $advisoryId) {
+            $this->assertArrayHasKey($advisoryId, $advisories['ignore-id']);
+            $this->assertNotSame('', $advisories['ignore-id'][$advisoryId]);
+        }
+    }
+
+    public function test_ignored_laravel_concurrency_advisory_remains_unreachable(): void
+    {
+        foreach (['app', 'routes'] as $directory) {
+            $files = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator(
+                    $this->basePath.'/'.$directory,
+                    \FilesystemIterator::SKIP_DOTS,
+                ),
+            );
+
+            foreach ($files as $file) {
+                if (! $file->isFile() || $file->getExtension() !== 'php') {
+                    continue;
+                }
+
+                $contents = file_get_contents($file->getPathname());
+
+                $this->assertStringNotContainsString('Facades\\Concurrency', $contents, $file->getPathname());
+                $this->assertStringNotContainsString('Concurrency::run', $contents, $file->getPathname());
+            }
+        }
+    }
+
     public function test_pinned_patch_checksum_and_framework_surface_are_exact(): void
     {
         foreach (self::PATCHES as $path => $expected) {

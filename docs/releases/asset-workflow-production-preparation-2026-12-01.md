@@ -7,12 +7,11 @@ image, database, permission, service, queue, printer, CUPS node, or user data
 was changed while producing it. Production remains on the last recorded
 application release, commit `2f703760d8` from 2026-10-01.
 
-The candidate branch is `codex/guide-checkpoint-rebased`. Its committed
-application checkpoint currently ends at `a07b4e2af9`; the final release source
-must be the later immutable commit containing the qualified dependency lock and
-this checkpoint. Record that full commit, source-bundle hash, app/web image
-digests, and build evidence before maintenance begins. Do not build production
-from an uncommitted worktree.
+The candidate branch is `codex/guide-checkpoint-rebased`. The workflow changes
+and initial runtime-pin refresh are committed through `3c13c391e063`; the final
+qualified code commit containing the later security refresh is recorded in the
+post-commit evidence section below. Do not build production from an uncommitted
+worktree or silently substitute branch HEAD for that recorded code commit.
 
 The application scope prepared here is:
 
@@ -56,6 +55,41 @@ The 2026-12-01 candidate preparation produced this evidence:
   within the latest Laravel Mix 6. They are absent from the production audit.
   Do not expose `npm run hot` or another development server to a network.
 - `git diff --check` passes.
+
+The subsequent production-clone rehearsal added the following evidence:
+
+- A read-only SSH export of production release `2f703760d8` was copied to the
+  workstation, checksummed, and structurally verified. The temporary server-side
+  export was removed after transfer. Production services, data, and release
+  files were not changed. This rehearsal export is not a substitute for a fresh
+  recovery backup at deployment time.
+- The export was restored into uniquely named database, Redis, upload, backup,
+  and TLS resources bound only to workstation loopback ports. Baseline entity,
+  identifier, workflow, history, and queue counts were captured before change.
+- Exactly the two expected migrations applied once. The permission seeder added
+  the legacy-evidence grant only to Senior Refurbisher, Supervisor, and Admin;
+  ordinary Refurbisher and all unrelated grants remained unchanged.
+- The readiness rebuild covered every active asset without adding history
+  events. The production clone remained pending where it had no qualifying real
+  or legacy evidence, rather than manufacturing a ready state.
+- All seven production-profile services became healthy, survived a complete
+  stop/start without volume removal, retained the restored database and upload
+  hashes, and kept all default/mail/reports queues and failed jobs empty.
+- HTTPS health, login, restored-public-upload, hidden-file denial, and security
+  header checks passed through the loopback TLS edge. No authenticated account
+  or browser bypass was created; the role/UI matrix remains a human acceptance
+  gate.
+- A current container and Composer security gate found newer advisories after
+  the first image build. The candidate now uses current patched PHP/Debian and
+  Alpine/Nginx bases, Composer 2.11 policy enforcement, Laravel 11.57.2,
+  SVG Sanitizer 1.1.1, league/csv 9.29.1, and patched transitive packages.
+  Both rebuilt runtime images report zero fixable HIGH/CRITICAL findings and no
+  detected secrets under the refreshed scanner database.
+- The refreshed application image passed the broader changed-area gate
+  (219 tests / 1,255 assertions), production Composer/container configuration
+  tests (18 tests / 1,430 assertions), and dedicated malicious/truncated SVG
+  tests (3 tests / 6 assertions). Composer validation, clean production install,
+  patch checksum verification, patch doctor, and audit also pass.
 
 The earlier supported non-LDAP gate remains 2,308 tests / 11,397 assertions
 with four expected skips. Its seven production-configuration byte failures were
@@ -185,11 +219,20 @@ check; the complete recovery set is the authoritative rollback anchor.
 
 ## Still open after preparation
 
-- Final immutable release commit and image digests are not yet recorded.
-- Fresh-LF full release gates and current app/web image scans still belong to
-  the immutable build, not this Windows worktree checkpoint.
-- Production migration status, backup hashes, data baselines, role journeys,
-  real-list/history timings, and post-cutover evidence can only be recorded
-  during an explicitly authorized production window.
+- The post-commit evidence section must identify the exact qualified code
+  commit, LF source archive hash, and app/web image digests before rollout.
+- Authenticated role journeys and the affected-phone/browser checks still need
+  an operator with existing credentials. No authentication bypass is allowed.
+- Production migration status, a fresh deployment-time recovery backup, live
+  data baselines, representative real-list/history timings, and post-cutover
+  evidence can only be recorded during an explicitly authorized production
+  window.
 - Replacing Laravel Mix 6's development-server stack remains later developer
   hardening; it is not present in the production dependency tree.
+
+## Post-commit release evidence
+
+This section is deliberately completed only after the security-refresh code is
+committed and rebuilt from an exact LF archive. Until it contains the code
+commit, archive SHA-256, app image digest, web image digest, and final rehearsal
+result, the release is not an immutable deployment candidate.

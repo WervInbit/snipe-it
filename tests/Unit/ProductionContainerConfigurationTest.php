@@ -255,7 +255,9 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertStringContainsString("'*-dev'", $dockerfile);
         $this->assertStringContainsString('gcc-12', $dockerfile);
         $this->assertStringContainsString('FROM php-base AS app', $dockerfile);
-        $this->assertStringContainsString('FROM nginxinc/nginx-unprivileged:', $dockerfile);
+        $this->assertStringContainsString('FROM alpine:3.24@sha256:', $dockerfile);
+        $this->assertStringContainsString('USER nginx', $dockerfile);
+        $this->assertStringContainsString('CMD ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]', $dockerfile);
         $this->assertStringContainsString('COPY --from=application-build', $dockerfile);
         $this->assertStringNotContainsString('postgresql-client', $dockerfile);
         $this->assertStringNotContainsString('pdo_pgsql', $dockerfile);
@@ -268,10 +270,10 @@ class ProductionContainerConfigurationTest extends TestCase
         foreach ([
             '# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e',
             'node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0',
-            'php:8.2-fpm-bookworm@sha256:5623a1f394cfc9ec9710efc975db6d746618f1c3e047649232d5432a0b2f942c',
+            'php:8.2-fpm-bookworm@sha256:3874fa1a0d2b3f02daac3e3c3fc844df761b42e00770405d1df244237ddcae2a',
             'mlocati/php-extension-installer:2@sha256:b6d3fa381b9ba5cf051117c1c601d6a523b590e534bf3d56eb4fbe352949c138',
-            'composer:2.8@sha256:5248900ab8b5f7f880c2d62180e40960cd87f60149ec9a1abfd62ac72a02577c',
-            'nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:93722936b82ec8a1178d48448e619226680d2de3706a1640800e186cd5fa7fd3',
+            'composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365',
+            'alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf',
         ] as $pinnedReference) {
             $this->assertStringContainsString($pinnedReference, $dockerfile);
         }
@@ -283,10 +285,14 @@ class ProductionContainerConfigurationTest extends TestCase
         );
 
         $this->assertStringContainsString('libcrypto3=3.5.9-r2', $dockerfile);
-        $this->assertStringContainsString('libexpat=2.11.0-r0', $dockerfile);
         $this->assertStringContainsString('libssl3=3.5.9-r2', $dockerfile);
+        $this->assertStringContainsString('libpam0g=1.5.2-6+deb12u3', $dockerfile);
         $this->assertStringContainsString('libpcre2-8-0=10.42-1+deb12u2', $dockerfile);
         $this->assertStringContainsString('libssh2-1=1.10.0-3+deb12u1', $dockerfile);
+        $this->assertStringContainsString('musl=1.2.6-r3', $dockerfile);
+        $this->assertStringContainsString('nginx=1.30.8-r0', $dockerfile);
+        $this->assertStringContainsString('pcre2=10.49-r0', $dockerfile);
+        $this->assertStringContainsString('zlib=1.4-r0', $dockerfile);
     }
 
     public function test_docker_build_context_excludes_runtime_cache_and_session_artifacts(): void

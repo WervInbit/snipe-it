@@ -7311,3 +7311,101 @@ there are multiple duplicate functions that still need to be removed, sku will b
   tooling has 35 findings (2 critical / 11 high / 16 moderate / 6 low).
 - No production deployment, database migration, permission seeding, shared
   device, printer, CUPS node, or NAS content was changed during this audit.
+
+### 2026-12-01 - Asset Workflow Release Prepared
+
+- Resumed the Snipe-IT release work after the separate Olimex investigation and
+  reconciled the retained dependency blocker, application checkpoint, release
+  runbook, migrations, permission seeder, readiness command, and open backlog.
+- Updated compatible production and build transitive dependencies. The former
+  HIGH `probe-image-size` and `source-map-js` paths are fixed; the production
+  audit is now 0 critical / 0 high / 2 moderate / 0 low. The two moderate
+  findings are the documented Bootstrap 3/AdminLTE 2 baseline, for which the
+  repository's reviewed backports and Node assertions remain active.
+- Reduced the complete lock from 35 findings to 14: 0 critical / 2 high /
+  7 moderate / 5 low. The only HIGH entries are development-only
+  `webpack-dev-server` and `webpack-dev-middleware` dependencies retained by
+  the latest Laravel Mix 6 with no compatible fix. They are absent from the
+  production tree; network-exposed hot development remains prohibited until a
+  separate front-end toolchain migration.
+- A clean `npm ci`, all 4 Node security/compatibility tests, and
+  `npm run production` pass. The production build creates no tracked bundle
+  diff. `git diff --check` passes.
+- The first disposable PHP run correctly stayed on in-memory SQLite but lacked
+  OAuth keys in its intentionally empty storage mount. After generating
+  temporary Passport keys inside that disposable mount, the exact current
+  checkout passed the changed-area suite: 69 tests / 403 assertions. The
+  container had no network, repository source was read-only, cache/storage were
+  temporary, and neither shared dev nor production databases were reachable.
+- Added
+  `docs/releases/asset-workflow-production-preparation-2026-12-01.md` with the
+  immutable-build gates, exact two-migration boundary, additive permission
+  seeder, mandatory maintenance-mode readiness rebuild, authenticated role/UI
+  matrix, backup requirements, and fail-closed rollback boundary. Updated the
+  backlog and fork notes to distinguish completed preparation from an
+  explicitly authorized production rollout.
+- No production deployment, database migration, permission seeding, service,
+  queue, printer, CUPS node, or user data changed during this preparation.
+
+### 2026-12-01 - Workstation Storage Cleanup
+
+- Audited the nearly full workstation before deletion: C: had 3.23 GB free;
+  Docker's non-sparse data VHDX occupied 35.24 GB; and local Olimex images
+  occupied 44.46 GB.
+- Removed only verified disposable Docker data: all build cache (Docker reported
+  17.58 GB reclaimed), the detached/regenerable `codex-trivy-cache`, and nine
+  unreferenced anonymous MariaDB volumes whose contents were confirmed as
+  `snipeit_test`. Active Snipe-IT volumes, detached Nextcloud and Dolibarr data,
+  stopped rehearsal data, and all old release images were preserved.
+- Removed two 1.297 GB extracted Armbian images after both matched SHA-256
+  `82d1795d0ab6b2bfe4a169d8b8f5f741681192b768ca9fd44f76037a1f65b66f`.
+  The retained `.img.xz` had already been streamed and verified to decompress
+  to the same byte count and hash.
+- Stopped Docker Desktop, trimmed its ext4 data filesystem, and used elevated
+  `Optimize-VHD` on the exact detached Docker data VHDX. It compacted from
+  35.24 GB to 18.95 GB. C: now has 22.08 GB free.
+- Restarted the original `snipeit_db`, `snipeit_app`, and `snipeit_web`
+  containers without recreation. MariaDB is healthy, the HTTPS `/health`
+  endpoint returns `{"status":"ok"}`, and recent app/web logs contain no error
+  signatures.
+
+### 2026-12-01 - Production-clone rehearsal and refreshed security gate
+
+- Exported production release `2f703760d8` read-only over SSH into
+  `C:\dev\snipeit-rehearsal-data\snipeit-export-20261201T112901Z`. Database,
+  public/private uploads, application key, OAuth keys, release metadata, and
+  SHA-256 records were transferred and verified; the temporary server export
+  was removed. Production was not changed.
+- Restored that export into the isolated project
+  `snipeit-v1-data-rehearsal-20261201-asset-workflow`, using unique volumes,
+  database `snipeit_rehearsal_asset_workflow`, subnet `172.31.209.0/24`, and
+  loopback-only ports 18083/18444.
+- Applied exactly the expected legacy-attestation and readiness-metadata
+  migrations (migration count 484 -> 486), ran only
+  `ProductionPermissionGroupSeeder`, and refreshed all 18 active readiness
+  caches. Refurbisher retained no legacy grant; Senior Refurbisher, Supervisor,
+  and Admin gained exactly that grant. Asset/history counts stayed 19/52,
+  legacy evidence and failed jobs stayed zero, and no queue gained work.
+- The refreshed scanner database rejected the first built images. Remediation
+  updated the pinned PHP/Debian and Alpine/Nginx inputs, Composer to 2.11.3,
+  Laravel to 11.57.2, SVG Sanitizer to 1.1.1, league/csv to 9.29.1, phpseclib to
+  3.0.59, and compatible Symfony packages. Composer policy now fails on
+  unreviewed advisories and documents five exact Laravel exceptions.
+- Both rebuilt images pass current fixable HIGH/CRITICAL vulnerability and
+  secret scanning. The application image contains PHP 8.2.36, Debian apt 2.6.2,
+  PAM `1.5.2-6+deb12u3`, and Perl `5.36.0-7+deb12u4`; the web image runs Nginx
+  1.30.8 as UID/GID 101 on Alpine 3.24.4.
+- Guarded in-memory SQLite verification passed 219 changed-area tests / 1,255
+  assertions, 18 production configuration tests / 1,430 assertions, and 3 SVG
+  security tests / 6 assertions. Composer validation, clean production install,
+  patch checksum/doctor, and audit passed.
+- Promoting the rebuilt images into the clone preserved 486 migrations, 19
+  assets, 52 action logs, zero legacy attestations/failed jobs, empty
+  default/mail/reports queues, and restored upload hashes. All seven services
+  are healthy. HTTPS health/login/public-upload returned 200, dotfiles returned
+  403, security headers were present, and the Nginx read-only startup-log alert
+  found during rehearsal was fixed by routing early errors directly to stderr.
+- Remaining gates are the exact committed LF build and digest capture,
+  existing-account browser/role acceptance, and an explicitly authorized
+  production window with a fresh recovery backup. No production service,
+  database, queue, printer, or user data was changed.
