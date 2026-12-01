@@ -272,3 +272,7 @@ backend, and pruning 10.97 GB of rebuildable BuildKit cache, image and volume
 metadata recovered and both exact scans plus the cold restart completed. This
 was a workstation-capacity incident, not an application/rehearsal failure; keep
 adequate Docker and host free space for the actual deployment build/import.
+BuildKit now has no retained cache, but Hyper-V denied VHDX compaction to this
+non-administrator session. C: had 2.97 GB free after both dev and rehearsal were
+restarted. Compact the stopped Docker VHDX from an authorized administrator
+session before another large image build.

@@ -7425,3 +7425,9 @@ there are multiple duplicate functions that still need to be removed, sku will b
 - Remaining gates are existing-account browser/role acceptance and an
   explicitly authorized production window with a fresh recovery backup. No
   production service, database, queue, printer, or user data was changed.
+- Docker VHDX compaction was attempted only after a clean stop, but Hyper-V
+  denied the operation because this session lacks administrator permission.
+  BuildKit cache is zero and C: has 2.97 GB free, but the 36.2 GB VHDX still
+  needs an authorized compaction before another large build. Docker was
+  restarted afterward; dev and rehearsal health both return 200, all seven
+  rehearsal services are healthy, and the repository remains remote-aligned.
