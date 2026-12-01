@@ -4,6 +4,27 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-01
+
+- Removed the production dependency release blocker with compatible lockfile
+  updates, including patched `probe-image-size`, `source-map-js`, DOMPurify,
+  archive/URI, date, selector, process-launch, proxy, crypto, SVG, and HTTP
+  transitive packages. A clean install, four Node security/compatibility tests,
+  and the production asset build pass without tracked bundle drift.
+- The production npm tree now has no critical/high findings and only the two
+  known moderate Bootstrap 3/AdminLTE 2 metadata records. Reviewed Bootstrap 3
+  backports remain applied and tested; the semver-major Bootstrap 5/AdminLTE 4
+  migration is intentionally separate.
+- The complete development lock has no critical findings. Its two remaining
+  high findings are confined to Laravel Mix 6's transitive webpack development
+  server/middleware, which has no compatible fix and is not shipped in the
+  production tree. Network-exposed hot development is prohibited until that
+  build stack is replaced.
+- Prepared, but did not execute, the asset-workflow production sequence for
+  legacy evidence, mobile/History repairs, readiness caching, image/API
+  boundaries, tag-only model assignment, and status UX. See the
+  [2026-12-01 release checkpoint](releases/asset-workflow-production-preparation-2026-12-01.md).
+
 ### 2026-10-01
 
 - Corrected the visible label of the existing `programeerbare_toets` laptop

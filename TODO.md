@@ -18,27 +18,36 @@
   tests and 11,316 assertions (2 expected external-MariaDB skips and 2
   expected Windows symbolic-link skips); focused/adjacent coverage and the
   prior authenticated create/start/revoke plus Chrome AJAX journeys pass.
-- [ ] After local acceptance, prepare the additive migration/permission-seeder
-  production release, run `workflow:refresh-readiness-cache` during maintenance
-  after the migration, and take a fresh verified backup. No production action
-  is authorized by the implementation checkpoint.
+- [x] Prepare the additive migration/permission-seeder production release. The
+  exact preflight, migration, cache-rebuild, acceptance, and rollback sequence
+  is recorded in
+  [the 2026-12-01 release checkpoint](docs/releases/asset-workflow-production-preparation-2026-12-01.md).
+- [ ] After explicit production approval, take a fresh verified backup, apply
+  the two reviewed migrations and additive permission seeder in maintenance
+  mode, run `workflow:refresh-readiness-cache` before traffic returns, and
+  record immutable image identities plus post-deployment evidence. Preparation
+  does not authorize or imply that production action.
 
 ## Release Dependency Gate - 2026-11-17
 
-- [ ] Triage and remediate the current application-root npm audit before an
-  immutable production build. `npm audit --omit=dev --audit-level=high`
-  reports 10 lockfile advisories as of 2026-11-24: 2 high, 7 moderate,
-  1 low, and no critical findings. The complete lock reports 35 advisories
-  including development tooling: 2 critical, 11 high, 16 moderate, and 6 low.
-- [ ] Trace which reported packages are present in the shipped browser assets.
-  Prioritize the production `probe-image-size` and `source-map-js` HIGH paths;
-  npm reports fixes for both. DOMPurify is now LOW in the production audit.
-  Re-run `npm ci`, Node tests, the production asset build, relevant
-  export/browser smoke checks, and both production/full audits after updates.
-- [ ] Handle the Bootstrap 3/AdminLTE 2 moderate findings as a deliberate UI
-  migration or documented patched-baseline decision. Do not use
-  `npm audit fix --force`: npm proposes semver-major Bootstrap/AdminLTE changes
-  that require focused compatibility work.
+- [x] Remediate the production dependency gate with compatible lock updates.
+  As of 2026-12-01, `npm audit --omit=dev` reports only the two known moderate
+  Bootstrap 3/AdminLTE 2 advisories: 0 critical, 0 high, 2 moderate, 0 low.
+  The former HIGH `probe-image-size` and `source-map-js` paths are fixed.
+- [x] Re-run a clean `npm ci`, all four Node security/compatibility tests, the
+  production asset build, focused application regression coverage, and both
+  audits. The production build passes without tracked bundle drift; the
+  changed-area application suite passes 69 tests / 403 assertions.
+- [x] Retain Bootstrap 3/AdminLTE 2 as a documented patched baseline for this
+  release. The repository applies and tests its reviewed Bootstrap backports.
+  Do not use `npm audit fix --force`: npm proposes semver-major Bootstrap 5 and
+  AdminLTE 4 changes that require a separate UI migration.
+- [ ] Replace the Laravel Mix 6 development-server stack. The complete lock
+  now has 0 critical, 2 high, 7 moderate, and 5 low findings; both HIGH paths
+  are transitive `webpack-dev-server`/`webpack-dev-middleware` development-only
+  dependencies with no compatible fix under the latest Laravel Mix 6. They are
+  not shipped in the production dependency tree. Until replacement, do not
+  expose `npm run hot` or another webpack development server to a network.
 
 ## Manual Work Checkpoint - 2026-11-17
 
