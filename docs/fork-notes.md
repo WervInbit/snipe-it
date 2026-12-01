@@ -6,6 +6,11 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-01
 
+- Refreshed production runtime pins that left their base-image repositories:
+  Debian `libpcre2` moved from `10.42-1+deb12u1` to `10.42-1+deb12u2`, Alpine
+  `libcrypto3` and `libssl3` moved from `3.5.8-r0` to `3.5.9-r2`, and Alpine
+  `libexpat` moved from `2.8.5-r0` to `2.11.0-r0`. The production-container
+  regression tracks each exact replacement pin.
 - Removed the production dependency release blocker with compatible lockfile
   updates, including patched `probe-image-size`, `source-map-js`, DOMPurify,
   archive/URI, date, selector, process-launch, proxy, crypto, SVG, and HTTP

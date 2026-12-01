@@ -31,7 +31,7 @@ RUN apt-get update \
         curl \
         default-mysql-client \
         gosu \
-        libpcre2-8-0=10.42-1+deb12u1 \
+        libpcre2-8-0=10.42-1+deb12u2 \
         libssh2-1=1.10.0-3+deb12u1 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -163,9 +163,9 @@ FROM nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:93722936b82ec8a1178d48
 USER root
 
 RUN apk add --no-cache --upgrade \
-        libcrypto3=3.5.8-r0 \
-        libexpat=2.8.5-r0 \
-        libssl3=3.5.8-r0 \
+        libcrypto3=3.5.9-r2 \
+        libexpat=2.11.0-r0 \
+        libssl3=3.5.9-r2 \
         libuuid=2.42.3-r1
 
 COPY docker/production/nginx.conf /etc/nginx/conf.d/default.conf
