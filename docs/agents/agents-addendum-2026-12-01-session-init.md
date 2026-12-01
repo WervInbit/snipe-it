@@ -39,3 +39,13 @@
   boundary passes, and its restored file hashes and database counts persist.
 - Production remains unchanged. Existing-account role/UI acceptance and an
   explicitly authorized deployment window are still required.
+- Immutable code commit `355e505a5184`, LF archive SHA-256 `f6b5c72b0060...`,
+  app digest `d89b090aaf62...`, and web digest `9e3efae55684...` completed the
+  final scan and production-clone cold-restart gate. Use the full values in the
+  release preparation record; the later documentation commit is not the image
+  source.
+- A zero-free-space incident interrupted the first exact-image scan and left a
+  stale BuildKit snapshot. The named volumes and release archive survived; a
+  controlled Docker WSL restart plus removal of superseded artifacts and
+  10.97 GB of rebuildable cache restored the engine. Final scans and the cold
+  restart then passed.

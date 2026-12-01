@@ -1077,7 +1077,8 @@ are unchanged by this manual pass.
 - SVG Sanitizer 1.1.1 is covered by malicious-DTD and malformed-input regression
   tests. Laravel, Symfony, league/csv, phpseclib, and compatible transitive
   dependencies were refreshed through the lockfile.
-- The exact application and web images must still pass current image scans and
-  the production-clone rehearsal after the final code commit; release evidence
-  is maintained in
+- Exact images built from code commit `355e505a5184` pass the current image
+  security gate and a production-clone cold restart with persistent data,
+  upload hashes, queues, HTTPS boundary, and health intact. Digests and full
+  evidence are maintained in
   `docs/releases/asset-workflow-production-preparation-2026-12-01.md`.

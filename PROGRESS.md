@@ -7405,7 +7405,23 @@ there are multiple duplicate functions that still need to be removed, sku will b
   are healthy. HTTPS health/login/public-upload returned 200, dotfiles returned
   403, security headers were present, and the Nginx read-only startup-log alert
   found during rehearsal was fixed by routing early errors directly to stderr.
-- Remaining gates are the exact committed LF build and digest capture,
-  existing-account browser/role acceptance, and an explicitly authorized
-  production window with a fresh recovery backup. No production service,
-  database, queue, printer, or user data was changed.
+- Committed the security refresh as `355e505a5184`, then exported an LF-only
+  source archive (`302521092` bytes, SHA-256
+  `f6b5c72b006061ca2c901e3ed468659366d5342d462ee2d042ec144cd2e731fe`).
+  Exact release-critical files contain zero CR bytes.
+- Built and scanned exact app digest `d89b090aaf62...` and web digest
+  `9e3efae55684...`. Both report zero unsuppressed fixable HIGH/CRITICAL
+  findings. The app scan uses only the reviewed, expiring Trivy exception for
+  the checksum-patched and regression-tested Laravel CRLF advisory.
+- Promoted the exact digests and completed a full Compose `down`/`up --wait`
+  without volume removal. All seven services returned healthy; database counts,
+  queues, restored hashes, HTTPS responses/headers, and clean Nginx logs matched
+  the pre-restart evidence.
+- C: reached zero free bytes during the first exact app scan, causing Docker
+  metadata I/O failure and a Trivy `SIGBUS`. The immutable archive and named
+  volumes remained intact. Cleared only superseded release artifacts, restarted
+  the Docker WSL backend, and pruned 10.97 GB of rebuildable BuildKit cache;
+  image/volume metadata recovered and both scans plus the cold restart passed.
+- Remaining gates are existing-account browser/role acceptance and an
+  explicitly authorized production window with a fresh recovery backup. No
+  production service, database, queue, printer, or user data was changed.

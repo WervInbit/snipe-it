@@ -219,8 +219,8 @@ check; the complete recovery set is the authoritative rollback anchor.
 
 ## Still open after preparation
 
-- The post-commit evidence section must identify the exact qualified code
-  commit, LF source archive hash, and app/web image digests before rollout.
+- Production must use the exact code commit and image digests recorded below;
+  do not rebuild from the later documentation-only branch head.
 - Authenticated role journeys and the affected-phone/browser checks still need
   an operator with existing credentials. No authentication bypass is allowed.
 - Production migration status, a fresh deployment-time recovery backup, live
@@ -232,7 +232,43 @@ check; the complete recovery set is the authoritative rollback anchor.
 
 ## Post-commit release evidence
 
-This section is deliberately completed only after the security-refresh code is
-committed and rebuilt from an exact LF archive. Until it contains the code
-commit, archive SHA-256, app image digest, web image digest, and final rehearsal
-result, the release is not an immutable deployment candidate.
+The immutable code candidate is commit
+`355e505a5184b373219b6f7d446d2e4c6ebc73b8` (`Refresh Production Security
+Dependencies`). It was exported with checkout conversion disabled so the build
+did not inherit Windows CRLF bytes.
+
+- Source archive:
+  `C:\dev\snipe-it-transfer-355e505a51-lf\source-355e505a51.tar.gz`
+- Archive SHA-256:
+  `f6b5c72b006061ca2c901e3ed468659366d5342d462ee2d042ec144cd2e731fe`
+- Archive size: `302521092` bytes
+- App image:
+  `local/inbit-app@sha256:d89b090aaf62d04a6579d756c48434a0cc7e298e302a0030997860d52b59c08e`
+- Web image:
+  `local/inbit-web@sha256:9e3efae55684f0f7cb11c3f2b32a7e2dbf5ec2a96b85f3ec49a804ed0659a58a`
+
+Dockerfile, production entrypoint, Nginx main configuration, and Composer lock
+all contain zero CR bytes in the extracted archive. Both exact images built
+successfully from that extraction. Trivy 0.66.0 with the refreshed 2026-12-01
+database reports zero unsuppressed fixable HIGH/CRITICAL findings and no secret
+findings. The formal app scan uses the repository's reviewed, expiring ignore
+for the version-only Laravel CRLF record because the official fix is already
+checksum-patched and regression-tested; the web scan needs no suppression.
+
+The exact digests were promoted into the isolated production clone and retained
+through a full `down`/`up --wait` cycle without volume removal. All seven
+long-running services returned healthy, TLS initialization exited successfully,
+and the following state remained unchanged: 486 migration rows (exactly the two
+expected new rows), 19 assets, 52 action logs, zero legacy attestations, zero
+failed jobs, and empty default/mail/reports ready/delayed/reserved queues. Three
+restored-upload hashes matched the SSH export. HTTPS health, login, and public
+upload returned 200; dotfile access returned 403; required security headers
+were present; and app/web logs contained no Nginx startup alert.
+
+During final scanning, C: reached zero free bytes and Docker's metadata store
+returned an I/O error. The source archive and named volumes were unaffected.
+After freeing only superseded release artifacts, restarting the Docker WSL
+backend, and pruning 10.97 GB of rebuildable BuildKit cache, image and volume
+metadata recovered and both exact scans plus the cold restart completed. This
+was a workstation-capacity incident, not an application/rehearsal failure; keep
+adequate Docker and host free space for the actual deployment build/import.
