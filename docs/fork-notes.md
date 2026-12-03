@@ -4,6 +4,13 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-03
+
+- Refreshed the Alpine production-web pins after the 3.24 package repository
+  retired the prior revisions: `libcrypto3` and `libssl3` now use `3.5.10-r0`,
+  and Nginx now uses `1.30.8-r1`. The production-container regression tracks
+  the exact replacements so stale repository pins fail before deployment.
+
 ### 2026-12-01
 
 - Refreshed production runtime pins that left their base-image repositories:

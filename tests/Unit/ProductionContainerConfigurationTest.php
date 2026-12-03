@@ -284,13 +284,13 @@ class ProductionContainerConfigurationTest extends TestCase
             'Every external production build image must include an immutable sha256 digest.',
         );
 
-        $this->assertStringContainsString('libcrypto3=3.5.9-r2', $dockerfile);
-        $this->assertStringContainsString('libssl3=3.5.9-r2', $dockerfile);
+        $this->assertStringContainsString('libcrypto3=3.5.10-r0', $dockerfile);
+        $this->assertStringContainsString('libssl3=3.5.10-r0', $dockerfile);
         $this->assertStringContainsString('libpam0g=1.5.2-6+deb12u3', $dockerfile);
         $this->assertStringContainsString('libpcre2-8-0=10.42-1+deb12u2', $dockerfile);
         $this->assertStringContainsString('libssh2-1=1.10.0-3+deb12u1', $dockerfile);
         $this->assertStringContainsString('musl=1.2.6-r3', $dockerfile);
-        $this->assertStringContainsString('nginx=1.30.8-r0', $dockerfile);
+        $this->assertStringContainsString('nginx=1.30.8-r1', $dockerfile);
         $this->assertStringContainsString('pcre2=10.49-r0', $dockerfile);
         $this->assertStringContainsString('zlib=1.4-r0', $dockerfile);
     }

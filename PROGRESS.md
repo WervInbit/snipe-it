@@ -7459,3 +7459,13 @@ there are multiple duplicate functions that still need to be removed, sku will b
   not include this repair, so new exact images must be rebuilt, scanned, and
   clone-smoked from repair commit `6aed2bf0f1` before an authorized production
   deployment.
+
+### 2026-12-03 - Production Deployment Window
+
+- The owner authorized the prepared production rollout. The first exact web
+  candidate build failed closed before production was touched because Alpine's
+  3.24 repository had retired the pinned OpenSSL and Nginx package revisions.
+- Confirmed the repository currently provides OpenSSL `3.5.10-r0` and Nginx
+  `1.30.8-r1`, updated the exact production pins and their regression test, and
+  recorded the release-toolchain change in the fork notes. Candidate rebuild,
+  current image scans, clone promotion, backup, and cutover remain pending.

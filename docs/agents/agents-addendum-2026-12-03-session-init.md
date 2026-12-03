@@ -55,3 +55,14 @@
   migrations, permission seed, readiness rebuild, authenticated post-cutover
   smoke checks, and representative real-data timings remain deployment-window
   work.
+
+## Production-window continuation
+
+- The owner authorized production deployment on 2026-12-03.
+- The exact application candidate built, but the web candidate stopped before
+  any production action because Alpine no longer published the pinned OpenSSL
+  and Nginx revisions. Repository policy checks identified the replacements as
+  OpenSSL `3.5.10-r0` and Nginx `1.30.8-r1`; the Dockerfile and its exact-pin
+  regression now use those versions.
+- No production host, service, database, queue, upload, or printer was changed
+  while resolving this release-image blocker.
