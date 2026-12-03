@@ -7469,3 +7469,14 @@ there are multiple duplicate functions that still need to be removed, sku will b
   `1.30.8-r1`, updated the exact production pins and their regression test, and
   recorded the release-toolchain change in the fork notes. Candidate rebuild,
   current image scans, clone promotion, backup, and cutover remain pending.
+- The refreshed 2026-12-03 Trivy database then stopped the exact app image on
+  newly disclosed `CVE-2026-142612`, an unauthenticated crafted-JSON Laravel
+  denial of service. Production remained untouched. Backported Laravel's
+  official `b7f41a9` request key-byte limit to Laravel 11 with a pinned patch,
+  image-content assertion, Composer/Trivy policy records, and direct regression
+  coverage. Relock, clean install, rebuild, rescan, and clone promotion remain.
+- The patched application image then passed the refreshed blocking scan with
+  zero unsuppressed fixable HIGH/CRITICAL findings and no detected secrets. The
+  web scan stopped on newly fixed BusyBox `CVE-2026-140044`; pinned `busybox`,
+  `busybox-binsh`, and `ssl_client` to the available Alpine `1.37.0-r32`
+  revision. A corrected web rebuild/rescan remains before clone promotion.

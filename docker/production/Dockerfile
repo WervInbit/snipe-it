@@ -164,11 +164,14 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 USER root
 
 RUN apk add --no-cache \
+        busybox=1.37.0-r32 \
+        busybox-binsh=1.37.0-r32 \
         libcrypto3=3.5.10-r0 \
         libssl3=3.5.10-r0 \
         musl=1.2.6-r3 \
         nginx=1.30.8-r1 \
         pcre2=10.49-r0 \
+        ssl_client=1.37.0-r32 \
         zlib=1.4-r0 \
     && sed -i 's/^nginx:x:100:101:/nginx:x:101:101:/' /etc/passwd \
     && mkdir -p /etc/nginx/conf.d \

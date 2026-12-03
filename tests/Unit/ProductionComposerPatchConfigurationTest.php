@@ -15,6 +15,10 @@ class ProductionComposerPatchConfigurationTest extends TestCase
             'description' => 'Backport Laravel 12df688 local temporary URL path encoding to Laravel 11',
             'sha256' => 'e437bce6327481c0edd7627ad4240f3ae92e1d041aae8b6e6102cae04c69e682',
         ],
+        'patches/laravel-framework-request-key-budget-backport.patch' => [
+            'description' => 'Backport Laravel b7f41a9 request key byte limit to Laravel 11',
+            'sha256' => '89584f5730d00cc5ddd35d5c7e461b0a7410303c758902ac702d28c16869cf9f',
+        ],
     ];
 
     private string $basePath;
@@ -67,7 +71,9 @@ class ProductionComposerPatchConfigurationTest extends TestCase
             'CVE-2026-48019',
             'CVE-2026-102279',
             'CVE-2026-128083',
+            'CVE-2026-142612',
             'GHSA-5vg9-5847-vvmq',
+            'GHSA-8h64-cpq2-9h2g',
             'GHSA-crmm-hgp2-wgrp',
         ] as $advisoryId) {
             $this->assertArrayHasKey($advisoryId, $advisories['ignore-id']);
@@ -118,6 +124,14 @@ class ProductionComposerPatchConfigurationTest extends TestCase
         );
         $this->assertStringContainsString('src/Illuminate/Filesystem/LocalFilesystemAdapter.php', $temporaryUrlPatch);
         $this->assertStringContainsString("strtr(rawurlencode(\$path), ['%2F' => '/'])", $temporaryUrlPatch);
+
+        $requestKeyPatch = file_get_contents(
+            $this->basePath.'/patches/laravel-framework-request-key-budget-backport.patch',
+        );
+        $this->assertStringContainsString('src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php', $requestKeyPatch);
+        $this->assertStringContainsString('src/Illuminate/Foundation/Http/Middleware/TrimStrings.php', $requestKeyPatch);
+        $this->assertStringContainsString('protected $maxKeyBytes = 20 * 1024 * 1024;', $requestKeyPatch);
+        $this->assertStringContainsString('throw new PostTooLargeException', $requestKeyPatch);
     }
 
     public function test_production_build_installs_the_locked_patch_before_copying_application_source(): void

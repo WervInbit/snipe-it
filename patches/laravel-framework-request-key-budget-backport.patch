@@ -1,0 +1,85 @@
+From b7f41a9ca787edd345f3841d56a7397702b11ef9 Mon Sep 17 00:00:00 2001
+From: Mohamed Irfan <irfanmm96@gmail.com>
+Date: Mon, 23 Nov 2026 20:08:41 +0530
+Subject: [PATCH] Backport Laravel request key byte limit to Laravel 11
+
+Source: https://github.com/laravel/framework/commit/b7f41a9ca787edd345f3841d56a7397702b11ef9
+
+diff --git a/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php b/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php
+--- a/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php
++++ b/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php
+@@ -3,10 +3,25 @@
+ namespace Illuminate\Foundation\Http\Middleware;
+ 
+ use Closure;
++use Illuminate\Http\Exceptions\PostTooLargeException;
+ use Symfony\Component\HttpFoundation\ParameterBag;
+ 
+ class TransformsRequest
+ {
++    /**
++     * The maximum cumulative size of the keys processed per request, in bytes.
++     *
++     * @var int
++     */
++    protected $maxKeyBytes = 20 * 1024 * 1024;
++
++    /**
++     * The cumulative size of the keys processed for the current request.
++     *
++     * @var int
++     */
++    protected $keyBytes = 0;
++
+     /**
+      * Handle an incoming request.
+      *
+@@ -16,6 +31,8 @@ class TransformsRequest
+      */
+     public function handle($request, Closure $next)
+     {
++        $this->keyBytes = 0;
++
+         $this->clean($request);
+ 
+         return $next($request);
+@@ -58,8 +75,21 @@ class TransformsRequest
+      */
+     protected function cleanArray(array $data, $keyPrefix = '')
+     {
++        $prefixLength = strlen($keyPrefix);
++
+         foreach ($data as $key => $value) {
+-            $data[$key] = $this->cleanValue($keyPrefix.$key, $value);
++            $this->keyBytes += $prefixLength + strlen((string) $key);
++
++            if ($this->keyBytes > $this->maxKeyBytes) {
++                throw new PostTooLargeException('The cumulative size of the input keys is too large.');
++            }
++
++            $cleaned = $this->cleanValue($keyPrefix.$key, $value);
++
++            // Avoid copying arrays when none of their values have changed...
++            if ($cleaned !== $value) {
++                $data[$key] = $cleaned;
++            }
+         }
+ 
+         return $data;
+diff --git a/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php b/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php
+--- a/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php
++++ b/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php
+@@ -60,8 +60,12 @@ public function handle($request, Closure $next)
+      */
+     protected function transform($key, $value)
+     {
++        if (! is_string($value)) {
++            return $value;
++        }
++
+         $except = array_merge($this->except, static::$neverTrim);
+ 
+-        if ($this->shouldSkip($key, $except) || ! is_string($value)) {
++        if ($this->shouldSkip($key, $except)) {
+             return $value;
+         }

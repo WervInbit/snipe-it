@@ -17,6 +17,12 @@ vulnerabilities:
       a checksum-pinned local patch; local serving also remains disabled by
       default.
     expired_at: 2027-02-01
+  - id: CVE-2026-142612
+    statement: >-
+      The official Laravel b7f41a9 request key-byte limit is applied from a
+      checksum-pinned local patch and covered by direct framework regression
+      tests while this fork remains on Laravel 11.
+    expired_at: 2027-02-01
 
 misconfigurations:
   - id: AVD-DS-0002

@@ -66,3 +66,13 @@
   regression now use those versions.
 - No production host, service, database, queue, upload, or printer was changed
   while resolving this release-image blocker.
+- A refreshed image scan exposed `CVE-2026-142612`, published in the advisory
+  database on 2026-12-03. Laravel identifies a small unauthenticated JSON body
+  as enough to exhaust PHP workers before routing or authentication. The fork
+  now carries the official `b7f41a9` request key-byte limit as a checksum-pinned
+  Laravel 11 patch with direct regression and image-content checks. Production
+  was still untouched when the scan stopped the candidate.
+- The patched application candidate passed the refreshed vulnerability/secret
+  gate. The following web scan found fixed BusyBox `CVE-2026-140044` in the
+  immutable Alpine base, so the web stage now explicitly upgrades and pins the
+  BusyBox runtime triplet to `1.37.0-r32` instead of suppressing the advisory.

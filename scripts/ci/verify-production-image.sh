@@ -114,6 +114,9 @@ if [ -f "$root/artisan" ]; then
     grep -F "strtr(rawurlencode(" \
         "$root/vendor/laravel/framework/src/Illuminate/Filesystem/LocalFilesystemAdapter.php" >/dev/null \
         || fail "the local temporary-URL security backport is missing"
+    grep -F 'protected $maxKeyBytes = 20 * 1024 * 1024;' \
+        "$root/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php" >/dev/null \
+        || fail "the request key-budget security backport is missing"
 
     upload_files="$(
         find "$root/public/uploads" -type f 2>/dev/null \
