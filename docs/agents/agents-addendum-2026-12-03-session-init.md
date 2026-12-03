@@ -1,0 +1,57 @@
+# Agent Addendum - 2026-12-03 - Dev Release Acceptance
+
+## Session scope
+
+- Reconcile the current development runtime with the release branch.
+- Exercise the asset workflow/history changes through an authenticated browser.
+- Fix release-blocking defects found during that acceptance pass.
+- Re-run focused release tests without touching shared development or production
+  databases.
+
+## Findings and repairs
+
+- `dev.inbit` was still bind-mounted from the superseded
+  `legacy-workflow-attestations` worktree. The app and web services were
+  recreated against `codex/guide-checkpoint-rebased` while preserving the dev
+  database and upload volumes.
+- The current readiness metadata migration was applied to dev and
+  `workflow:refresh-readiness-cache` refreshed all 18 active assets.
+- Authenticated acceptance then exposed a real asset-detail 500 for assets with
+  pre-Snipe-IT evidence. The audit partial assumed every non-run audit belonged
+  to a workflow result and dereferenced a missing test type.
+- The audit view now renders run, result, and legacy-attestation targets
+  explicitly, retains a safe unknown-target fallback, and reuses the already
+  loaded audit parents instead of issuing inverse morph lookups per row.
+- A regression test creates a legacy attestation and proves that the asset page
+  renders its item and workflow snapshots successfully.
+
+## Acceptance evidence
+
+- Existing-admin browser checks passed on the current dev code: asset creation
+  exposes no legacy `All` option or internal-test options; the representative
+  model exposes three overarching workflows; asset detail/history and status
+  history load; and the asset list remains usable.
+- Measured dev examples: a 16-row asset list became usable in about 1.2 seconds;
+  asset 17 loaded in about 3.0 seconds and its lazy history request completed in
+  about 0.66 seconds. These small-data measurements are not production-scale
+  evidence.
+- The isolated SQLite test preflight reported `testing`, `sqlite`, and
+  `:memory:` after `optimize:clear`. The focused history/UI set passed 51 tests
+  / 303 assertions. Adjacent image-API, readiness, legacy-flow, asset-edit, and
+  operational-role tests passed 47 tests / 467 assertions.
+- Composer validation passes with the production-pinned Composer 2.11.3. The
+  dev app image still contains Composer 2.10.2, whose older content-hash rules
+  report the 2.11 policy lock as stale; that is development-image toolchain
+  skew, not a dependency-lock change.
+
+## Release boundary
+
+- Production was not changed.
+- The previously recorded `355e505a5184` images do not contain the audit-view
+  repair and must not be deployed as the final candidate. Rebuild, validate,
+  scan, and identify new immutable images from the repair commit before the
+  production window.
+- A fresh deployment-time SSH recovery backup, production preflight, exact two
+  migrations, permission seed, readiness rebuild, authenticated post-cutover
+  smoke checks, and representative real-data timings remain deployment-window
+  work.

@@ -2236,9 +2236,24 @@ body.status-history-drawer-open {
                         </div>
                         @can('audits.view')
                             @php
-                                $audits = $asset->tests->flatMap->audits
-                                    ->merge($asset->tests->flatMap->results->flatMap->audits)
-                                    ->merge($asset->legacyWorkflowAttestations->flatMap->audits)
+                                $runAudits = $asset->tests->flatMap(function ($run) {
+                                    return $run->audits->each(
+                                        fn ($audit) => $audit->setRelation('auditable', $run)
+                                    );
+                                });
+                                $resultAudits = $asset->tests->flatMap->results->flatMap(function ($result) {
+                                    return $result->audits->each(
+                                        fn ($audit) => $audit->setRelation('auditable', $result)
+                                    );
+                                });
+                                $legacyAudits = $asset->legacyWorkflowAttestations->flatMap(function ($attestation) {
+                                    return $attestation->audits->each(
+                                        fn ($audit) => $audit->setRelation('auditable', $attestation)
+                                    );
+                                });
+                                $audits = $runAudits
+                                    ->merge($resultAudits)
+                                    ->merge($legacyAudits)
                                     ->sortByDesc('created_at');
                             @endphp
                             @if($audits->isNotEmpty())

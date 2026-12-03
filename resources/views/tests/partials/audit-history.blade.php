@@ -17,10 +17,17 @@
             @foreach($audits as $audit)
                 <tr>
                     <td>
-                        @if($audit->auditable instanceof \App\Models\TestRun)
-                            {{ $audit->auditable->display_name }} #{{ $audit->auditable->id }}
+                        @php($auditable = $audit->auditable)
+                        @if($auditable instanceof \App\Models\TestRun)
+                            {{ $auditable->display_name }} #{{ $auditable->id }}
+                        @elseif($auditable instanceof \App\Models\WorkflowLegacyAttestation)
+                            {{ $auditable->item_name_snapshot ?: trans('tests.legacy_evidence_title') }}
+                            ({{ $auditable->profile_name_snapshot ?: trans('tests.workflow_profile') }} #{{ $auditable->id }})
+                        @elseif($auditable instanceof \App\Models\TestResult)
+                            {{ optional($auditable->type)->name ?? trans('general.unknown') }}
+                            ({{ optional($auditable->testRun)->display_name ?? trans('tests.workflow_run') }} #{{ $auditable->workflow_run_id }})
                         @else
-                            {{ $audit->auditable->type->name }} ({{ optional($audit->auditable->testRun)->display_name ?? trans('tests.workflow_run') }} #{{ $audit->auditable->workflow_run_id }})
+                            {{ trans('general.unknown') }} #{{ $audit->auditable_id }}
                         @endif
                     </td>
                     <td>{{ $audit->field }}</td>

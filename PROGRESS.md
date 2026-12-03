@@ -7431,3 +7431,30 @@ there are multiple duplicate functions that still need to be removed, sku will b
   needs an authorized compaction before another large build. Docker was
   restarted afterward; dev and rehearsal health both return 200, all seven
   rehearsal services are healthy, and the repository remains remote-aligned.
+
+### 2026-12-03 - Current Dev Acceptance And Audit-History Repair
+
+- Found `dev.inbit` still running from the superseded
+  `legacy-workflow-attestations` worktree. Recreated only its app/web services
+  against the current branch, retaining the dev database/uploads, applied the
+  one pending readiness-metadata migration, and refreshed all 18 active asset
+  readiness caches.
+- Authenticated browser acceptance confirmed the current legacy-create surface
+  has no `All` option or internal-test checkboxes and exposes only three
+  applicable overarching workflows for the representative model. Asset list,
+  lazy History, and status-history checks passed on the small dev dataset.
+- The current code exposed a real 500 on asset pages carrying legacy evidence.
+  The audit table treated every non-run target as a workflow result and
+  dereferenced a missing type. It now distinguishes runs, results, and legacy
+  attestations, provides a safe unknown fallback, and reuses loaded audit
+  parents to avoid per-row inverse morph queries.
+- Guarded isolated SQLite verification passed 51 history/UI tests / 303
+  assertions and 47 adjacent API/readiness/legacy/edit/role tests / 467
+  assertions after `optimize:clear` and explicit `testing | sqlite | :memory:`
+  preflight. Production-pinned Composer 2.11.3 validation also passes.
+- The dev container's Composer 2.10.2 reports the 2.11 policy lock as stale due
+  to toolchain skew; the pinned production version validates it without
+  changes. No lockfile update is required.
+- Production was not changed. The previously scanned `355e505a5184` images do
+  not include this repair, so new exact images must be rebuilt, scanned, and
+  clone-smoked before an authorized production deployment.

@@ -33,6 +33,31 @@ The operator-guide work is versioned in the same repository but is not a
 database or runtime deployment action. CUPS/printer-node reconciliation is a
 separate workstream and must not be combined with this release.
 
+## 2026-12-03 acceptance delta
+
+Authenticated testing on the current dev branch found that the dev services
+were still mounted from a superseded worktree. After the services were pointed
+at this branch, assets carrying legacy workflow attestations exposed a real 500
+in the audit-history partial: every non-run audit was treated as a workflow
+result. The branch now renders run, result, and legacy-attestation audits by
+their actual target type and reuses the loaded parent relations to avoid an
+inverse-morph query per audit.
+
+The focused current-code gate passes 98 tests / 770 assertions across asset
+history/detail, legacy evidence, status history, product/evidence images,
+readiness integrity, asset edit, legacy-flow boundaries, and the production
+role matrix. Composer validation passes with the production-pinned Composer
+2.11.3. Existing-admin dev browser acceptance also passed the no-`All`,
+workflow-only legacy intake, asset history, status history, and asset-list
+paths.
+
+This finding supersedes the application images recorded below: commit
+`355e505a5184` and its app/web digests remain valid evidence for their exact
+source, but they do not contain the audit-view repair and must not be deployed
+as the final candidate. Build and scan new immutable images from the repair
+commit, then repeat the production-clone smoke boundary before scheduling the
+production window.
+
 ## Qualified evidence
 
 The 2026-12-01 candidate preparation produced this evidence:

@@ -7,6 +7,7 @@ use App\Models\TestRun;
 use App\Models\TestResult;
 use App\Models\TestType;
 use App\Models\User;
+use App\Models\WorkflowLegacyAttestation;
 use Tests\TestCase;
 
 class TestAuditLoggingTest extends TestCase
@@ -61,5 +62,26 @@ class TestAuditLoggingTest extends TestCase
             $run->audits()->where('field', 'finished_at')->count()
         );
         $this->assertTrue($oldFinished->equalTo($run->finished_at));
+    }
+
+    public function test_asset_page_renders_legacy_attestation_audits_without_treating_them_as_results(): void
+    {
+        $asset = Asset::factory()->create();
+        $user = User::factory()->superuser()->create();
+
+        WorkflowLegacyAttestation::factory()
+            ->for($asset)
+            ->create([
+                'profile_name_snapshot' => 'Pre-Sale Check',
+                'item_name_snapshot' => 'Visual inspection',
+                'accepted_by' => $user->id,
+                'accepted_by_name_snapshot' => $user->name,
+            ]);
+
+        $this->actingAs($user)
+            ->get(route('hardware.show', $asset))
+            ->assertOk()
+            ->assertSeeText('Visual inspection')
+            ->assertSeeText('Pre-Sale Check');
     }
 }

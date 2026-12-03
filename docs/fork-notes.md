@@ -1082,3 +1082,16 @@ are unchanged by this manual pass.
   upload hashes, queues, HTTPS boundary, and health intact. Digests and full
   evidence are maintained in
   `docs/releases/asset-workflow-production-preparation-2026-12-01.md`.
+
+### 2026-12-03
+
+- Asset detail now renders legacy workflow-attestation audits as legacy
+  evidence instead of treating them as ordinary workflow results. This fixes a
+  500 on assets carrying pre-Snipe-IT evidence and keeps safe fallbacks for
+  missing or unknown audit targets.
+- The detail view reuses already loaded workflow run, result, and legacy
+  attestation parents while composing the audit table, avoiding inverse morph
+  lookups for every displayed audit.
+- The earlier `355e505a5184` application/web images predate this repair. They
+  remain historical rehearsal evidence but are superseded as the deployment
+  candidate; new immutable images require rebuild, scan, and clone smoke.
