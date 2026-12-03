@@ -7480,3 +7480,28 @@ there are multiple duplicate functions that still need to be removed, sku will b
   web scan stopped on newly fixed BusyBox `CVE-2026-140044`; pinned `busybox`,
   `busybox-binsh`, and `ssl_client` to the available Alpine `1.37.0-r32`
   revision. A corrected web rebuild/rescan remains before clone promotion.
+- Completed the corrected web rebuild and exact app rebuild from LF commit
+  `22486c8c621c`. Both images passed the content verifier and refreshed
+  HIGH/CRITICAL vulnerability/secret gate. The populated production clone then
+  passed promotion plus a full stop/start without volume removal, retaining
+  486 migrations, 19 assets, 52 action logs, empty queues, and the upload hash.
+- Live preflight matched the clone and retained the deployment's Frigate edge
+  override. Entered maintenance, stopped both writer services, and verified the
+  complete pre-change recovery archive on-host and off-host. Archive
+  `pre-asset-workflow-20261203T133918Z` has SHA-256
+  `6d0090be9eb0aa0c0a90248f452b027d686f43ab0ab1982049f90f317fa3d080`.
+- Applied exactly the legacy-attestation and readiness-metadata migrations,
+  only `ProductionPermissionGroupSeeder`, and the mandatory 18-asset readiness
+  rebuild. Refurbisher stayed ungranted; Senior Refurbisher, Supervisor, and
+  Admin gained the legacy-evidence ability. Asset/user/history counts,
+  duplicates, failed jobs, queues, and uploads stayed unchanged.
+- Promoted app digest `726d196eddff...` and web digest `08d95a8b0f37...`,
+  recreated app/web/edge under maintenance, then reopened and recreated
+  queue/scheduler. All seven services are healthy, release services have zero
+  restarts, HTTPS checks and security headers pass externally, no migration is
+  pending, and fresh logs are clean. The off-host post-cutover evidence archive
+  hash is `0460184f7cc7...`.
+- No production account, password, printer, CUPS node, or authentication bypass
+  was created. Existing-account role journeys, affected-phone interaction, and
+  representative real list/history timings remain operator acceptance. See
+  `docs/releases/asset-workflow-production-2026-12-03.md`.

@@ -6,6 +6,13 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-03
 
+- Deployed the asset-workflow release from exact commit `22486c8c621c` after
+  current image scans and a populated production-clone cold restart. Production
+  received only the two reviewed additive migrations, the least-privilege
+  permission seeder, and the mandatory 18-asset readiness rebuild. Entity and
+  history counts, identifiers, uploads, queues, and failed jobs remained
+  stable; all seven services are healthy on immutable registry digests. See the
+  [production release record](releases/asset-workflow-production-2026-12-03.md).
 - Refreshed the Alpine production-web pins after the 3.24 package repository
   retired the prior revisions: `libcrypto3` and `libssl3` now use `3.5.10-r0`,
   Nginx now uses `1.30.8-r1`, and the BusyBox runtime packages now use

@@ -1,5 +1,16 @@
 # Asset Workflow Production Preparation - 2026-12-01
 
+## 2026-12-03 deployment completion
+
+This checkpoint has been deployed from exact application commit
+`22486c8c621c0330022d56bb56b6b812554a5fd9`. The final app/web registry
+digests, verified pre-change recovery set, two applied migrations, additive
+permission activation, readiness rebuild, post-cutover checks, and rollback
+anchors are recorded in the
+[production deployment record](asset-workflow-production-2026-12-03.md).
+The remaining signed-in role/phone/performance checks are operator acceptance;
+they do not change the completed immutable rollout evidence below.
+
 ## State and release boundary
 
 This is a preparation checkpoint, not a deployment record. No production
@@ -243,16 +254,16 @@ readiness migration invalidates old cache flags. A code-only rollback may be
 possible only before any new feature use and after a reviewed compatibility
 check; the complete recovery set is the authoritative rollback anchor.
 
-## Still open after preparation
+## Preparation gates after deployment
 
-- Production must use the exact code commit and image digests recorded below;
-  do not rebuild from the later documentation-only branch head.
+- The immutable build, production preflight, fresh recovery backup, exact
+  migration set, permission seed, readiness rebuild, and post-cutover evidence
+  were completed on 2026-12-03. The final identities supersede the earlier
+  candidate values below and are recorded in the linked deployment record.
 - Authenticated role journeys and the affected-phone/browser checks still need
   an operator with existing credentials. No authentication bypass is allowed.
-- Production migration status, a fresh deployment-time recovery backup, live
-  data baselines, representative real-list/history timings, and post-cutover
-  evidence can only be recorded during an explicitly authorized production
-  window.
+- Representative real-list/history timings remain operator acceptance because
+  the production dataset is currently small.
 - Replacing Laravel Mix 6's development-server stack remains later developer
   hardening; it is not present in the production dependency tree.
 

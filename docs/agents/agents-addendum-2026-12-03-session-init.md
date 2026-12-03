@@ -76,3 +76,31 @@
   gate. The following web scan found fixed BusyBox `CVE-2026-140044` in the
   immutable Alpine base, so the web stage now explicitly upgrades and pins the
   BusyBox runtime triplet to `1.37.0-r32` instead of suppressing the advisory.
+
+## Production deployment outcome
+
+- Exact commit `22486c8c621c` and its app/web images passed content checks,
+  refreshed HIGH/CRITICAL vulnerability and secret scans, and the populated
+  clone cold-restart gate. The host registry identities are app
+  `726d196eddff...` and web `08d95a8b0f37...`.
+- Live read-only preflight matched the clone: 19 assets, 18 active assets, 52
+  action logs, 19 users, 484 migrations, no duplicates, empty queues, zero
+  failed jobs, and the same aggregate upload hash. The existing Frigate edge
+  override was retained in every Compose operation.
+- Entered maintenance and confirmed queue/scheduler stopped. The complete
+  on-host and off-host recovery archive
+  `pre-asset-workflow-20261203T133918Z` passed internal and outer hashes; its
+  SHA-256 is `6d0090be9eb0...`.
+- Applied exactly the two reviewed workflow migrations, only
+  `ProductionPermissionGroupSeeder`, and the 18-asset readiness rebuild.
+  Counts/history/uploads stayed stable. Refurbisher remained ungranted; Senior
+  Refurbisher, Supervisor, and Admin gained the legacy-evidence ability.
+- Recreated app/web/edge under maintenance, reopened traffic, and recreated
+  queue/scheduler. All seven services are healthy, release services have zero
+  restarts, migrations are 486 with none pending, queues and failed jobs are
+  empty, HTTPS checks/headers pass, and fresh service logs are clean.
+- A post-cutover database/evidence archive also passed its off-host hash:
+  `0460184f7cc7...`. No account, password, printer, CUPS node, or authentication
+  bypass was created. Existing-account role/phone/performance checks remain
+  operator acceptance. Full evidence is in
+  `docs/releases/asset-workflow-production-2026-12-03.md`.
