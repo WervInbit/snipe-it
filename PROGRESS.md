@@ -7457,4 +7457,5 @@ there are multiple duplicate functions that still need to be removed, sku will b
   changes. No lockfile update is required.
 - Production was not changed. The previously scanned `355e505a5184` images do
   not include this repair, so new exact images must be rebuilt, scanned, and
-  clone-smoked before an authorized production deployment.
+  clone-smoked from repair commit `6aed2bf0f1` before an authorized production
+  deployment.

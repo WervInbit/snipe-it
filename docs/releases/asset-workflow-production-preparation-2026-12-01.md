@@ -55,8 +55,9 @@ This finding supersedes the application images recorded below: commit
 `355e505a5184` and its app/web digests remain valid evidence for their exact
 source, but they do not contain the audit-view repair and must not be deployed
 as the final candidate. Build and scan new immutable images from the repair
-commit, then repeat the production-clone smoke boundary before scheduling the
-production window.
+code commit `6aed2bf0f1`, then repeat the production-clone smoke boundary before
+scheduling the production window. Later documentation-only commits do not
+replace that application-code boundary.
 
 ## Qualified evidence
 

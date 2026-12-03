@@ -48,9 +48,9 @@
 
 - Production was not changed.
 - The previously recorded `355e505a5184` images do not contain the audit-view
-  repair and must not be deployed as the final candidate. Rebuild, validate,
-  scan, and identify new immutable images from the repair commit before the
-  production window.
+  repair and must not be deployed as the final candidate. The repair code is
+  committed as `6aed2bf0f1`; rebuild, validate, scan, and identify new immutable
+  images from that commit before the production window.
 - A fresh deployment-time SSH recovery backup, production preflight, exact two
   migrations, permission seed, readiness rebuild, authenticated post-cutover
   smoke checks, and representative real-data timings remain deployment-window
