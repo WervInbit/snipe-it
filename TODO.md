@@ -22,11 +22,22 @@
   exact preflight, migration, cache-rebuild, acceptance, and rollback sequence
   is recorded in
   [the 2026-12-01 release checkpoint](docs/releases/asset-workflow-production-preparation-2026-12-01.md).
-- [ ] After explicit production approval, take a fresh verified backup, apply
-  the two reviewed migrations and additive permission seeder in maintenance
-  mode, run `workflow:refresh-readiness-cache` before traffic returns, and
-  record immutable image identities plus post-deployment evidence. Preparation
-  does not authorize or imply that production action.
+- [x] Deploy the reviewed asset-workflow release with a fresh verified backup,
+  the two additive migrations, permission seeder, readiness-cache rebuild, and
+  immutable image/post-deployment evidence. Completed 2026-12-03; see
+  [the production record](docs/releases/asset-workflow-production-2026-12-03.md).
+
+## Legacy Product Options Follow-Up - 2026-12-08
+
+- [x] Add quality selection, use the `Legacy product options` title, and allow
+  complete applicable legacy evidence to satisfy the first Ready for Sale save
+  without weakening partial-evidence warnings.
+- [x] Complete authenticated development acceptance, the full asset suite,
+  exact-image content checks, and a populated production-clone cold restart
+  without row, queue, upload-hash, or service-health drift.
+- [ ] Deploy runtime commit `24faaa86f3` after a fresh verified production
+  recovery point, then repeat authenticated side-browser acceptance on the
+  production URL. No migration or seeder is expected for this follow-up.
 
 ## Release Dependency Gate - 2026-11-17
 

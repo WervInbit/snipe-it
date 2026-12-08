@@ -15,6 +15,27 @@
   because Alpine retired Nginx `1.30.8-r1`; advanced the exact package pin and
   regression to the available `1.30.8-r2` before rebuilding both targets from
   one committed source revision. Production remains unchanged.
+- Frozen runtime commit `24faaa86f3` as LF archive SHA-256
+  `a63aa35d6328a4a062bdc639ffd492a77750b341208a944be7c099554029577b`.
+  Its production contract set passes 36 tests / 1,740 assertions; Node tests,
+  the production-only HIGH audit threshold, production asset build, and both
+  image content verifiers pass.
+- Built app digest `6e18bf4f4fdcffab311e0ad32569e6a476b2d799663692edf73ceeda24ad4220`
+  and web digest
+  `40dbbb20ba3f4f3ed5f34d2eb42968de314a5232dd0861036496ec9594cdf320`.
+  Trivy 0.77.0 reports zero web HIGH/CRITICAL findings or secrets; the app has
+  the explicitly deferred Laravel `CVE-2026-142610` HIGH advisory, with zero
+  OS-package findings and zero secrets.
+- The populated production clone completed a full stop/start without volume
+  removal on the exact digests. Counts remained 486 migrations, 19 assets (18
+  active), 52 action logs, 19 users, zero attestations and zero failed jobs;
+  queues stayed empty and upload aggregate
+  `cca260abb0a47960a7b22d46bb4b6fbe1e87e2cbbe218c236a2caf9209cc6cdf`
+  was unchanged. All seven services are healthy with zero restarts, health and
+  login return 200, and fresh release-service logs are clean.
+- The in-app side browser cannot route to the rehearsal's loopback-only ports,
+  so exact-image UI acceptance remains the first production post-cutover check.
+  Authenticated development acceptance already passed the same workflow.
 
 ## Production HP ProBook 450 G8 Variant Catalogue
 
@@ -7578,7 +7599,7 @@ there are multiple duplicate functions that still need to be removed, sku will b
   representative real list/history timings remain operator acceptance. See
   `docs/releases/asset-workflow-production-2026-12-03.md`.
 
-### 2026-12-08 - Legacy Product Release Preparation
+### 2026-12-08 - Initial Legacy Product Release Preparation
 
 - Qualified application commit `1b15a9c442d9682c02481a48c26c5989fb16e9e9`
   on dev for the legacy product label, authorized quality selector, and
@@ -7599,10 +7620,10 @@ there are multiple duplicate functions that still need to be removed, sku will b
   the high numeric-validation resource-exhaustion issue is fixed only in
   Laravel 12.74.0 and 13.44.1. Six older advisories remain explicitly reviewed
   and ignored, and no abandoned package was reported.
-- No candidate image was built or promoted, and production was not changed.
-  Dependency remediation, a fresh clean-source gate run, image build/scan,
-  populated-clone rehearsal, and existing-account browser acceptance remain
-  required. See
+- At this initial checkpoint no candidate image had been built or promoted.
+  The owner subsequently accepted deferring the security upgrades; the later
+  sections above record the exact image build and populated-clone rehearsal.
+  Production itself remains unchanged. See
   `docs/releases/legacy-product-options-production-preparation-2026-12-08.md`.
 
 ### 2026-12-08 - Legacy Product Acceptance And Agent Audit Repair
@@ -7624,6 +7645,7 @@ there are multiple duplicate functions that still need to be removed, sku will b
   `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`, the focused agent suite
   passes 16 tests / 85 assertions and the complete asset feature suite passes
   397 tests / 2,249 assertions. PHP syntax and whitespace checks pass.
-- This qualification changed only development data and repository files.
-  Production remains on the 2026-12-03 application images; immutable candidate
-  build, populated-clone rehearsal, fresh recovery backup and cutover remain.
+- This acceptance changed only development data and repository files.
+  Production remains on the 2026-12-03 application images. Exact candidate
+  build and populated-clone rehearsal are now complete; a fresh production
+  recovery backup, cutover, and production side-browser acceptance remain.

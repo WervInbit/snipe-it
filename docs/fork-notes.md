@@ -10,6 +10,11 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
   `1.30.8-r1` to the repository's replacement revision `1.30.8-r2`. The
   immutable Alpine base is unchanged, and the production-container regression
   now rejects the retired package revision before deployment.
+- Qualified the `Legacy product options` follow-up on exact app/web images and
+  a populated production-clone cold restart. Quality selection and complete
+  legacy readiness passed authenticated development acceptance; partial legacy
+  evidence remains guarded. Production deployment is still pending a fresh
+  recovery point and authenticated post-cutover acceptance.
 - Normalized an omitted `AGENT_USER_ID` before token-only workflow reports
   create their audit row. Empty configuration now records unattributed agent
   evidence with a null user, while malformed non-empty IDs still fail closed;

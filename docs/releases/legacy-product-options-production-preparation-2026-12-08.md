@@ -4,17 +4,27 @@ Date: 2026-12-08
 
 ## Decision
 
-The legacy product behavior is regression-tested and the production contracts
-pass, but this candidate is **not ready to deploy**. Current dependency feeds
-introduced blocking Composer and npm findings after the previous production
-qualification. No production image was built or promoted, and production was
-not changed.
+The legacy product behavior and exact runtime images are operationally
+qualified for a controlled production deployment. The owner explicitly
+accepted deferring the supported-Laravel and development build-stack security
+upgrade so laptop intake can begin on the internal company network. The
+security gates therefore remain visibly red rather than being suppressed.
+
+Production has not yet been changed. A fresh verified recovery point and host
+access are still required before the exact digests below can be promoted.
 
 ## Exact Candidate
 
 - Branch: `codex/guide-checkpoint-rebased`
-- Application commit: `1b15a9c442d9682c02481a48c26c5989fb16e9e9`
-- Remote branch commit: `1b15a9c442d9682c02481a48c26c5989fb16e9e9`
+- Runtime commit: `24faaa86f3c346ad8d9476bc24c2119a15aa77c3`
+- LF source archive: `C:\dev\snipeit-release-24faaa86f3-lf.tar`
+- LF source archive size: `385699840` bytes
+- LF source archive SHA-256:
+  `a63aa35d6328a4a062bdc639ffd492a77750b341208a944be7c099554029577b`
+- App image digest:
+  `sha256:6e18bf4f4fdcffab311e0ad32569e6a476b2d799663692edf73ceeda24ad4220`
+- Web image digest:
+  `sha256:40dbbb20ba3f4f3ed5f34d2eb42968de314a5232dd0861036496ec9594cdf320`
 - `composer.json` SHA-256:
   `0ddc9fce23081b01bcc6c864f1aceefcfc81cdf59217d6bc288fde3e96ebd2ba`
 - `composer.lock` SHA-256:
@@ -28,7 +38,7 @@ not changed.
 
 - Dev health endpoint returned HTTP 200 from the current worktree.
 - Focused legacy intake tests: 28 tests / 173 assertions.
-- Complete `tests/Feature/Assets` suite: 397 tests / 2,247 assertions.
+- Complete `tests/Feature/Assets` suite: 397 tests / 2,249 assertions.
 - Clean-LF production contracts: 36 tests / 1,740 assertions covering Composer
   patch provenance, production containers, data rehearsal, host overlay,
   request-key budget, SVG sanitization, and the operational role matrix.
@@ -38,6 +48,11 @@ not changed.
   backport tests passing.
 - Node security tests: 4 passed.
 - Laravel Mix production asset build: passed.
+- Both exact images passed the repository production-content verifier.
+- Trivy 0.77.0 found zero HIGH/CRITICAL vulnerabilities and zero secrets in
+  the web image. The app OS packages and secret scan are clean; its one
+  unsuppressed HIGH result is the explicitly deferred Laravel
+  `CVE-2026-142610` finding described below.
 
 The first Windows-checkout production-contract run had five line-ending
 failures. Rerunning from a `git archive` LF export made all five pass. The
@@ -45,7 +60,7 @@ ignored `.env.testing` and generated Mix manifest were supplied to the
 disposable export for the feature test, matching the CI preparation/build
 boundary.
 
-## Blocking Evidence
+## Explicitly Deferred Security Debt
 
 ### Composer
 
@@ -91,21 +106,35 @@ the attempted Ready for Sale asset instead of silently bypassing readiness.
 The authenticated acceptance must be repeated against the exact production
 image after cutover.
 
-## Required Sequence Before Production
+## Populated Clone Rehearsal
 
-1. Move to a supported Laravel release that contains the fixes (prefer
-   Laravel 12.74.0 or newer after compatibility review), or document and test a
-   complete temporary backport strategy. A single-advisory ignore is not
-   sufficient for this 21-finding set.
-2. Remediate the npm development/build dependency findings without accepting
-   npm's breaking forced downgrade suggestion.
-3. Repeat strict Composer validation/audit, both npm audits, Node tests, the
-   production asset build, the guarded application suites, and clean-LF
-   production contracts.
-4. Build exact immutable app/web images, verify their contents, and run current
-   HIGH/CRITICAL vulnerability and secret scans.
-5. Promote the exact digests into the populated production clone, run the
-   stop/start and data-retention rehearsal, and complete existing-account
-   browser acceptance.
-6. Only then open an explicitly authorized production window with a fresh,
-   verified recovery backup.
+The clone completed a full stop/start without volume removal on the exact
+digests above. It retained 486 migrations, 19 assets (18 active), 52 action
+logs, 19 users, zero legacy attestations, zero failed jobs, and empty default,
+mail, and reports queues. The upload aggregate remained
+`cca260abb0a47960a7b22d46bb4b6fbe1e87e2cbbe218c236a2caf9209cc6cdf`.
+All seven services are healthy with zero restarts; health and login return 200,
+and the fresh app/web/edge/queue/scheduler log scan is clean.
+
+The in-app browser cannot route to the rehearsal's intentionally loopback-only
+ports. The authenticated development acceptance above therefore remains the
+UI evidence until the same check is repeated against the reachable production
+URL after cutover.
+
+## Remaining Production Sequence
+
+1. Restore authenticated SSH access to the production host and run a fresh
+   read-only preflight.
+2. Enter maintenance, quiesce queue/scheduler writers, and create a complete,
+   verified on-host and off-host recovery point.
+3. Promote the exact app/web digests above. This follow-up has no migration or
+   seeder and must not run unrelated seeders.
+4. Recreate app/web/edge, reopen traffic, and recreate queue/scheduler on the
+   same app digest.
+5. Verify counts, identifiers, uploads, queues, failed jobs, migrations,
+   service health/restarts, logs, health/login, and the G8 catalogue records.
+6. Use the side browser with an existing production account to verify the
+   `Legacy product options` form, quality selection, and a real intended laptop
+   intake; do not create a disposable production asset.
+7. Upgrade to a supported Laravel release and replace the vulnerable
+   development build stack in the explicitly deferred security follow-up.

@@ -38,13 +38,14 @@ flow and a workstation storage review for Olimex printer-node images.
 - Final verification: 28 feature tests / 173 assertions, Blade compilation,
   touched-file PHP syntax checks, and whitespace checks passed.
 - Production preparation expanded the evidence to the entire asset feature
-  suite (397 tests / 2,247 assertions) and the clean-LF production contract set
+  suite (397 tests / 2,249 assertions) and the clean-LF production contract set
   (36 tests / 1,740 assertions). Node security tests and the production asset
   build also pass.
-- The candidate was deliberately not built or deployed because current
-  dependency feeds now block both the Composer audit (21 unignored Laravel
-  advisories) and the full npm audit (22 development/build advisories). See the
-  dated release-preparation record for exact hashes, scope, and next gates.
+- Current dependency feeds report 21 unignored Laravel advisories and 22 full
+  development/build-tree npm advisories. The owner explicitly deferred the
+  supported-framework and build-stack upgrade so laptop intake can begin on
+  the internal company network; the release therefore proceeded through all
+  non-deferred qualification gates with that risk kept visible.
 
 ## Production G8 Catalogue Follow-Up
 
@@ -85,3 +86,14 @@ flow and a workstation storage review for Olimex printer-node images.
   failed closed because Alpine had replaced Nginx package revision
   `1.30.8-r1` with `1.30.8-r2`; the exact package pin and its container
   regression were advanced together before rebuilding the candidate.
+- Runtime commit `24faaa86f3` produced content-verified app digest
+  `6e18bf4f4fdc...` and web digest `40dbbb20ba3f...`. Trivy 0.77.0 reports no
+  web HIGH/CRITICAL findings or secrets; the app has only the explicitly
+  deferred Laravel `CVE-2026-142610` HIGH finding and no OS/secret finding.
+- The populated production clone cold-started on those exact digests without
+  volume removal. It retained 486 migrations, 19 assets (18 active), 52 action
+  logs, 19 users, zero legacy attestations, empty queues, zero failed jobs, and
+  upload aggregate
+  `cca260abb0a47960a7b22d46bb4b6fbe1e87e2cbbe218c236a2caf9209cc6cdf`.
+  All seven services are healthy with zero restarts; health/login return 200
+  and the fresh release-service log scan is clean.
