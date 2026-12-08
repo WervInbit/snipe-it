@@ -37,3 +37,11 @@ flow and a workstation storage review for Olimex printer-node images.
   removed. The retained set includes every base image/archive and current r3.
 - Final verification: 28 feature tests / 173 assertions, Blade compilation,
   touched-file PHP syntax checks, and whitespace checks passed.
+- Production preparation expanded the evidence to the entire asset feature
+  suite (397 tests / 2,247 assertions) and the clean-LF production contract set
+  (36 tests / 1,740 assertions). Node security tests and the production asset
+  build also pass.
+- The candidate was deliberately not built or deployed because current
+  dependency feeds now block both the Composer audit (21 unignored Laravel
+  advisories) and the full npm audit (22 development/build advisories). See the
+  dated release-preparation record for exact hashes, scope, and next gates.

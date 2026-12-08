@@ -7533,3 +7533,30 @@ there are multiple duplicate functions that still need to be removed, sku will b
   was created. Existing-account role journeys, affected-phone interaction, and
   representative real list/history timings remain operator acceptance. See
   `docs/releases/asset-workflow-production-2026-12-03.md`.
+
+### 2026-12-08 - Legacy Product Release Preparation
+
+- Qualified application commit `1b15a9c442d9682c02481a48c26c5989fb16e9e9`
+  on dev for the legacy product label, authorized quality selector, and
+  complete-evidence Ready for Sale bootstrap. The complete asset feature suite
+  passed 397 tests / 2,247 assertions with the guarded in-memory SQLite test
+  boundary.
+- Exported clean LF source and passed the production contract set: 36 tests /
+  1,740 assertions across Composer patch provenance, production containers,
+  data rehearsal, host overlay, request-key budget, SVG sanitization, and the
+  operational role matrix. Composer 2.11.3 strict validation also passes.
+- The Node 20 production-only audit passes its HIGH threshold, all four Node
+  security tests pass, and the production browser assets compile successfully.
+  The full Node audit newly fails on 22 advisories in the development/build
+  dependency tree (1 critical, 5 high, 11 moderate, 5 low).
+- The current Composer audit newly fails on 21 unignored Laravel advisories
+  published after the prior qualification (1 high, 18 medium, 2 low). The lock
+  contains Laravel 11.57.2; Laravel 11 security support ended 2026-03-12, and
+  the high numeric-validation resource-exhaustion issue is fixed only in
+  Laravel 12.74.0 and 13.44.1. Six older advisories remain explicitly reviewed
+  and ignored, and no abandoned package was reported.
+- No candidate image was built or promoted, and production was not changed.
+  Dependency remediation, a fresh clean-source gate run, image build/scan,
+  populated-clone rehearsal, and existing-account browser acceptance remain
+  required. See
+  `docs/releases/legacy-product-options-production-preparation-2026-12-08.md`.
