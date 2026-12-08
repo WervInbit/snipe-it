@@ -292,7 +292,7 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertStringContainsString('libpcre2-8-0=10.42-1+deb12u2', $dockerfile);
         $this->assertStringContainsString('libssh2-1=1.10.0-3+deb12u1', $dockerfile);
         $this->assertStringContainsString('musl=1.2.6-r3', $dockerfile);
-        $this->assertStringContainsString('nginx=1.30.8-r1', $dockerfile);
+        $this->assertStringContainsString('nginx=1.30.8-r2', $dockerfile);
         $this->assertStringContainsString('pcre2=10.49-r0', $dockerfile);
         $this->assertStringContainsString('ssl_client=1.37.0-r32', $dockerfile);
         $this->assertStringContainsString('zlib=1.4-r0', $dockerfile);

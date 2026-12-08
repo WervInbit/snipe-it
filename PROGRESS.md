@@ -1,5 +1,21 @@
 # Session Progress (2026-12-08)
 
+## Legacy Product Options Release Qualification
+
+- Authenticated side-browser acceptance on development created asset
+  `INBIT-AA0020` directly as Ready for Sale with quality B and legacy evidence
+  for Standard Diagnostics plus Pre-Sale Check. Shipping remained unselected,
+  and database readback confirmed 19 attestations across exactly those two
+  profiles without fabricating workflow execution.
+- Fixed optional agent attribution discovered by the complete asset suite:
+  blank `AGENT_USER_ID` now records null on the workflow run and audit row,
+  while malformed non-empty configuration remains fail-closed. The complete
+  asset suite passes 397 tests / 2,249 assertions on guarded in-memory SQLite.
+- The first exact application image built. The web target then failed closed
+  because Alpine retired Nginx `1.30.8-r1`; advanced the exact package pin and
+  regression to the available `1.30.8-r2` before rebuilding both targets from
+  one committed source revision. Production remains unchanged.
+
 ## Production HP ProBook 450 G8 Variant Catalogue
 
 - Added `2E9F9EA#ABH`, `2X8A5EA#ABH`, and `27J13EA#ABH` as peer model-number

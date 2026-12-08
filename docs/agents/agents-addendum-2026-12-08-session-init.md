@@ -81,3 +81,7 @@ flow and a workstation storage review for Olimex printer-node images.
 - The repaired focused agent suite passes 16 tests / 85 assertions. The
   complete asset feature suite passes 397 tests / 2,249 assertions under the
   guarded `testing | sqlite | :memory:` boundary.
+- The exact application image built successfully. The matching web build then
+  failed closed because Alpine had replaced Nginx package revision
+  `1.30.8-r1` with `1.30.8-r2`; the exact package pin and its container
+  regression were advanced together before rebuilding the candidate.

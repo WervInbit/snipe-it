@@ -6,6 +6,10 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-08
 
+- Refreshed the production web image's exact Nginx package pin from
+  `1.30.8-r1` to the repository's replacement revision `1.30.8-r2`. The
+  immutable Alpine base is unchanged, and the production-container regression
+  now rejects the retired package revision before deployment.
 - Normalized an omitted `AGENT_USER_ID` before token-only workflow reports
   create their audit row. Empty configuration now records unattributed agent
   evidence with a null user, while malformed non-empty IDs still fail closed;
