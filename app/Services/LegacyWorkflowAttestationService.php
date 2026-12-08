@@ -135,25 +135,7 @@ class LegacyWorkflowAttestationService
             ]);
         }
 
-        $profiles = WorkflowProfile::query()
-            ->active()
-            ->forAsset($asset)
-            ->whereHas('items')
-            ->ordered()
-            ->get();
-        $applicableProfiles = collect();
-
-        foreach ($profiles as $profile) {
-            $definition = $this->definitions->forProfile($asset, $profile);
-            $profileItemIds = $definition['profile_items']
-                ->pluck('id')
-                ->map(fn ($id): int => (int) $id)
-                ->values();
-
-            if ($profileItemIds->isNotEmpty()) {
-                $applicableProfiles->put((int) $profile->id, $profileItemIds);
-            }
-        }
+        $applicableProfiles = $this->applicableProfileItems($asset);
 
         if ($requestedProfileIds->diff($applicableProfiles->keys())->isNotEmpty()) {
             throw ValidationException::withMessages([
@@ -183,6 +165,40 @@ class LegacyWorkflowAttestationService
         );
     }
 
+    /**
+     * Determine whether a new asset's selected legacy workflows cover every
+     * workflow that blocks sale readiness, including required prerequisites.
+     *
+     * @param array<int, int|string> $profileIds
+     */
+    public function selectedProfilesCoverSaleReadiness(Asset $asset, array $profileIds): bool
+    {
+        $requestedProfileIds = collect($profileIds)
+            ->map(fn ($id): int => (int) $id)
+            ->filter()
+            ->values();
+
+        if (
+            $requestedProfileIds->isEmpty()
+            || $requestedProfileIds->unique()->count() !== $requestedProfileIds->count()
+        ) {
+            return false;
+        }
+
+        $applicableProfiles = $this->applicableProfileItems($asset);
+        if ($requestedProfileIds->diff($applicableProfiles->keys())->isNotEmpty()) {
+            return false;
+        }
+
+        $blockingProfileIds = $asset->blockingSaleReadinessProfiles()
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values();
+
+        return $blockingProfileIds->isNotEmpty()
+            && $blockingProfileIds->diff($requestedProfileIds)->isEmpty();
+    }
+
     public function supersedeForResult(Asset $asset, TestResult $result): void
     {
         if (!$result->workflow_profile_item_id) {
@@ -202,6 +218,34 @@ class LegacyWorkflowAttestationService
                     'active_slot' => null,
                 ])->save();
             });
+    }
+
+    /**
+     * @return Collection<int, Collection<int, int>>
+     */
+    private function applicableProfileItems(Asset $asset): Collection
+    {
+        $profiles = WorkflowProfile::query()
+            ->active()
+            ->forAsset($asset)
+            ->whereHas('items')
+            ->ordered()
+            ->get();
+        $applicableProfiles = collect();
+
+        foreach ($profiles as $profile) {
+            $definition = $this->definitions->forProfile($asset, $profile);
+            $profileItemIds = $definition['profile_items']
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->values();
+
+            if ($profileItemIds->isNotEmpty()) {
+                $applicableProfiles->put((int) $profile->id, $profileItemIds);
+            }
+        }
+
+        return $applicableProfiles;
     }
 
     public function revoke(

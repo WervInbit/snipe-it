@@ -360,6 +360,8 @@ class LegacyWorkflowAttestationTest extends TestCase
             ->get(route('hardware.create'));
 
         $response->assertOk();
+        $response->assertSee('Legacy product options');
+        $response->assertSee('name="quality_grade"', false);
         $response->assertDontSee('id="legacy_select_all"', false);
         $response->assertSee(trans('tests.legacy_source_note_help'));
         $response->assertSee(".js-legacy-workflow-profile", false);
@@ -368,6 +370,34 @@ class LegacyWorkflowAttestationTest extends TestCase
         $response->assertDontSee('selectAllRequested', false);
         $response->assertSee('model-selection:changed.legacy-evidence', false);
         $response->assertSee('$modelSelect.data(\'selected-model-number-id\')', false);
+    }
+
+    public function test_create_quality_grade_requires_the_dedicated_permission(): void
+    {
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        $actor = User::factory()->create(['permissions' => json_encode([
+            'assets.create' => '1',
+            'tests.manage_legacy_evidence' => '1',
+        ])]);
+
+        $this->actingAs($actor)
+            ->get(route('hardware.create'))
+            ->assertOk()
+            ->assertDontSee('name="quality_grade"', false);
+
+        $this->actingAs($actor)
+            ->from(route('hardware.create'))
+            ->post(route('hardware.store'), [
+                'asset_tags' => [1 => 'LEGACY-QUALITY-DENIED'],
+                'model_id' => $model->id,
+                'model_number_id' => $modelNumber->id,
+                'quality_grade' => Asset::QUALITY_GRADE_A,
+            ])
+            ->assertRedirect(route('hardware.create'))
+            ->assertSessionHasErrors('quality_grade');
+
+        $this->assertDatabaseMissing('assets', ['asset_tag' => 'LEGACY-QUALITY-DENIED']);
     }
 
     public function test_legacy_options_show_only_overarching_workflows_and_hide_internal_steps(): void
@@ -558,6 +588,75 @@ class LegacyWorkflowAttestationTest extends TestCase
         $this->assertSame(2, WorkflowLegacyAttestation::query()->where('asset_id', $asset->id)->count());
         $this->assertDatabaseMissing('workflow_runs', ['asset_id' => $asset->id]);
         $this->assertDatabaseCount('workflow_results', 0);
+    }
+
+    public function test_complete_legacy_creation_can_set_quality_and_start_ready_for_sale(): void
+    {
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        [$prerequisite] = $this->profileWithItems('Legacy operating system install', 1);
+        $prerequisite->update(['blocks_sale_readiness' => false]);
+        [$profile] = $this->profileWithItems('Legacy diagnostics', 2);
+        $profile->prerequisites()->sync([$prerequisite->id]);
+        $readyForSale = Statuslabel::factory()->rtd()->create([
+            'name' => 'Ready for Sale - Legacy',
+            'lifecycle_stage' => Statuslabel::LIFECYCLE_READY_FOR_SALE,
+            'default_label' => 0,
+        ]);
+        $actor = User::factory()->superuser()->create();
+        $labels = Mockery::mock(QrLabelService::class);
+        $labels->shouldReceive('generate')->once()->with(Mockery::on(
+            fn ($asset): bool => $asset instanceof Asset && $asset->asset_tag === 'LEGACY-READY'
+        ));
+        app()->instance(QrLabelService::class, $labels);
+
+        $response = $this->actingAs($actor)->post(route('hardware.store'), [
+            'asset_tags' => [1 => 'LEGACY-READY'],
+            'serials' => [1 => 'LEGACY-READY-SERIAL'],
+            'model_id' => $model->id,
+            'model_number_id' => $modelNumber->id,
+            'status_id' => $readyForSale->id,
+            'quality_grade' => Asset::QUALITY_GRADE_B,
+            'legacy_profile_ids' => [$prerequisite->id, $profile->id],
+        ]);
+
+        $asset = Asset::query()->where('asset_tag', 'LEGACY-READY')->firstOrFail();
+        $response->assertRedirect(route('hardware.created', $asset));
+        $this->assertSame($readyForSale->id, $asset->status_id);
+        $this->assertSame(Asset::QUALITY_GRADE_B, $asset->quality_grade);
+        $this->assertTrue((bool) $asset->tests_completed_ok);
+        $this->assertSame('legacy', $asset->workflow_readiness_basis);
+        $this->assertDatabaseCount('workflow_runs', 0);
+        $this->assertDatabaseCount('workflow_results', 0);
+    }
+
+    public function test_partial_legacy_creation_still_warns_and_rolls_back_ready_for_sale(): void
+    {
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->ensurePrimaryModelNumber();
+        [$selectedProfile] = $this->profileWithItems('Selected diagnostics', 1);
+        $this->profileWithItems('Missing cleaning', 1, 2);
+        $readyForSale = Statuslabel::factory()->rtd()->create([
+            'name' => 'Ready for Sale - Partial Legacy',
+            'lifecycle_stage' => Statuslabel::LIFECYCLE_READY_FOR_SALE,
+            'default_label' => 0,
+        ]);
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->from(route('hardware.create'))
+            ->post(route('hardware.store'), [
+                'asset_tags' => [1 => 'LEGACY-PARTIAL'],
+                'model_id' => $model->id,
+                'model_number_id' => $modelNumber->id,
+                'status_id' => $readyForSale->id,
+                'legacy_profile_ids' => [$selectedProfile->id],
+            ])
+            ->assertRedirect(route('hardware.create'))
+            ->assertSessionHas('warning')
+            ->assertSessionHas('requires_ack_failed_tests');
+
+        $this->assertDatabaseMissing('assets', ['asset_tag' => 'LEGACY-PARTIAL']);
+        $this->assertDatabaseCount('workflow_legacy_attestations', 0);
     }
 
     public function test_stale_legacy_selection_rolls_back_the_new_asset(): void

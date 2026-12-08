@@ -202,6 +202,10 @@ class AssetsController extends Controller
         $legacyProfileIds = array_values($request->input('legacy_profile_ids', []));
         $usesLegacyEvidence = $legacyProfileIds !== [];
 
+        if ($request->filled('quality_grade')) {
+            Gate::authorize('updateQualityGrade', Asset::class);
+        }
+
         if ($usesLegacyEvidence) {
             Gate::authorize('tests.manage_legacy_evidence');
             if (count($rowKeys) !== 1) {
@@ -229,6 +233,7 @@ class AssetsController extends Controller
                 $asset->model_number_id = null;
             }
             $asset->name = $request->input('name');
+            $asset->quality_grade = $request->input('quality_grade');
 
             // Check for a corresponding serial
             if (array_key_exists($a, $serials) && $serials[$a] !== '') {
@@ -264,6 +269,13 @@ class AssetsController extends Controller
             $asset->is_sellable             = (bool) request('is_sellable', 0);
             $asset->rtd_location_id         = request('rtd_location_id', null);
             $asset->byod                    = (bool) request('byod', 0);
+
+            if (
+                $usesLegacyEvidence
+                && $legacyAttestations->selectedProfilesCoverSaleReadiness($asset, $legacyProfileIds)
+            ) {
+                $asset->withPendingLegacyReadinessBootstrap();
+            }
 
             if ($asset->location_note) {
                 $custom = Location::customLocation();

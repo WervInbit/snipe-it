@@ -75,6 +75,12 @@ class StoreAssetRequest extends ImageUploadRequest
             $modelRules['serial'] = $this->stripSerialUniqueness($modelRules['serial'] ?? []);
         }
 
+        $modelRules['quality_grade'] = [
+            Rule::prohibitedIf(!Gate::allows('updateQualityGrade', Asset::class)),
+            'nullable',
+            Rule::in(array_keys(Asset::qualityGradeOptions())),
+        ];
+
         $requireModelNumber = $availableModelNumbers->isNotEmpty();
 
         $modelNumberRules = $modelId

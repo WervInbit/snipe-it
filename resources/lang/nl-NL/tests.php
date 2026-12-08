@@ -93,7 +93,7 @@ return [
     'complete_waiting_for_saves' => 'Wacht tot de laatste wijzigingen zijn opgeslagen.',
     'done_returns_to_workflow' => 'Je gaat terug naar dit asset met het tabblad Workflows geopend.',
     'all_workflows_completed' => 'Alle workflows zijn voltooid.',
-    'legacy_evidence_title' => 'Workflowbewijs van voor Snipe-IT',
+    'legacy_evidence_title' => 'Legacy product options',
     'legacy_accepted' => 'Historisch geaccepteerd',
     'legacy_not_executed' => 'Niet uitgevoerd in Snipe-IT. Een later echt resultaat heeft voorrang.',
     'legacy_form_explanation' => 'Selecteer alleen volledige workflows die zijn afgerond voordat dit asset werd geregistreerd. Iedere ingestelde stap in een geselecteerde workflow wordt als historisch geaccepteerd vastgelegd, niet als een in Snipe-IT uitgevoerde of geslaagde test. Latere echte resultaten hebben voorrang.',

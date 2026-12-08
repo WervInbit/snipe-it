@@ -93,7 +93,7 @@ return [
     'complete_waiting_for_saves' => 'Waiting for the latest changes to save.',
     'done_returns_to_workflow' => 'Returns to this asset with the Workflows tab open.',
     'all_workflows_completed' => 'All workflows are complete.',
-    'legacy_evidence_title' => 'Pre-Snipe-IT workflow evidence',
+    'legacy_evidence_title' => 'Legacy product options',
     'legacy_accepted' => 'Legacy accepted',
     'legacy_not_executed' => 'Not executed in Snipe-IT. A later real result takes precedence.',
     'legacy_form_explanation' => 'Select only complete workflows that were finished before this asset was registered. Every configured step in a selected workflow is recorded as legacy accepted, not as a test executed or passed in Snipe-IT. Later real results take precedence.',

@@ -1,0 +1,39 @@
+# Agent Session Addendum - 2026-12-08
+
+## Context
+
+This session follows a production check of the legacy product registration
+flow and a workstation storage review for Olimex printer-node images.
+
+## Planned Scope
+
+- Expose the authorized quality selector during legacy product registration.
+- Rename the visible legacy section to `Legacy product options`.
+- Allow a complete legacy workflow selection to establish Ready for Sale
+  readiness while preserving the warning for incomplete or partial evidence.
+- Add focused regression coverage and document the resulting fork behavior.
+- Retain all Olimex base images and the current validated release image; archive
+  historical card evidence with checksums before removing verified local copies
+  and delete only clearly superseded generated images.
+
+## Safety Boundaries
+
+- No destructive database commands are authorized.
+- Base images, the current r3 release image, Docker volumes, and the Ubuntu ISO
+  are out of scope for deletion.
+- Historical card evidence must have byte-for-byte verified remote copies before
+  any local source is removed.
+
+## Outcome
+
+- Legacy intake now exposes quality grading only to the dedicated permission,
+  uses the requested `Legacy product options` title, and permits Ready for Sale
+  when the selected legacy workflows cover every blocker and prerequisite.
+- Partial selections continue to require the existing incomplete-tests
+  confirmation and are rolled back before an asset is created.
+- The Olimex archive/cleanup followed the safety boundaries above. Five unique
+  captures were compressed and verified on central storage before their local
+  originals were removed; twelve superseded generated/derived images were also
+  removed. The retained set includes every base image/archive and current r3.
+- Final verification: 28 feature tests / 173 assertions, Blade compilation,
+  touched-file PHP syntax checks, and whitespace checks passed.

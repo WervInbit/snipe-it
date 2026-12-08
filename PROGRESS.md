@@ -1,3 +1,31 @@
+# Session Progress (2026-12-08)
+
+## Legacy Product Intake And Olimex Image Retention
+
+- Opened a production follow-up to add quality selection to legacy product
+  intake, rename the legacy section, and make complete legacy evidence satisfy
+  the Ready for Sale workflow guard without weakening partial-workflow checks.
+- Started a verified archive-and-cleanup pass for superseded Olimex card
+  captures and generated images. Base images and the current validated r3 image
+  remain protected; local evidence is removed only after remote hash matching.
+- Implemented the authorized quality selector and the `Legacy product options`
+  title on new-asset intake. A complete legacy selection can now bootstrap the
+  first Ready for Sale save inside the same transaction; partial coverage still
+  produces the incomplete-tests warning and leaves no asset behind.
+- Verification: 28 focused feature tests passed with 173 assertions on guarded
+  in-memory SQLite, Blade compilation succeeded, all touched PHP files passed
+  `php -l`, and `git diff --check` reported no whitespace errors.
+- A focused PHPStan run was attempted but is not usable as a release gate for
+  this slice: the repository's current configuration reports 132 existing
+  Eloquent dynamic-property and baseline-count errors across the selected
+  controller/model files. No separate runtime failure was found by that run.
+- Archived five unique historical Olimex card/recovery artifacts as verified
+  gzip files under the root-owned central diagnostics archive
+  `workstation-history-20261208`. Decompressed SHA-256 values match every local
+  original. Removed those verified originals plus twelve superseded generated
+  or derived images: 34,407,972,864 local bytes in total. C: now has about
+  38.90 GiB free; all base images/archives and current r3 remain present.
+
 # Session Progress (2026-10-01)
 
 ## Programmable Key, Optical Components, And Workflow Search

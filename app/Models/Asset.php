@@ -312,6 +312,7 @@ class Asset extends Depreciable
     protected ?int $pendingStatusFrom = null;
     protected ?int $pendingStatusTo = null;
     protected ?array $pendingStatusGuardAudit = null;
+    protected bool $pendingLegacyReadinessBootstrap = false;
 
     public function withStatusChangeNote(?string $note): self
     {
@@ -361,6 +362,18 @@ class Asset extends Depreciable
         return tap($this->pendingStatusGuardAudit, function (): void {
             $this->pendingStatusGuardAudit = null;
         });
+    }
+
+    /**
+     * Allow the initial save to precede legacy attestations in the same
+     * transaction. Callers must first prove that every blocking workflow was
+     * selected; a failed attestation write rolls the entire transaction back.
+     */
+    public function withPendingLegacyReadinessBootstrap(bool $allowed = true): self
+    {
+        $this->pendingLegacyReadinessBootstrap = $allowed;
+
+        return $this;
     }
 
     /**
@@ -435,7 +448,7 @@ class Asset extends Depreciable
                             ? (bool) $asset->tests_completed_ok
                             : app(WorkflowReadinessService::class)->isReady($asset, $blockingProfiles);
 
-                        if (!$testsReady) {
+                        if (!$testsReady && !$asset->pendingLegacyReadinessBootstrap) {
                             if (!request()->boolean('ack_failed_tests')) {
                                 throw new \DomainException('requires_ack_failed_tests');
                             }

@@ -1115,3 +1115,15 @@ are unchanged by this manual pass.
 - The earlier `355e505a5184` application/web images predate this repair. They
   remain historical rehearsal evidence but are superseded as the deployment
   candidate; new immutable images require rebuild, scan, and clone smoke.
+
+### 2026-12-08
+
+- The new-asset legacy intake section is now titled `Legacy product options`
+  and offers the existing quality-grade choices to users with the dedicated
+  quality permission. The same permission is enforced server-side.
+- Creating a product directly in Ready for Sale now accepts complete legacy
+  evidence without an incorrect incomplete-tests confirmation. The initial
+  save bypass is limited to a transaction whose selected legacy workflows
+  cover every applicable sale-blocking workflow (including prerequisites);
+  attestation failures roll the asset back, and partial selections still show
+  the existing warning.

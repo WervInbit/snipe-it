@@ -194,6 +194,8 @@
             $legacySelectedIds = collect(old('legacy_profile_ids', []))->map(fn ($id) => (int) $id)->values();
             $legacyOpen = $legacySelectedIds->isNotEmpty()
                 || $errors->has('legacy_profile_ids')
+                || old('quality_grade')
+                || $errors->has('quality_grade')
                 || $errors->has('legacy_source_note')
                 || $errors->has('legacy_source_tested_at');
         @endphp
@@ -217,6 +219,23 @@
                         <p class="text-muted">{{ trans('tests.legacy_select_model') }}</p>
                     </div>
                     {!! $errors->first('legacy_profile_ids', '<span class="alert-msg"><i class="fas fa-times"></i> :message</span>') !!}
+
+                    @can('updateQualityGrade', \App\Models\Asset::class)
+                        <div class="form-group{{ $errors->has('quality_grade') ? ' has-error' : '' }}">
+                            <label for="quality_grade" class="col-md-3 control-label">
+                                {{ trans('general.quality_grade') }}
+                            </label>
+                            <div class="col-md-7">
+                                <select class="form-control select2" name="quality_grade" id="quality_grade">
+                                    <option value="">{{ trans('general.quality_grade_unset') }}</option>
+                                    @foreach (\App\Models\Asset::qualityGradeOptions() as $value => $label)
+                                        <option value="{{ $value }}" {{ (string) old('quality_grade') === (string) $value ? 'selected' : '' }}>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                {!! $errors->first('quality_grade', '<span class="alert-msg"><i class="fas fa-times"></i> :message</span>') !!}
+                            </div>
+                        </div>
+                    @endcan
 
                     <div class="form-group{{ $errors->has('legacy_source_note') ? ' has-error' : '' }}">
                         <label for="legacy_source_note" class="col-md-3 control-label">
