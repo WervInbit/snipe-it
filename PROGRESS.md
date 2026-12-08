@@ -7588,3 +7588,26 @@ there are multiple duplicate functions that still need to be removed, sku will b
   populated-clone rehearsal, and existing-account browser acceptance remain
   required. See
   `docs/releases/legacy-product-options-production-preparation-2026-12-08.md`.
+
+### 2026-12-08 - Legacy Product Acceptance And Agent Audit Repair
+
+- Completed the missing authenticated development acceptance in the controlled
+  side browser. `Legacy product options` exposes quality grading to the
+  Supervisor, and a real dev asset saved as Ready for Sale with quality B from
+  complete Standard Diagnostics and Pre-Sale Check legacy evidence while
+  Shipping remained unselected.
+- Verified the saved dev asset has 19 attestations across exactly profiles 1
+  and 2, no fabricated real workflow execution, Ready for Sale status, and
+  quality B. The detail page reports workflow readiness OK.
+- The first complete asset-suite run found one agent-report regression: an
+  empty optional `AGENT_USER_ID` reached the audit foreign key as an empty
+  value. Empty configuration is now normalized to null, malformed non-empty
+  IDs still fail closed, and coverage asserts null attribution on the run and
+  audit row.
+- After `optimize:clear` and explicit `APP_ENV=testing`,
+  `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`, the focused agent suite
+  passes 16 tests / 85 assertions and the complete asset feature suite passes
+  397 tests / 2,249 assertions. PHP syntax and whitespace checks pass.
+- This qualification changed only development data and repository files.
+  Production remains on the 2026-12-03 application images; immutable candidate
+  build, populated-clone rehearsal, fresh recovery backup and cutover remain.

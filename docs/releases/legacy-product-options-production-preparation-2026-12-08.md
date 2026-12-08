@@ -76,17 +76,20 @@ Do not run `npm audit fix --force` blindly: npm proposes breaking changes,
 including an unsuitable Laravel Mix version change. Resolve and test the build
 tool graph deliberately.
 
-## Acceptance Gap
+## Development Acceptance
 
-The dev browser was reachable in an existing authenticated session, but the
-computer-use capture returned a black content image. Automated form rendering
-and behavior tests pass, but a human existing-account check should still cover:
+Authenticated side-browser acceptance completed with the controlled
+Supervisor account after the original capture tool failed. The form showed
+`Legacy product options`, exposed and saved quality B, and created dev asset
+`INBIT-AA0020` directly as Ready for Sale after Standard Diagnostics and
+Pre-Sale Check were selected. Shipping remained unselected. Database readback
+found 19 active attestations across exactly those two profiles and no
+fabricated workflow execution.
 
-1. The section title is `Legacy product options`.
-2. An authorized user sees and can save the quality selector.
-3. Selecting every applicable legacy workflow step permits initial Ready for
-   Sale creation.
-4. Partial evidence still warns and does not silently bypass readiness.
+Automated coverage still verifies that partial evidence warns and rolls back
+the attempted Ready for Sale asset instead of silently bypassing readiness.
+The authenticated acceptance must be repeated against the exact production
+image after cutover.
 
 ## Required Sequence Before Production
 

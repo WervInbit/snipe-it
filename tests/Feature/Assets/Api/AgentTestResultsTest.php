@@ -174,6 +174,12 @@ class AgentTestResultsTest extends TestCase
 
         $run = TestRun::query()->where('asset_id', $asset->id)->firstOrFail();
         $this->assertNotNull($run->finished_at);
+        $this->assertNull($run->user_id);
+        $this->assertDatabaseHas('workflow_audits', [
+            'auditable_type' => TestRun::class,
+            'auditable_id' => $run->id,
+            'user_id' => null,
+        ]);
         $this->assertDatabaseHas('workflow_results', [
             'workflow_run_id' => $run->id,
             'workflow_item_id' => $wifiProfileItem->workflow_item_id,

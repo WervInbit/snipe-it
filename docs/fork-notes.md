@@ -6,6 +6,10 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-08
 
+- Normalized an omitted `AGENT_USER_ID` before token-only workflow reports
+  create their audit row. Empty configuration now records unattributed agent
+  evidence with a null user, while malformed non-empty IDs still fail closed;
+  this avoids a database foreign-key error when agent attribution is optional.
 - Added three production HP ProBook 450 G8 product IDs as ordinary peer
   catalogue records rather than hardcoded presets: `2E9F9EA#ABH`,
   `2X8A5EA#ABH`, and `27J13EA#ABH`. Their expected RAM layout, LTE modem, and

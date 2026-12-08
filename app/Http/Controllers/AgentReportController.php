@@ -91,8 +91,21 @@ class AgentReportController extends Controller
             return response()->json(['message' => 'Asset not found'], 404);
         }
 
-        $agentUserId = config('agent.user_id');
-        if ($agentUserId) {
+        $configuredAgentUserId = config('agent.user_id');
+        $agentUserId = filter_var(
+            $configuredAgentUserId,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+        if ($configuredAgentUserId === null || trim((string) $configuredAgentUserId) === '') {
+            $agentUserId = null;
+        } elseif ($agentUserId === false) {
+            return response()->json([
+                'message' => 'The configured agent user is missing or inactive.',
+            ], 403);
+        }
+
+        if ($agentUserId !== null) {
             $configuredAgentUser = User::query()->find($agentUserId);
             if (!$configuredAgentUser || !$configuredAgentUser->isActivated()) {
                 return response()->json([

@@ -62,3 +62,22 @@ flow and a workstation storage review for Olimex printer-node images.
   `1433c5aaa1ecd0f294ae197a30a1707da9cfb1e58fa521b105001827b2b779e3`.
 - Full applied data and verification evidence are recorded in
   `docs/releases/hp-probook-450-g8-variants-production-2026-12-08.md`.
+
+## Legacy Release Resumption
+
+- Authenticated side-browser acceptance used the controlled development
+  Supervisor account. The create form showed `Legacy product options` and the
+  authorized quality selector, and asset `INBIT-AA0020` saved directly as
+  Ready for Sale with quality B after selecting Standard Diagnostics and
+  Pre-Sale Check without selecting Shipping.
+- Database verification found 19 active attestations across exactly workflow
+  profiles 1 and 2. The asset retained no real workflow run/result rows, while
+  the detail page reported workflow readiness as OK and showed the selected
+  quality and lifecycle status.
+- The first broad asset-suite run exposed an empty optional `AGENT_USER_ID`
+  being written as an invalid audit foreign key. The controller now maps empty
+  configuration to null, keeps malformed non-empty IDs fail-closed, and the
+  regression asserts the null user on both the workflow run and audit row.
+- The repaired focused agent suite passes 16 tests / 85 assertions. The
+  complete asset feature suite passes 397 tests / 2,249 assertions under the
+  guarded `testing | sqlite | :memory:` boundary.
