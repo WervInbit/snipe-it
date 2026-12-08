@@ -45,3 +45,20 @@ flow and a workstation storage review for Olimex printer-node images.
   dependency feeds now block both the Composer audit (21 unignored Laravel
   advisories) and the full npm audit (22 development/build advisories). See the
   dated release-preparation record for exact hashes, scope, and next gates.
+
+## Production G8 Catalogue Follow-Up
+
+- Added three exact HP ProBook 450 G8 product IDs through the existing
+  model-number, attribute, expected-component, and custom-field data model. No
+  SKU-specific application logic or catalogue seeder was added.
+- Rehearsal and production verification established independent exact-code
+  lookup, intended resolved specifications, valid/duplicate/invalid cellular
+  identifier behavior, zero catalogue duplicates, unchanged existing assets,
+  empty queues, current migrations, healthy services, and HTTP 200 health and
+  login responses.
+- Recovery point `pre-hp-probook-450-g8-variants-20261208T111732Z` is verified
+  on-host and under `C:\dev\snipeit-production-backups`; its database dump
+  SHA-256 is
+  `1433c5aaa1ecd0f294ae197a30a1707da9cfb1e58fa521b105001827b2b779e3`.
+- Full applied data and verification evidence are recorded in
+  `docs/releases/hp-probook-450-g8-variants-production-2026-12-08.md`.

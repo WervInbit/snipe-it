@@ -4,6 +4,17 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-08
+
+- Added three production HP ProBook 450 G8 product IDs as ordinary peer
+  catalogue records rather than hardcoded presets: `2E9F9EA#ABH`,
+  `2X8A5EA#ABH`, and `27J13EA#ABH`. Their expected RAM layout, LTE modem, and
+  keyboard/backlight differences resolve through reusable component data.
+- Added optional, unique 15-digit IMEI and 32-digit EID asset fields through a
+  standard custom-field set assigned to the G8 base model. Existing assets and
+  the legacy primary pointer were not changed. See the
+  [production catalogue record](releases/hp-probook-450-g8-variants-production-2026-12-08.md).
+
 ### 2026-12-03
 
 - Deployed the asset-workflow release from exact commit `22486c8c621c` after

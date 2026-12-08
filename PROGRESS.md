@@ -1,5 +1,33 @@
 # Session Progress (2026-12-08)
 
+## Production HP ProBook 450 G8 Variant Catalogue
+
+- Added `2E9F9EA#ABH`, `2X8A5EA#ABH`, and `27J13EA#ABH` as peer model-number
+  records under the existing `HP ProBook 450 G8` base model. No application
+  code, migration, seeder, image, restart, or physical asset was changed.
+- Reused the current G8 specification and expected-component baseline, then
+  represented only verified variant differences: 1x8 GB versus 2x4 GB DDR4
+  SO-DIMM at 3200 MHz, LTE through Intel XMM 7360, and backlit versus
+  non-backlit US International keyboards.
+- Added optional unique `IMEI` and `EID` custom fields to a new
+  `Mobiele netwerkidentificatie` fieldset on the G8 base model. IMEI accepts 15
+  digits; EID accepts 32 digits. Operators fill IMEI for LTE units and EID only
+  when an eSIM/eUICC is present; non-LTE units leave both blank.
+- Rehearsed the complete catalogue configuration on the isolated populated
+  production copy. Actual asset saves accepted distinct valid identifiers,
+  rejected duplicate IMEI values and invalid lengths, and rolled back without
+  retaining test values.
+- Production retained all 20 assets and all five existing G8 assets on model
+  number ID 1. The legacy primary pointer also remained ID 1; each new exact
+  product ID is independently searchable as `model_id:model_number_id`.
+- Created and verified on-host and off-host database recovery point
+  `pre-hp-probook-450-g8-variants-20261208T111732Z`; SHA-256 is
+  `1433c5aaa1ecd0f294ae197a30a1707da9cfb1e58fa521b105001827b2b779e3`.
+- Post-write verification found no duplicate product codes, component names or
+  expected templates; no pending migrations, failed jobs, or queued work; all
+  seven services healthy; and HTTPS health/login returning 200. See
+  `docs/releases/hp-probook-450-g8-variants-production-2026-12-08.md`.
+
 ## Legacy Product Intake And Olimex Image Retention
 
 - Opened a production follow-up to add quality selection to legacy product
