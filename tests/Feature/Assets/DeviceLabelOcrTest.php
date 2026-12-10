@@ -1,0 +1,186 @@
+<?php
+
+namespace Tests\Feature\Assets;
+
+use App\Models\AssetModel;
+use App\Models\ModelNumber;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class DeviceLabelOcrTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('device_label_ocr.enabled', true);
+        config()->set('device_label_ocr.url', 'http://device-label-ocr.test');
+        config()->set('device_label_ocr.token', 'test-token');
+        ini_set('memory_limit', '-1');
+    }
+
+    public function test_create_page_hides_ocr_when_feature_is_disabled(): void
+    {
+        config()->set('device_label_ocr.enabled', false);
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.create'))
+            ->assertOk()
+            ->assertDontSee('id="device-label-ocr"', false);
+    }
+
+    public function test_create_page_shows_review_only_ocr_control_when_enabled(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.create'))
+            ->assertOk()
+            ->assertSee('id="device-label-ocr"', false)
+            ->assertSee('capture="environment"', false)
+            ->assertSee('device-label-ocr.js');
+    }
+
+    public function test_endpoint_requires_asset_create_permission(): void
+    {
+        Http::fake();
+
+        $this->actingAs(User::factory()->create())
+            ->withHeader('Accept', 'application/json')
+            ->post(route('hardware.device-label-ocr'), [
+                'image' => UploadedFile::fake()->image('label.jpg'),
+            ])
+            ->assertForbidden();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_disabled_endpoint_fails_closed_without_calling_service(): void
+    {
+        config()->set('device_label_ocr.enabled', false);
+        Http::fake();
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->withHeader('Accept', 'application/json')
+            ->post(route('hardware.device-label-ocr'), [
+                'image' => UploadedFile::fake()->image('label.jpg'),
+            ])
+            ->assertNotFound();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_exact_live_catalogue_code_resolves_peer_model_number_without_primary_fallback(): void
+    {
+        $model = AssetModel::factory()->withoutModelNumber()->create(['name' => 'HP ProBook 450 G8']);
+        $primary = ModelNumber::factory()->create([
+            'model_id' => $model->id,
+            'code' => '2E9F8EA#ABH',
+            'label' => 'Base variant',
+        ]);
+        $peer = ModelNumber::factory()->create([
+            'model_id' => $model->id,
+            'code' => '2X8A5EA#ABH',
+            'label' => 'LTE variant',
+        ]);
+        $model->forceFill(['primary_model_number_id' => $primary->id])->save();
+        $this->fakeOcr([
+            ['text' => 'Product ID: 2X8A5EA#ABH', 'confidence' => 0.99, 'box' => []],
+            ['text' => 'Serial: 5CD142FFM3', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $response = $this->scan();
+
+        $response->assertOk()
+            ->assertJsonPath('product_candidates.0.value', '2X8A5EA#ABH')
+            ->assertJsonPath('product_candidates.0.matches.0.model_number_id', $peer->id)
+            ->assertJsonPath('serial_candidates.0.value', '5CD142FFM3');
+        $this->assertNotSame($primary->id, $response->json('product_candidates.0.matches.0.model_number_id'));
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-token'));
+    }
+
+    public function test_unknown_labeled_product_is_returned_without_selecting_a_catalogue_item(): void
+    {
+        ModelNumber::factory()->create(['code' => 'KNOWN-100']);
+        $this->fakeOcr([
+            ['text' => 'Product Number: FUTURE-200', 'confidence' => 0.94, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('product_candidates.0.value', 'FUTURE-200')
+            ->assertJsonCount(0, 'product_candidates.0.matches');
+    }
+
+    public function test_duplicate_catalogue_code_is_reported_as_ambiguous(): void
+    {
+        ModelNumber::factory()->create(['code' => 'DUP-200']);
+        ModelNumber::factory()->create(['code' => 'DUP-200']);
+        $this->fakeOcr([
+            ['text' => 'P/N: DUP-200', 'confidence' => 0.94, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonCount(2, 'product_candidates.0.matches');
+    }
+
+    public function test_product_code_is_not_matched_inside_a_longer_code(): void
+    {
+        ModelNumber::factory()->create(['code' => 'ABC-100']);
+        $this->fakeOcr([
+            ['text' => 'Product ID: ABC-100-PLUS', 'confidence' => 0.94, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('product_candidates.0.value', 'ABC-100-PLUS')
+            ->assertJsonCount(0, 'product_candidates.0.matches');
+    }
+
+    public function test_service_failure_returns_generic_503_and_does_not_save_upload(): void
+    {
+        Http::fake([
+            'http://device-label-ocr.test/*' => Http::response(['detail' => 'internal model path'], 500),
+        ]);
+
+        $this->scan()
+            ->assertStatus(503)
+            ->assertJsonPath('message', trans('device_label_ocr.service_unavailable'))
+            ->assertJsonMissing(['detail' => 'internal model path']);
+    }
+
+    public function test_non_raster_upload_is_rejected_before_service_call(): void
+    {
+        Http::fake();
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->withHeader('Accept', 'application/json')
+            ->post(route('hardware.device-label-ocr'), [
+                'image' => UploadedFile::fake()->createWithContent('label.jpg', 'not a raster'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        Http::assertNothingSent();
+    }
+
+    private function scan()
+    {
+        return $this->actingAs(User::factory()->superuser()->create())
+            ->withHeader('Accept', 'application/json')
+            ->post(route('hardware.device-label-ocr'), [
+                'image' => UploadedFile::fake()->image('label.jpg', 800, 600),
+            ]);
+    }
+
+    private function fakeOcr(array $lines): void
+    {
+        Http::fake([
+            'http://device-label-ocr.test/v1/ocr' => Http::response([
+                'lines' => $lines,
+                'duration_ms' => 731,
+            ]),
+        ]);
+    }
+}

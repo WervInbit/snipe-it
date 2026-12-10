@@ -5,6 +5,7 @@ use App\Http\Controllers\Assets\AssetsController;
 use App\Http\Controllers\Assets\AssetComponentsController;
 use App\Http\Controllers\Assets\AssetLabelPrintController;
 use App\Http\Controllers\Assets\BulkAssetsController;
+use App\Http\Controllers\Assets\DeviceLabelOcrController;
 use App\Http\Controllers\Assets\LegacyWorkflowAttestationController;
 use App\Http\Controllers\TestRunController;
 use App\Http\Controllers\TestResultController;
@@ -29,6 +30,10 @@ Route::group(
     ],
     
     function () {
+
+        Route::post('device-label-ocr', [DeviceLabelOcrController::class, 'store'])
+            ->middleware('throttle:device-label-ocr')
+            ->name('hardware.device-label-ocr');
 
         Route::get('create/legacy-workflow-items', [LegacyWorkflowAttestationController::class, 'options'])
             ->name('hardware.legacy-workflow-items');

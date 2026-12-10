@@ -17,6 +17,12 @@ services:
       - APP_URL=https://dev.inbit
       - PHP_MEMORY_LIMIT=512
       - PHP_UPLOAD_LIMIT=6
+      - DEVICE_LABEL_OCR_ENABLED=${DEVICE_LABEL_OCR_ENABLED:-false}
+      - DEVICE_LABEL_OCR_URL=${DEVICE_LABEL_OCR_URL:-http://device-label-ocr:8000}
+      - DEVICE_LABEL_OCR_TOKEN=${DEVICE_LABEL_OCR_TOKEN:-}
+      - DEVICE_LABEL_OCR_TIMEOUT=${DEVICE_LABEL_OCR_TIMEOUT:-45}
+      - DEVICE_LABEL_OCR_CONNECT_TIMEOUT=${DEVICE_LABEL_OCR_CONNECT_TIMEOUT:-2}
+      - DEVICE_LABEL_OCR_RATE_LIMIT=${DEVICE_LABEL_OCR_RATE_LIMIT:-10}
     depends_on:
       db:
         condition: service_healthy
@@ -63,9 +69,29 @@ services:
       - ./:/app:cached
       - app_node_modules:/app/node_modules
 
+  device-label-ocr:
+    profiles: ["ocr"]
+    build:
+      context: ./services/device-label-ocr
+    environment:
+      OCR_SERVICE_TOKEN: ${DEVICE_LABEL_OCR_TOKEN:-}
+      OCR_MODEL: ${DEVICE_LABEL_OCR_MODEL:-PP-OCRv6}
+      OCR_DETECTION_MODEL: ${DEVICE_LABEL_OCR_DETECTION_MODEL:-PP-OCRv6_small_det}
+      OCR_RECOGNITION_MODEL: ${DEVICE_LABEL_OCR_RECOGNITION_MODEL:-PP-OCRv6_medium_rec}
+      OCR_LANGUAGE: ${DEVICE_LABEL_OCR_LANGUAGE:-en}
+      OCR_CPU_THREADS: ${DEVICE_LABEL_OCR_CPU_THREADS:-4}
+      OCR_CONCURRENCY: ${DEVICE_LABEL_OCR_CONCURRENCY:-2}
+      OCR_PRELOAD: ${DEVICE_LABEL_OCR_PRELOAD:-true}
+    cpus: 8
+    mem_limit: 4g
+    volumes:
+      - device_label_ocr_models:/var/lib/device-label-ocr
+    restart: unless-stopped
+
 volumes:
   db_data:
   app_vendor:
   app_storage:
   app_cache:
   app_node_modules:
+  device_label_ocr_models:

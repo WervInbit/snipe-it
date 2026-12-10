@@ -1,3 +1,36 @@
+# Session Progress (2026-12-10)
+
+## Device Label OCR Development
+
+- Started an isolated development branch and worktree for an additional
+  camera/file-based device-label OCR intake on the Add Asset page. The current
+  QR scanner and manual asset-entry flow remain unchanged.
+- Production deployment and NUC services are explicitly out of scope while a
+  separate production rollout is in progress. The new path will remain behind
+  a disabled-by-default feature flag until development acceptance is complete.
+- Planned first acceptance slice: an internal CPU OCR service, an authenticated
+  and rate-limited Laravel proxy, exact live-catalogue product-code matching,
+  operator review, and explicit application of serial/product/IMEI/EID values
+  without auto-saving an asset or persisting the uploaded image.
+- Implemented the slice behind `DEVICE_LABEL_OCR_ENABLED=false`: safe raster
+  normalization, an authenticated internal FastAPI/PaddleOCR service, exact
+  active `model_numbers.code` matching, and a review-only Add Asset modal that
+  never saves or silently repairs OCR text.
+- Selected PP-OCRv6 small detection plus medium recognition with OpenVINO on
+  CPU. The final image starts two isolated workers at four CPU threads each;
+  both workers are warmed before health becomes ready.
+- Verified the supplied Cisco label photo in 4.6 seconds with the correct
+  `CW9164I-E` and `FGL2752LJF3`. Two simultaneous requests both returned 200
+  in 5.6-6.3 seconds. Unauthorized sidecar access returns 401.
+- Started a separate development-only UI at `http://localhost:8011`, using the
+  existing development data and a separate application/cache container. It ran
+  no migrations and did not restart or replace the active dev or production
+  application containers. Authenticated mobile/operator acceptance remains.
+- Focused Laravel coverage passes 14 tests / 43 assertions; the OCR service
+  contract passes 3 tests. See `docs/device-label-ocr.md` and the session
+  addendum for configuration, safety boundaries, and the remaining acceptance
+  checklist.
+
 # Session Progress (2026-12-08)
 
 ## Legacy Product Options Release Qualification

@@ -4,6 +4,20 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-10
+
+- Added a disabled-by-default, additive `Scan device label` path to Add Asset.
+  It proposes serial, exact catalogue product code, IMEI and EID values for
+  operator review without replacing the QR scanner, saving the asset, or
+  persisting the uploaded label image.
+- Added an authenticated/rate-limited Laravel proxy and an internal CPU OCR
+  sidecar using PP-OCRv6 with OpenVINO. Product recognition resolves against
+  every active `model_numbers.code`, so later catalogue entries require no OCR
+  rule or primary-model fallback. See [Device label OCR](device-label-ocr.md).
+- Kept production disabled while the separate deployment in progress finishes.
+  A separate development-only application is available for interactive
+  acceptance before any production enablement decision.
+
 ### 2026-12-08
 
 - Refreshed the production web image's exact Nginx package pin from

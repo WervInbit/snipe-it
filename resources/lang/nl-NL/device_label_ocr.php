@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'action' => 'Apparaatlabel scannen',
+    'help' => 'Maak of kies een duidelijke foto van het fabrikantlabel. Er wordt niets opgeslagen totdat je het resultaat controleert en het assetformulier opslaat.',
+    'title' => 'Apparaatlabel controleren',
+    'loading' => 'Het label wordt gelezen. Dit kan enkele seconden duren.',
+    'review_notice' => 'OCR kan fouten maken. Vergelijk elke geselecteerde waarde met de foto voordat je deze toepast.',
+    'product' => 'Product-ID / modelnummer',
+    'serial' => 'Serienummer',
+    'imei' => 'IMEI',
+    'eid' => 'EID',
+    'none_found' => 'Geen kandidaat gevonden.',
+    'not_in_catalogue' => 'Niet gevonden in de actieve productcatalogus',
+    'ambiguous' => 'Meer dan een catalogusitem gebruikt deze code. Kies het juiste product.',
+    'invalid_imei' => 'De 15 cijfers voldoen niet aan de IMEI-controle; vergelijk de foto en voer de waarde handmatig in.',
+    'apply' => 'Geselecteerde waarden toepassen',
+    'applied' => 'De gecontroleerde waarden zijn op het formulier toegepast. Het asset is nog niet opgeslagen.',
+    'partial_apply' => 'Sommige identificaties konden niet worden toegepast omdat het gekozen model deze velden niet heeft.',
+    'replace_confirm' => 'Hiermee worden al ingevulde waarden in het formulier vervangen. Doorgaan?',
+    'upload_failed' => 'Het label kon niet worden gelezen. Probeer een duidelijkere foto of ga verder met handmatige invoer.',
+    'service_unavailable' => 'OCR voor apparaatlabels is tijdelijk niet beschikbaar. Ga verder met handmatige invoer of probeer het later opnieuw.',
+    'source' => 'OCR-regel',
+    'confidence' => 'zekerheid',
+];

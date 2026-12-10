@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers\Assets;
+
+use App\Exceptions\DeviceLabelOcrException;
+use App\Http\Controllers\Controller;
+use App\Models\Asset;
+use App\Services\Ocr\DeviceLabelCandidateExtractor;
+use App\Services\Ocr\DeviceLabelCatalogueMatcher;
+use App\Services\Ocr\DeviceLabelOcrClient;
+use App\Services\SafeRasterImageService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class DeviceLabelOcrController extends Controller
+{
+    public function store(
+        Request $request,
+        SafeRasterImageService $images,
+        DeviceLabelOcrClient $ocr,
+        DeviceLabelCandidateExtractor $extractor,
+        DeviceLabelCatalogueMatcher $catalogue
+    ): JsonResponse {
+        abort_unless(config('device_label_ocr.enabled'), 404);
+        Gate::authorize('create', Asset::class);
+
+        try {
+            $validated = $request->validate([
+                'image' => ['required', 'file', 'max:5120'],
+            ]);
+            $prepared = $images->prepare($validated['image'], 'image');
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'message' => trans('device_label_ocr.upload_failed'),
+                'errors' => $exception->errors(),
+            ], 422);
+        }
+
+        try {
+            $recognized = $ocr->recognize(
+                $prepared['contents'],
+                $prepared['mime'],
+                $prepared['extension']
+            );
+        } catch (DeviceLabelOcrException) {
+            return response()->json([
+                'message' => trans('device_label_ocr.service_unavailable'),
+            ], 503);
+        }
+
+        $candidates = $extractor->extract($recognized['lines']);
+        $candidates['product_candidates'] = $catalogue->match(
+            $recognized['lines'],
+            $candidates['product_label_candidates']
+        );
+        unset($candidates['product_label_candidates']);
+
+        return response()->json([
+            ...$candidates,
+            'service_duration_ms' => $recognized['duration_ms'],
+        ]);
+    }
+}
