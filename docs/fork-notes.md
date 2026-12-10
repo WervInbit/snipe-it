@@ -6,6 +6,13 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-10
 
+- Deployed the new-asset intake ordering from exact commit `e614545d1b` with
+  no migration or seeder. Status, Location, Available for webshop, and Legacy
+  product options now precede the longer specification section in production.
+  The verified pre-change recovery point is retained on-host and off-host;
+  entity, workflow, migration, queue, and failed-job baselines remained stable.
+  See the
+  [production release record](releases/asset-intake-order-production-2026-12-10.md).
 - Reordered new-asset intake so Status, Location, and Available for webshop sit
   directly below Model, before Legacy product options and model specification
   attributes. Existing-asset edit ordering is unchanged, and the shared fields

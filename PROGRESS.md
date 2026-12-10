@@ -7768,3 +7768,48 @@ there are multiple duplicate functions that still need to be removed, sku will b
   `Engineering`, and `Kantoor`. They remain pending until the fresh production
   backup is verified; creation will be idempotent and must leave existing asset
   location assignments unchanged.
+
+### 2026-12-10 - Asset Intake Ordering Production Deployment
+
+- Committed and pushed the create-only asset ordering as exact commit
+  `e614545d1b7427929acc01ac41938abedc079606`. The production order is asset
+  tag, serial, model/product ID, Status, Location/custom location, Available
+  for webshop, Legacy product options, model attributes, notes, custom fields,
+  collapsed order information, and Save. Existing-asset edit order is unchanged.
+- Built exact LF app/web images. Exact release coverage passed 40 tests / 444
+  assertions after supplying the production-generated Mix manifest, and both
+  images passed `scripts/ci/verify-production-image.sh`. Source archive SHA-256
+  is `996bfe9961142c551a14b19a7c56afcbc522a48bd68aa391010924f6a88ef7f4`;
+  image archive SHA-256 is
+  `600ca829dd2ba6db042895d4149c221f62adee131d3c9cd5dba2d3483bad57cb`.
+- Entered maintenance and stopped queue/scheduler before backup. The historical
+  backup helper stopped at its retired empty `REDIS_PASSWORD_FILE` contract
+  after successfully creating the application backup, database dump, and
+  upload archives. Maintenance and writer quiescence remained intact; the
+  reviewed resume helper used `/run/secrets/redis_password`, then verified all
+  inner hashes and archive structures.
+- Retained recovery point `pre-asset-order-20261210T112334Z` on-host and
+  off-host at
+  `C:\dev\snipeit-production-backups\pre-asset-order-20261210T112334Z`.
+  Outer SHA-256 is
+  `96ef973cf98c3784db275d9b692be18fb3da956f45bb7d750852a60ecaaae65b`.
+  It contains the fresh application ZIP, native database dump, public/private
+  uploads, Redis snapshot, runtime secrets/TLS, and release/data baselines.
+- Promoted app registry digest
+  `sha256:03ae503633ac06b31ba3827dabf8dd2441303a560f6972ab6781d0af79d796bc`.
+  The web digest remained
+  `sha256:00372f50970368d249929f83f7f93f8e36e4cdb795c672190eb94a341c23a3fe`
+  because no static web artifact changed. Cutover ran from 11:26:23Z through
+  11:28:14Z without migrations or seeders.
+- Post-cutover production retained 19 users (17 active), 36 assets (35 active),
+  4 active component instances, 128 active component definitions, 6 workflow
+  profiles, 39 workflow items, 25 workflow runs, 486 applied / 0 pending
+  migrations, and 0 failed jobs. All Snipe-IT services and Frigate are healthy;
+  recreated services have zero restarts, workstation and host health/login
+  checks return HTTP 200, and CUPS has no queued jobs.
+- The authenticated visual check could not run because Computer Use stopped at
+  its internal-URL allowability check for `snipe.inbit`. The owner will perform
+  the production form acceptance. The rejected one-label QR experiment was not
+  persisted: it reduced the render instead of translating the original-size
+  QR/text block. Printer alignment remains deferred to the recorded calibration
+  follow-up.

@@ -35,9 +35,11 @@
 - [x] Complete authenticated development acceptance, the full asset suite,
   exact-image content checks, and a populated production-clone cold restart
   without row, queue, upload-hash, or service-health drift.
-- [ ] Deploy runtime commit `24faaa86f3` after a fresh verified production
-  recovery point, then repeat authenticated side-browser acceptance on the
-  production URL. No migration or seeder is expected for this follow-up.
+- [x] Deploy the qualified legacy-product behavior after a fresh verified
+  production recovery point. It is present in release `e614545d1b`; no
+  migration or seeder ran. Authenticated owner acceptance remains part of the
+  physical production intake check below. See
+  [the production record](docs/releases/asset-intake-order-production-2026-12-10.md).
 
 ## Asset Intake Usability And OCR - 2026-12-10
 
@@ -46,11 +48,13 @@
   an exact serial with multiple matches must show an unambiguous result list
   rather than silently opening an arbitrary asset. Include this in the later
   scanning/OCR intake follow-up.
-- [ ] Deploy and physically verify the prepared asset-create ordering follow-up:
+- [x] Deploy the prepared asset-create ordering follow-up:
   Status, Location (including the custom-location override), and Available for
   webshop now appear directly below Model. Legacy product options follow that
-  operational block and remain above model specification attributes. Focused
-  guarded coverage passes 19 tests / 112 assertions; production is unchanged.
+  operational block and remain above model specification attributes. Exact
+  release coverage passes 40 tests / 444 assertions. Production release
+  `e614545d1b` is healthy; physical owner verification remains in the next
+  intake-usability item.
 - [ ] Add assisted OCR intake from one device-label photo. Extract and present
   separate candidates for serial number, product ID/model number, manufacturer,
   and model/type (for example `NUC12` or `HP 450`). The operator must confirm or
@@ -66,10 +70,11 @@
   model and model number appear directly after identity on asset detail, and
   post-create Print QR / Open asset actions are available in one mobile action
   row without horizontal table scrolling.
-- [ ] Add and verify the four approved production locations without changing
+- [x] Add and verify the four approved production locations without changing
   existing assets: `Magazijn`, `Persoonlijke Bak`, `Engineering`, and
-  `Kantoor`. Record the resulting IDs and post-write asset/location counts in
-  the production release record.
+  `Kantoor`. They are production IDs 2 through 5; the original `Misc/Custom`
+  location remains ID 1. The asset-order cutover retained 36 total / 35 active
+  assets and five locations.
 
 ## Release Dependency Gate - 2026-11-17
 
