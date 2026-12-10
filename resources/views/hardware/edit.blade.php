@@ -158,6 +158,10 @@
     <div class="input_fields_wrap">
     </div>
 
+    @if (! $item->id && config('device_label_ocr.enabled'))
+        @include('hardware.partials.device-label-ocr')
+    @endif
+
     @include('partials.forms.edit.model-select', [
         'translated_name' => trans('admin/hardware/form.model'),
         'fieldname' => 'model_id',
@@ -452,6 +456,7 @@
                         }
 
                     });
+                    $(document).trigger('custom-fields-loaded', [modelid]);
                 }
             });
         }

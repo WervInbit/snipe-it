@@ -1,3 +1,28 @@
+# Session Progress (2026-12-12)
+
+## Repository Branch Reconciliation
+
+- Audited every local and `origin` branch against `master` and the production
+  line `codex/guide-checkpoint-rebased` (release `e614545d1b`, deployed
+  2026-12-10). `origin/master` was 33 commits behind that line; it is a strict
+  fast-forward with no conflicts.
+- Fast-forwarded local `master` to `5425442fc`. Pushing `master` and deleting
+  stale remote branches is pending because this workstation (PX13) has no
+  GitHub credentials; the exact commands are in
+  `docs/agents/agents-addendum-2026-12-12-session-init.md`.
+- Remote cleanup scope: 15 branches fully contained in `master`, plus three
+  superseded branches preserved first as `archive/codex/*` tags:
+  `legacy-workflow-attestations` (pre-rebase copy of commits already on the
+  production line), `production-workflows-2026-09-15` (older release line
+  whose work was re-applied on `master`), and
+  `implement-role-based-start-dashboard-oup55w` (PR #59, closed unmerged).
+- Kept `codex/guide-checkpoint-rebased` until agents work from `master`, kept
+  `codex/device-label-ocr-dev` (interactive OCR acceptance pending), and kept
+  the local-only `codex/lilly-workspace-provider` worktree branch.
+- Rebuilt `feature/public-guide-catalog` on the updated `master` and carried
+  forward the uncommitted 2026-09-16 guide-catalog plan. No application code,
+  runtime, database, or production state changed.
+
 # Session Progress (2026-12-10)
 
 ## Asset Intake Ordering And QR Roll Alignment
@@ -32,6 +57,37 @@
   complete render per queue.
 - Added deferred primary-search coverage for serial numbers. Exact duplicate
   serials must return an explicit match list rather than selecting one asset.
+
+## Device Label OCR Development
+
+- Started an isolated development branch and worktree for an additional
+  camera/file-based device-label OCR intake on the Add Asset page. The current
+  QR scanner and manual asset-entry flow remain unchanged.
+- Production deployment and NUC services are explicitly out of scope while a
+  separate production rollout is in progress. The new path will remain behind
+  a disabled-by-default feature flag until development acceptance is complete.
+- Planned first acceptance slice: an internal CPU OCR service, an authenticated
+  and rate-limited Laravel proxy, exact live-catalogue product-code matching,
+  operator review, and explicit application of serial/product/IMEI/EID values
+  without auto-saving an asset or persisting the uploaded image.
+- Implemented the slice behind `DEVICE_LABEL_OCR_ENABLED=false`: safe raster
+  normalization, an authenticated internal FastAPI/PaddleOCR service, exact
+  active `model_numbers.code` matching, and a review-only Add Asset modal that
+  never saves or silently repairs OCR text.
+- Selected PP-OCRv6 small detection plus medium recognition with OpenVINO on
+  CPU. The final image starts two isolated workers at four CPU threads each;
+  both workers are warmed before health becomes ready.
+- Verified the supplied Cisco label photo in 4.6 seconds with the correct
+  `CW9164I-E` and `FGL2752LJF3`. Two simultaneous requests both returned 200
+  in 5.6-6.3 seconds. Unauthorized sidecar access returns 401.
+- Started a separate development-only UI at `http://localhost:8011`, using the
+  existing development data and a separate application/cache container. It ran
+  no migrations and did not restart or replace the active dev or production
+  application containers. Authenticated mobile/operator acceptance remains.
+- Focused Laravel coverage passes 14 tests / 43 assertions; the OCR service
+  contract passes 3 tests. See `docs/device-label-ocr.md` and the session
+  addendum for configuration, safety boundaries, and the remaining acceptance
+  checklist.
 
 # Session Progress (2026-12-08)
 
@@ -720,6 +776,29 @@
   passed. The unauthenticated local route returns the expected login redirect.
   Final interaction confirmation requires a hard reload in an authenticated
   browser session.
+
+# Session Progress (2026-09-16)
+
+## Repository Initialization
+
+- Cloned `https://github.com/WervInbit/snipe-it` into
+  `/home/avhaari/projects/snipe-it` on `master` with `origin` configured.
+  Session notes: `docs/agents/agents-addendum-2026-09-16-session-init.md`.
+
+## Public Guide Catalog Plan
+
+- Planned a public guide catalog with stable QR destinations and managed PDF
+  revisions on `feature/public-guide-catalog`. The proposal is a
+  database-backed Guide Administration workflow: authorized users create
+  permanent slugs/QR codes, upload private PDF revisions, explicitly publish or
+  restore one current revision, disable public access, and delete non-current
+  revisions through operation-specific `guides.*` permissions. Guests see only
+  enabled guides and their current PDF.
+- A dedicated policy keeps Supervisors from inheriting guide mutation rights;
+  Admin and Superuser retain their established overrides.
+- Plan only; no feature code was written. The plan was left uncommitted and
+  carried forward onto the 2026-12-10 `master` on 2026-12-12:
+  `docs/plans/public-guide-catalog-2026-09-16.md`.
 
 # Session Progress (2026-09-15)
 

@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'action' => 'Scan device label',
+    'help' => 'Take or choose a clear photo of the manufacturer label. Nothing is saved until you review the result and save the asset form.',
+    'title' => 'Review device label',
+    'loading' => 'Reading the label. This can take several seconds.',
+    'review_notice' => 'OCR can be wrong. Compare every selected value with the photo before applying it.',
+    'product' => 'Product ID / model number',
+    'serial' => 'Serial number',
+    'imei' => 'IMEI',
+    'eid' => 'EID',
+    'none_found' => 'No candidate found.',
+    'not_in_catalogue' => 'Not found in the active product catalogue',
+    'ambiguous' => 'More than one catalogue item uses this code. Choose the correct product.',
+    'invalid_imei' => 'The 15 digits failed the IMEI checksum; compare the photo and enter it manually.',
+    'apply' => 'Apply selected values',
+    'applied' => 'The reviewed values were applied to the form. The asset has not been saved yet.',
+    'partial_apply' => 'Some identifiers could not be applied because the selected model does not expose those fields.',
+    'replace_confirm' => 'This will replace values already entered in the form. Continue?',
+    'upload_failed' => 'The label could not be read. You can retry with a clearer photo or continue entering the asset manually.',
+    'service_unavailable' => 'Device-label OCR is temporarily unavailable. Continue with manual entry or try again later.',
+    'source' => 'OCR line',
+    'confidence' => 'confidence',
+];
