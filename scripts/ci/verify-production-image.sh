@@ -33,6 +33,7 @@ for forbidden_path in \
     "$root/docker" \
     "$root/docs" \
     "$root/output" \
+    "$root/resources/manuals" \
     "$root/test-results" \
     "$root/tests" \
     "$root/tmp" \

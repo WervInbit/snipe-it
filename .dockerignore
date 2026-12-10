@@ -121,6 +121,7 @@ docs/**/*.png
 docs/**/*.pdf
 scripts/**
 !scripts/patch-bootstrap3-security.cjs
+/resources/manuals/**
 .vagrant
 .idea
 public/storage

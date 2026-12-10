@@ -261,6 +261,7 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertStringContainsString('USER nginx', $dockerfile);
         $this->assertStringContainsString('CMD ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]', $dockerfile);
         $this->assertStringContainsString('COPY --from=application-build', $dockerfile);
+        $this->assertStringContainsString('resources/manuals', $dockerfile);
         $this->assertStringNotContainsString('postgresql-client', $dockerfile);
         $this->assertStringNotContainsString('pdo_pgsql', $dockerfile);
     }
@@ -321,6 +322,7 @@ class ProductionContainerConfigurationTest extends TestCase
             '/hw-inventory.*',
             'scripts/**',
             '!scripts/patch-bootstrap3-security.cjs',
+            '/resources/manuals/**',
         ] as $runtimePath) {
             $this->assertMatchesRegularExpression(
                 '/^'.preg_quote($runtimePath, '/').'$/m',

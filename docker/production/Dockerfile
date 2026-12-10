@@ -107,6 +107,7 @@ RUN composer dump-autoload \
         docs \
         heroku \
         node_modules \
+        resources/manuals \
         sample_csvs \
         scripts \
         tests \
