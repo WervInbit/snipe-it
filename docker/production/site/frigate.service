@@ -1,0 +1,21 @@
+[Unit]
+Description=Frigate NVR Docker Compose Stack
+Requires=docker.service
+Wants=network-online.target snipeit-v1-production.service
+After=network-online.target docker.service snipeit-v1-production.service
+ConditionPathExists=/srv/frigate/docker-compose.yml
+ConditionPathExists=/srv/frigate/config/config.yaml
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15s
+TimeoutStartSec=180
+TimeoutStopSec=120
+ExecStartPre=/usr/bin/timeout 120 /bin/sh -ec 'until /usr/sbin/ip -4 address show dev enp100s0 | /usr/bin/grep -Fq "inet 10.10.10.249/"; do /usr/bin/sleep 2; done'
+ExecStart=/usr/bin/docker compose -p frigate -f /srv/frigate/docker-compose.yml up -d --pull never --remove-orphans
+ExecStop=/usr/bin/docker compose -p frigate -f /srv/frigate/docker-compose.yml stop --timeout 30
+
+[Install]
+WantedBy=multi-user.target

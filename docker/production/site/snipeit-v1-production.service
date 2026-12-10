@@ -1,0 +1,25 @@
+[Unit]
+Description=Snipe-IT V1 Production Docker Compose Stack
+Requires=docker.service
+Wants=network-online.target netfilter-persistent.service cups.service
+After=network-online.target netfilter-persistent.service cups.service docker.service
+ConditionPathExists=/srv/snipeit-v1/runtime/production.env
+ConditionPathExists=/srv/snipeit-v1/current/docker-compose.production.yml
+ConditionPathExists=/srv/frigate/snipeit-edge-frigate.override.yml
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15s
+TimeoutStartSec=300
+TimeoutStopSec=300
+ExecStartPre=/bin/sh -ec '/usr/bin/docker network inspect inbit-edge >/dev/null 2>&1 || /usr/bin/docker network create --driver bridge --subnet 172.31.210.0/24 inbit-edge >/dev/null'
+ExecStartPre=/bin/bash /srv/snipeit-v1/current/scripts/production/validate-config.sh /srv/snipeit-v1/runtime/production.env --managed-dependencies --edge --local-registry
+ExecStart=/usr/bin/docker compose --env-file /srv/snipeit-v1/runtime/production.env -p snipeit-v1-registry -f /srv/snipeit-v1/current/docker-compose.production.registry.yml --profile registry up -d --pull never registry
+ExecStart=/usr/bin/docker compose --env-file /srv/snipeit-v1/runtime/production.env -p snipeit-v1-production -f /srv/snipeit-v1/current/docker-compose.production.yml -f /srv/snipeit-v1/current/docker-compose.production.dependencies.yml -f /srv/snipeit-v1/current/docker-compose.production.edge.yml -f /srv/frigate/snipeit-edge-frigate.override.yml --profile production up -d --pull never --remove-orphans
+ExecStop=/usr/bin/docker compose --env-file /srv/snipeit-v1/runtime/production.env -p snipeit-v1-production -f /srv/snipeit-v1/current/docker-compose.production.yml -f /srv/snipeit-v1/current/docker-compose.production.dependencies.yml -f /srv/snipeit-v1/current/docker-compose.production.edge.yml -f /srv/frigate/snipeit-edge-frigate.override.yml --profile production stop --timeout 180
+ExecStop=/usr/bin/docker compose --env-file /srv/snipeit-v1/runtime/production.env -p snipeit-v1-registry -f /srv/snipeit-v1/current/docker-compose.production.registry.yml --profile registry stop --timeout 60 registry
+
+[Install]
+WantedBy=multi-user.target

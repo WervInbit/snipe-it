@@ -213,6 +213,7 @@ provided by the production Compose profile:
 ```dotenv
 LABEL_PRINTER_QUEUE=approved-queue
 LABEL_PRINTER_QUEUES=approved-queue
+LABEL_PRINTER_QUEUE_LABELS='{"approved-queue":"Operator-facing location and printer"}'
 LABEL_PRINT_COMMAND=lp
 LABEL_PRINT_OPTIONS="-o PageSize=w72h72 -o media=w72h72 -o scaling=100"
 CUPS_SERVER=host.docker.internal
@@ -226,6 +227,10 @@ because Docker may allocate a different subnet when that network is recreated.
 
 Keep queue and media options environment-specific. Before exposing the print
 button, verify the configured queue without submitting a job:
+
+`LABEL_PRINTER_QUEUE_LABELS` is a JSON object used only for display. Keep the
+stable CUPS queue IDs as its keys; changing a label must never rename or reroute
+the underlying queue.
 
 ```sh
 docker compose --env-file /etc/snipeit/production.env \
@@ -532,6 +537,11 @@ Then verify the served fingerprint/expiry and both the HTTP redirect and HTTPS
 health endpoint. A custom `EDGE_NGINX_CONFIG` is deployment-owned and must be
 reviewed whenever it adds another hostname or upstream; such host-specific
 routes do not belong in the reusable default.
+
+The maintained NUC site overlay and its recovery contract are documented in
+`docs/operations/production-host-recovery.md`. It keeps Snipe-IT available when
+the co-hosted Frigate service is missing or still starting and records the
+systemd retry and fixed-address wait requirements.
 
 ## Durability, backups, and restore drills
 

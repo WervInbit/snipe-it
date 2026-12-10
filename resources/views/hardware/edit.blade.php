@@ -158,21 +158,6 @@
     <div class="input_fields_wrap">
     </div>
 
-    @php
-        $selected_category = old('category_id');
-        $selected_manufacturer = old('manufacturer_id');
-        if (!$selected_category && $item->model) {
-            $selected_category = $item->model->category_id;
-        }
-        if (!$selected_manufacturer && $item->model) {
-            $selected_manufacturer = $item->model->manufacturer_id;
-        }
-    @endphp
-
-    @include('partials.forms.edit.category-select', ['translated_name' => trans('general.category'), 'fieldname' => 'category_id', 'selected' => $selected_category])
-    @if (false && $item->id)
-        @include('partials.forms.edit.manufacturer-select', ['translated_name' => trans('general.manufacturer'), 'fieldname' => 'manufacturer_id', 'selected' => $selected_manufacturer])
-    @endif
     @include('partials.forms.edit.model-select', [
         'translated_name' => trans('admin/hardware/form.model'),
         'fieldname' => 'model_id',
@@ -182,13 +167,6 @@
         @include ('partials.forms.edit.name', ['translated_name' => trans('admin/hardware/form.name')])
     @endif
 
-    <div id="model_spec_content">
-        @include('hardware.partials.spec-overrides', [
-            'attributes' => $specAttributes ?? collect(),
-            'modelNumbers' => $modelNumbers ?? collect(),
-            'selectedModelNumber' => $selectedModelNumber ?? null,
-        ])
-    </div>
     @if (!$item->id && Gate::allows('tests.manage_legacy_evidence'))
         @php
             $legacySelectedIds = collect(old('legacy_profile_ids', []))->map(fn ($id) => (int) $id)->values();
@@ -261,6 +239,13 @@
         </div>
         <div class="clearfix"></div>
     @endif
+    <div id="model_spec_content">
+        @include('hardware.partials.spec-overrides', [
+            'attributes' => $specAttributes ?? collect(),
+            'modelNumbers' => $modelNumbers ?? collect(),
+            'selectedModelNumber' => $selectedModelNumber ?? null,
+        ])
+    </div>
     @include ('partials.forms.edit.status', ['required' => false])
     @include ('partials.forms.edit.notes')
     @include ('partials.forms.edit.location-cascade-select', ['translated_name' => trans('admin/hardware/form.default_location'), 'fieldname' => 'rtd_location_id', 'help_text' => trans('general.rtd_location_help')])
@@ -899,59 +884,6 @@
 
         $('.js-serial-input').each(function () {
             applyUppercase($(this));
-        });
-    });
-
-    $(document).ready(function() {
-        var categorySelect = $('#category_select_id');
-        var manufacturerSelect = $('#manufacturer_select_id');
-        var modelSelect = $('#model_select_id');
-
-        manufacturerSelect.data('category-id', categorySelect.val());
-        modelSelect.data('category-id', categorySelect.val());
-        if (manufacturerSelect.val()) {
-            modelSelect.data('manufacturer-id', manufacturerSelect.val());
-        }
-        categorySelect.on('change', function (e, preserve) {
-            var categoryId = $(this).val();
-            manufacturerSelect.data('category-id', categoryId);
-            modelSelect.data('category-id', categoryId);
-            if (preserve) {
-                return;
-            }
-            manufacturerSelect.val(null).trigger('change');
-            modelSelect.val(null).trigger('change');
-        });
-
-        manufacturerSelect.on('change', function (e, preserve) {
-            var manufacturerId = $(this).val();
-            modelSelect.data('manufacturer-id', manufacturerId);
-            if (preserve) {
-                return;
-            }
-            modelSelect.val(null).trigger('change');
-        });
-
-        function syncFromModelSelection(model) {
-            if (!model) {
-                return;
-            }
-
-            if (model.category_id && categorySelect.val() != model.category_id) {
-                categorySelect.val(model.category_id).trigger('change', [true]);
-            }
-            if (model.manufacturer_id && manufacturerSelect.val() != model.manufacturer_id) {
-                manufacturerSelect.val(model.manufacturer_id).trigger('change', [true]);
-            }
-        }
-
-        modelSelect.on('select2:select', function (event) {
-            syncFromModelSelection(event.params.data);
-        });
-
-        modelSelect.on('change', function () {
-            var selection = modelSelect.select2('data');
-            syncFromModelSelection(selection && selection.length ? selection[0] : null);
         });
     });
 

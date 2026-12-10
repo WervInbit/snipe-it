@@ -124,14 +124,20 @@ class EditAssetTest extends TestCase
 
         $response->assertOk();
         $content = $response->getContent();
+        $modelSelectPos = strpos($content, 'id="model_select_id"');
         $legacyPos = strpos($content, 'id="legacy-workflow-fieldset"');
+        $modelSpecPos = strpos($content, 'id="model_spec_content"');
         $statusPos = strpos($content, 'name="status_id"');
         $locationPos = strpos($content, 'name="rtd_location_id"');
 
+        $this->assertNotFalse($modelSelectPos);
         $this->assertNotFalse($legacyPos);
+        $this->assertNotFalse($modelSpecPos);
         $this->assertNotFalse($statusPos);
         $this->assertNotFalse($locationPos);
-        $this->assertTrue($legacyPos < $statusPos);
+        $this->assertTrue($modelSelectPos < $legacyPos);
+        $this->assertTrue($legacyPos < $modelSpecPos);
+        $this->assertTrue($modelSpecPos < $statusPos);
         $this->assertTrue($statusPos < $locationPos);
         $response->assertSee('id="legacy-workflow-fieldset" style="clear:both"', false);
         $response->assertDontSee('id="image-upload"', false);

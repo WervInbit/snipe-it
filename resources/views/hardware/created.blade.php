@@ -19,7 +19,7 @@
                             : trans('general.assets_creation_summary', ['count' => $createdAssets->count()]) }}
                     </p>
 
-                    <div class="table-responsive">
+                    <div class="table-responsive hidden-xs" data-testid="asset-creation-desktop-results">
                         <table class="table table-striped">
                             <thead>
                                 <tr>
@@ -59,6 +59,44 @@
                         </table>
                     </div>
 
+                    <div class="visible-xs-block" data-testid="asset-creation-mobile-results">
+                        @foreach ($createdAssets as $createdAsset)
+                            @php
+                                $template = $snipeSettings->qr_label_template ?? config('qr_templates.default');
+                            @endphp
+                            <div class="well well-sm" data-testid="asset-creation-mobile-result">
+                                <div>
+                                    <a href="{{ route('hardware.show', $createdAsset) }}">
+                                        <strong>{{ $createdAsset->asset_tag }}</strong>
+                                    </a>
+                                    @if ($createdAsset->serial)
+                                        <span class="pull-right text-muted">{{ $createdAsset->serial }}</span>
+                                    @endif
+                                </div>
+                                <div class="text-muted text-overflow" title="{{ $createdAsset->model?->name ?: '-' }}">
+                                    {{ $createdAsset->model?->name ?: '-' }}
+                                </div>
+                                <div class="row" style="margin-top: 8px;">
+                                    <div class="col-xs-6">
+                                        <button
+                                            type="button"
+                                            class="btn btn-success btn-sm btn-block qr-server-print-button"
+                                            data-print-url="{{ route('hardware.print-label', $createdAsset) }}"
+                                            data-template="{{ $template }}"
+                                        >
+                                            <x-icon type="print" /> {{ trans('general.print_qr') }}
+                                        </button>
+                                    </div>
+                                    <div class="col-xs-6">
+                                        <a href="{{ route('hardware.show', $createdAsset) }}" class="btn btn-primary btn-sm btn-block">
+                                            {{ trans('general.open_asset') }}
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
                     @if (!empty($failures))
                         <div class="alert alert-warning">
                             <strong>{{ trans('general.creation_failures') }}</strong>
@@ -76,7 +114,7 @@
                             <x-icon type="plus" /> {{ trans('general.create_another_asset') }}
                         </a>
                     @endcan
-                    <a href="{{ route('hardware.show', $anchorAsset) }}" class="btn btn-primary pull-right">
+                    <a href="{{ route('hardware.show', $anchorAsset) }}" class="btn btn-primary pull-right hidden-xs">
                         {{ trans('general.open_asset') }}
                     </a>
                 </div>

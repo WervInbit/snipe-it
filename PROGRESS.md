@@ -7649,3 +7649,87 @@ there are multiple duplicate functions that still need to be removed, sku will b
   Production remains on the 2026-12-03 application images. Exact candidate
   build and populated-clone rehearsal are now complete; a fresh production
   recovery backup, cutover, and production side-browser acceptance remain.
+
+### 2026-12-10 - Production Recovery Investigation
+
+- Confirmed the active `codex-agent` SSH account and normal workstation key
+  still authenticate with non-interactive sudo. The retired migration key was
+  the source of the earlier incorrect access-blocker report.
+- Restored `snipe.inbit` after the shared edge restart-looped on an unavailable
+  Frigate Docker hostname. Snipe-IT application, database, Redis, queue and
+  scheduler containers had remained healthy; no application data changed.
+- Found Frigate's boot start failed while binding `10.10.10.249:8554` before
+  the address was usable. Also found the Snipe-IT systemd unit had retried
+  thousands of times because its directly invoked release validator had lost
+  executable mode, while Docker restart policies masked the unit failure.
+- Repaired the active validator to mode `0755`, after which the Snipe-IT unit
+  completed successfully. The versioned unit now invokes that validator through
+  Bash as a second safeguard against copied file-mode drift.
+- Installed the reviewed recovery overlays with a single recoverable host
+  configuration backup. Frigate now waits for its fixed IPv4 address and
+  retries failed starts; the edge resolves Frigate dynamically instead of
+  making Snipe-IT startup depend on that Docker hostname.
+- A controlled dependency rehearsal stopped only Frigate. Snipe-IT health
+  remained HTTP 200, and the edge retained the same container ID and restart
+  count. Starting Frigate through systemd returned it healthy; both hostnames
+  then returned HTTP 200 without recreating the edge.
+- The prior boot ended abruptly without a recorded system shutdown, so a power
+  loss or hard reset is consistent with the evidence; an internet-only outage
+  would not explain the host reboot. The exact trigger cannot be proven from
+  the retained journal.
+- Isolated focused coverage passed 7 tests / 90 assertions for the reusable
+  production overlay and site recovery contracts after `optimize:clear` with
+  explicit `testing | sqlite | :memory:` configuration. Nginx syntax, systemd
+  unit verification, PHP syntax and whitespace checks pass. A complete NUC
+  reboot remains an explicit maintenance-window acceptance item.
+
+### 2026-12-10 - Asset Intake Usability Follow-Up
+
+- Reconciled the reported mobile intake friction with the current rendered
+  views. The duplicate-identifier warning had been appended to the horizontal
+  form row, whose negative margins could push it outside a phone viewport; it
+  now renders inside the input's responsive column with bounded wrapping.
+- Removed the separate category selector from asset create/edit. Category is a
+  model catalogue property, not stored asset input, and the current combined
+  model/product-ID search already matches model name, product code/label,
+  manufacturer and category. Catalogue model creation continues to own the
+  category choice.
+- Moved `Legacy product options` directly below model/product selection and
+  above the potentially long specification-attribute section. Its existing
+  model-dependent AJAX loading and server validation are unchanged.
+- Moved model and model number directly below tag/serial on asset detail. The
+  post-create phone result now uses a non-scrolling summary with one row of
+  equal-width Print QR and Open asset actions; the desktop results table is
+  retained for wider screens.
+- Restored OCR-assisted intake to the backlog and broadened the earlier serial
+  OCR plan to classify serial, product ID/model number, manufacturer and
+  model/type candidates from one label image. Google Lens is recorded as a
+  manual bridge; the maintained target remains confirmation-led, browser-local
+  OCR that reuses current duplicate and catalogue checks.
+- After `optimize:clear`, explicit `APP_ENV=testing`, `DB_CONNECTION=sqlite`,
+  and `DB_DATABASE=:memory:`, the four focused asset UI suites pass 44 tests /
+  265 assertions. Production was not changed; physical-phone acceptance of
+  warning width and post-create actions remains open in `TODO.md`.
+
+### 2026-12-10 - Combined Production Release Preparation
+
+- Owner requested one production release containing the qualified legacy
+  product changes, intake/mobile refinements, host recovery source, and printer
+  display labels, excluding OCR implementation. Existing production devices
+  are in active use and must be preserved.
+- Read-only production preflight found 34 asset rows (33 active), 19 users, one
+  active location (`Misc/Custom`), zero failed jobs, zero active CUPS jobs, all
+  application/Frigate services healthy, and both expected r3 printer nodes in
+  schema-2 storage state `ok` with zero ext4/MMC/I/O counters.
+- Added JSON-configured printer display labels without changing queue IDs or
+  routes. The approved production labels are Office - LabelWriter 400 Turbo,
+  Storage - LabelWriter 330 Turbo, and Storage - Twin Turbo left/right.
+- After guarded `optimize:clear` and explicit in-memory SQLite configuration,
+  the complete asset feature suite passes 397 tests / 2,264 assertions. The
+  focused UI/recovery/production configuration batch passes all application
+  and recovery coverage; four production contract assertions fail only on the
+  Windows checkout's CRLF bytes and require the established LF-export rerun.
+- The requested production locations are `Magazijn`, `Persoonlijke Bak`,
+  `Engineering`, and `Kantoor`. They remain pending until the fresh production
+  backup is verified; creation will be idempotent and must leave existing asset
+  location assignments unchanged.

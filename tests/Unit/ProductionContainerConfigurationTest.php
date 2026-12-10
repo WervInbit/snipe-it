@@ -46,6 +46,7 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertStringContainsString('LDAP_INTEGRATION_ENABLED: "false"', $compose);
         $this->assertStringContainsString('LABEL_PRINTER_QUEUE: ${LABEL_PRINTER_QUEUE:-}', $compose);
         $this->assertStringContainsString('LABEL_PRINTER_QUEUES: ${LABEL_PRINTER_QUEUES:-}', $compose);
+        $this->assertStringContainsString('LABEL_PRINTER_QUEUE_LABELS: ${LABEL_PRINTER_QUEUE_LABELS:-}', $compose);
         $this->assertStringContainsString('LABEL_PRINT_COMMAND: ${LABEL_PRINT_COMMAND:-lp}', $compose);
         $this->assertStringContainsString('LABEL_PRINT_OPTIONS: ${LABEL_PRINT_OPTIONS:-}', $compose);
         $this->assertStringContainsString('CUPS_SERVER: ${CUPS_SERVER:-}', $compose);
@@ -95,6 +96,7 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertMatchesRegularExpression('/^LDAP_INTEGRATION_ENABLED=false$/m', $example);
         $this->assertMatchesRegularExpression('/^LABEL_PRINTER_QUEUE=$/m', $example);
         $this->assertMatchesRegularExpression('/^LABEL_PRINTER_QUEUES=$/m', $example);
+        $this->assertMatchesRegularExpression('/^LABEL_PRINTER_QUEUE_LABELS=\{\}$/m', $example);
         $this->assertMatchesRegularExpression('/^LABEL_PRINT_COMMAND=lp$/m', $example);
         $this->assertMatchesRegularExpression('/^LABEL_PRINT_OPTIONS=$/m', $example);
         $this->assertMatchesRegularExpression('/^CUPS_SERVER=host\.docker\.internal$/m', $example);

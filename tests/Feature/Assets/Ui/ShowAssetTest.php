@@ -63,6 +63,15 @@ class ShowAssetTest extends TestCase
 
     public function testDetailPageQrPanelUsesConstrainedPrinterControls(): void
     {
+        config([
+            'qr_templates.queues' => ['dymo99010', 'dymo330'],
+            'qr_templates.print_queue' => 'dymo330',
+            'qr_templates.queue_labels' => [
+                'dymo99010' => 'Office - LabelWriter 400 Turbo',
+                'dymo330' => 'Storage - LabelWriter 330 Turbo',
+            ],
+        ]);
+
         $settings = Setting::getSettings();
         if ($settings) {
             Setting::unguarded(fn () => $settings->update(['qr_formats' => 'png,pdf,qr']));
@@ -76,6 +85,9 @@ class ShowAssetTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('asset-printer-picker', false);
+        $response->assertSee('<option value="dymo330" selected>', false);
+        $response->assertSeeText('Office - LabelWriter 400 Turbo');
+        $response->assertSeeText('Storage - LabelWriter 330 Turbo');
         $response->assertSee('box-sizing: border-box;', false);
         $response->assertSee('width: 100%;', false);
     }
@@ -92,6 +104,8 @@ class ShowAssetTest extends TestCase
             ->assertSeeInOrder([
                 'class="js-copy-assettag"',
                 'class="js-copy-serial"',
+                'data-testid="asset-detail-model"',
+                'data-testid="asset-detail-model-number"',
                 'name="status_id"',
             ], false);
     }

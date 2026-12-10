@@ -1,6 +1,7 @@
 @php
     $templateName = $qrTemplates[$selectedTemplate]['name'] ?? $selectedTemplate;
     $printQueues = array_values(array_filter(config('qr_templates.queues') ?? []));
+    $printQueueLabels = config('qr_templates.queue_labels') ?? [];
     $defaultQueue = config('qr_templates.print_queue') ?? ($printQueues[0] ?? null);
     $qrPng = $qrPng ?? null;
     $qrPreview = $qrPreview ?? null;
@@ -125,7 +126,9 @@
                     aria-label="{{ trans('general.printer_location') }}"
                 >
                     @foreach($printQueues as $queue)
-                        <option value="{{ $queue }}" @selected($queue === $defaultQueue)>{{ $queue }}</option>
+                        <option value="{{ $queue }}" @selected($queue === $defaultQueue)>
+                            {{ $printQueueLabels[$queue] ?? $queue }}
+                        </option>
                     @endforeach
                 </select>
             </div>

@@ -111,8 +111,18 @@ Successful creation opens a focused result page with **Print QR** and
 **Open device** actions. Print QR sends the generated label directly to the
 configured server-side QR printer queue; it does not open a PDF or depend on a
 public-storage symlink. Configure `LABEL_PRINTER_QUEUE` (and optionally
-`LABEL_PRINTER_QUEUES`, `LABEL_PRINT_COMMAND`, `LABEL_PRINT_OPTIONS`, and
-`CUPS_SERVER`) before deployment. Multi-create uses one summary and reports
+`LABEL_PRINTER_QUEUES`, `LABEL_PRINTER_QUEUE_LABELS`, `LABEL_PRINT_COMMAND`,
+`LABEL_PRINT_OPTIONS`, and `CUPS_SERVER`) before deployment.
+`LABEL_PRINTER_QUEUE_LABELS` is a JSON object whose keys stay equal to the
+stable CUPS queue IDs and whose values are operator-facing names. For the
+current site:
+
+```dotenv
+LABEL_PRINTER_QUEUE_LABELS='{"dymo99010":"Office - LabelWriter 400 Turbo","dymo330":"Storage - LabelWriter 330 Turbo","dymo_twin_left":"Storage - Twin Turbo (left)","dymo_twin_right":"Storage - Twin Turbo (right)"}'
+```
+
+Changing a display label must not rename or reroute its CUPS queue.
+Multi-create uses one summary and reports
 partial failures there instead of stacking messages on the asset list. The
 Serial row appears immediately below the asset tag on asset detail.
 

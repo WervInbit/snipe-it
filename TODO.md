@@ -39,6 +39,28 @@
   recovery point, then repeat authenticated side-browser acceptance on the
   production URL. No migration or seeder is expected for this follow-up.
 
+## Asset Intake Usability And OCR - 2026-12-10
+
+- [ ] Add assisted OCR intake from one device-label photo. Extract and present
+  separate candidates for serial number, product ID/model number, manufacturer,
+  and model/type (for example `NUC12` or `HP 450`). The operator must confirm or
+  edit every proposed value; confirmed values must pass the existing catalogue
+  lookup and duplicate-identifier checks. Treat Google Lens as a useful manual
+  bridge, but plan an in-application, browser-local route that does not upload
+  label photos by default. Extend the existing serial-OCR plan rather than
+  creating a second camera stack.
+- [ ] Validate the current intake usability repair on a physical phone: the
+  duplicate-serial warning stays inside the viewport, asset create has one
+  searchable model/product-ID field instead of a separate category selector,
+  Legacy product options appear before the specification attributes,
+  model and model number appear directly after identity on asset detail, and
+  post-create Print QR / Open asset actions are available in one mobile action
+  row without horizontal table scrolling.
+- [ ] Add and verify the four approved production locations without changing
+  existing assets: `Magazijn`, `Persoonlijke Bak`, `Engineering`, and
+  `Kantoor`. Record the resulting IDs and post-write asset/location counts in
+  the production release record.
+
 ## Release Dependency Gate - 2026-11-17
 
 - [x] Remediate the production dependency gate with compatible lock updates.
@@ -113,6 +135,16 @@ working tree for its owning task; this manual commit does not publish it.
   recovery set, health checks, and production catalogue release completed on
   2026-10-01; see
   `docs/releases/workflow-catalog-search-production-2026-10-01.md`.
+- [x] Harden co-hosted Snipe-IT/Frigate recovery. The Frigate unit now waits
+  for its fixed bind address and retries, the shared edge starts independently
+  of Frigate DNS, and the Snipe-IT unit invokes its validator through Bash.
+  A controlled Frigate stop/start kept Snipe-IT at HTTP 200 and restored both
+  hostnames without recreating the edge. See
+  `docs/operations/production-host-recovery.md`.
+- [ ] During an explicitly scheduled maintenance window, perform one complete
+  NUC reboot recovery acceptance and verify both hostnames, all production
+  containers, CUPS relays and queues. The dependency stop/start rehearsal has
+  passed; a live reboot was intentionally not performed during staff use.
 - [ ] Reconcile the remaining CUPS portion of
   `docs/plans/production-host-migration-2026-09-17.md` against the current
   printer-node setup. Verify the active production `CUPS_SERVER`, queue owners,
@@ -164,11 +196,12 @@ working tree for its owning task; this manual commit does not publish it.
 
 ## Printer Operations - 2026-11-12
 
-- [ ] Replace raw printer queue/network labels with stable operator-facing
+- [x] Replace raw printer queue/network labels with stable operator-facing
   locations. Preserve queue IDs for routing, but present the approved mapping:
   LabelWriter 400 Turbo = `Office`; LabelWriter 330 and Twin Turbo = `Storage`.
-  Record the mapping in configuration/runbooks rather than relying on chat
-  context.
+  The application now accepts a JSON queue-ID-to-display-label mapping through
+  `LABEL_PRINTER_QUEUE_LABELS`; production uses distinct Office/Storage labels
+  while retaining the existing CUPS routes.
 - [ ] Physically qualify each printer/stock/template combination before staff
   use. Keep the Zebra ZD421 25x25 path as an additional-printer investigation
   until media sensing, calibration, centering, and single-label test output are

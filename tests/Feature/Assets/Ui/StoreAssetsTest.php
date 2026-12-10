@@ -13,6 +13,10 @@ class StoreAssetsTest extends TestCase
             ->get(route('hardware.create'))
             ->assertOk()
             ->assertSee("document.getElementById('rtd_location_id_location_select')", false)
+            ->assertSee('id="model_select_id"', false)
+            ->assertDontSee('id="category_select_id"', false)
+            ->assertSee("input.closest('[class*=\"col-\"]')", false)
+            ->assertSee("box.style.overflowWrap = 'anywhere'", false)
             ->assertDontSee('user_add(', false);
     }
 }

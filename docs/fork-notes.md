@@ -1151,3 +1151,31 @@ are unchanged by this manual pass.
   cover every applicable sale-blocking workflow (including prerequisites);
   attestation failures roll the asset back, and partial selections still show
   the existing warning.
+
+### 2026-12-10
+
+- Site-specific production recovery inputs are now versioned under
+  `docker/production/site/`. Frigate waits for the NUC's fixed address and
+  retries failed starts, while the shared edge resolves Frigate dynamically so
+  an unavailable NVR cannot prevent Snipe-IT from serving.
+- The production systemd unit invokes the configuration validator through Bash,
+  and the validator also retains executable mode in Git. This prevents copied
+  file-mode drift from disabling boot recovery.
+- The live controlled dependency rehearsal kept Snipe-IT healthy while Frigate
+  was stopped and restored Frigate without recreating the edge. Operational
+  checks and the remaining full-reboot acceptance are documented in
+  `docs/operations/production-host-recovery.md`.
+- Asset intake now relies on the combined searchable model/product-ID picker;
+  the redundant category selector is removed because category belongs to the
+  selected catalogue model. Legacy product options follow the model picker and
+  precede specification attributes.
+- Duplicate-identifier warnings stay within their responsive form column on
+  narrow screens. Phone post-create results avoid the desktop table and expose
+  Print QR plus Open asset in one action row, while desktop retains the table.
+- Asset detail shows model and model number immediately after tag/serial. The
+  OCR wishlist now covers confirmation-led serial, product ID/model number,
+  manufacturer and model/type extraction from one label image, extending the
+  existing browser-local serial-OCR plan.
+- Printer selectors can now show configurable operator-facing labels while
+  retaining stable CUPS queue IDs. The production mapping distinguishes
+  Office/Storage and each physical printer/roll without changing routing.

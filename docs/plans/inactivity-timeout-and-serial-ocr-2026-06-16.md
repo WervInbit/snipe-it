@@ -5,7 +5,10 @@
 This plan covers two proposed workflow improvements for the refurb environment:
 
 - Automatic logout after a set period of inactivity.
-- Browser-camera OCR for reading device serial numbers into asset/component serial fields.
+- Browser-camera OCR for assisted device-label intake. The first plan focused
+  on serial numbers; the 2026-12-10 follow-up broadens one captured label photo
+  to serial number, product ID/model number, manufacturer, and model/type
+  candidates.
 
 No application code has been changed for either feature yet.
 
@@ -51,12 +54,21 @@ Reference: Laravel sessions are configured through `config/session.php` and supp
 - Do not disable or alter background AJAX/polling behavior without reporting it first and getting approval.
 - Any "stay signed in" action should be explicit user activity, not a silent recurring heartbeat.
 
-### Serial OCR
+### Device-label OCR
 
-- OCR is required because many laptops do not have usable barcode/QR labels for serial numbers.
+- OCR is required because many laptops do not have usable barcode/QR labels for
+  serial numbers and the same underside label often contains the product ID and
+  recognizable laptop type.
 - Barcode decoding can remain available when a serial barcode exists, but OCR should be the primary expected path for laptop serial labels.
 - The camera block should be made modular enough to support QR scans and serial OCR without duplicating the camera/device/torch lifecycle.
-- When a serial read is accepted, the camera stream should stop and the OCR UI should close/remove itself.
+- One image may produce candidates for several fields, but the application must
+  not guess or silently create catalogue records. Show field-specific proposals,
+  confidence/context, and require operator confirmation or correction.
+- Google Lens is an acceptable manual bridge while the in-application route is
+  pending. The maintained target remains browser-local recognition so device
+  labels are not uploaded by default.
+- When the accepted values have been applied, the camera stream should stop and
+  the OCR UI should close/remove itself.
 
 ## Inactivity Timeout Implementation Plan
 
@@ -127,7 +139,7 @@ Suggested coverage:
   - ignored warning logs out
   - passive AJAX does not reset the client timer
 
-## Serial OCR Implementation Plan
+## Device-Label OCR Implementation Plan
 
 ### Phase 1: Scanner Modularization
 
@@ -139,14 +151,15 @@ Recommended modules:
 | --- | --- |
 | `camera-session` | Own `getUserMedia`, device enumeration, camera selection, torch, lifecycle stop/start, visibility cleanup. |
 | `qr-scanner` | Use ZXing against the active video stream and resolve QR/asset/component payloads. |
-| `serial-ocr-scanner` | Capture still frames from the active video stream, preprocess, OCR, extract candidates, and return confirmed text. |
+| `device-label-ocr` | Capture still frames from the active video stream, preprocess, OCR, classify field-specific candidates, and return confirmed values. |
 | `scanner-ui` | Shared controls, status messages, camera picker, and cleanup hooks. |
 
 Keep the existing scan page behavior working while extracting the reusable camera pieces.
 
 ### Phase 2: Serial Field Integration
 
-Add a `Scan serial` control next to serial inputs where it is useful:
+Add a `Scan label` control to asset intake and retain a narrower `Scan serial`
+entry point where only a serial field is available:
 
 - Asset create/edit serial field.
 - Dynamically added asset serial rows.
@@ -158,10 +171,13 @@ Expected user flow:
 2. Modal opens with camera preview.
 3. User points camera at the serial label and taps `Read serial`.
 4. OCR runs on a captured still.
-5. UI shows one or more candidate serial values.
-6. User chooses or edits a candidate.
-7. Confirmed value fills the existing serial input.
-8. Existing uppercase/case-preserve and duplicate-check logic runs.
+5. UI groups candidates as serial number, product ID/model number,
+   manufacturer, and model/type, with the recognized context visible.
+6. User chooses, edits, or leaves each candidate unused.
+7. Confirmed serial fills the existing serial input; product/model candidates
+   search the existing catalogue and must not silently create a model.
+8. Existing uppercase/case-preserve, duplicate checks, and model/product-ID
+   validation run normally.
 9. Camera stream stops and the modal closes.
 
 Do not auto-save the asset/component from OCR.

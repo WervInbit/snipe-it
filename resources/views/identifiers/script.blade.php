@@ -27,7 +27,16 @@
         checkbox.type = 'checkbox'; checkbox.name = ctx.flag; checkbox.value = '1';
         label.append(checkbox, document.createTextNode(' ' + message(text.confirm, ctx, 0)));
         box.append(caption, matches, label);
-        (input.closest('.form-group') || input.parentElement).append(box);
+        const fieldColumn = input.closest('[class*="col-"]');
+        const host = fieldColumn || input.closest('.form-group') || input.parentElement;
+        box.style.boxSizing = 'border-box';
+        box.style.clear = 'both';
+        box.style.marginTop = '10px';
+        box.style.maxWidth = '100%';
+        box.style.overflowWrap = 'anywhere';
+        box.style.whiteSpace = 'normal';
+        box.style.width = '100%';
+        host.append(box);
         const state = {ctx, box, caption, matches, label, checkbox, version: 0, checkedValue: '', pending: false};
         tracked.set(input, state);
         input.addEventListener('input', () => { checkbox.checked = false; refreshForm(input.form); });

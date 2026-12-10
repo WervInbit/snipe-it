@@ -966,6 +966,36 @@ body.status-history-drawer-open {
                                         </div>
                                     @endif
 
+                                    @if ($asset->model)
+                                        <div class="row" data-testid="asset-detail-model">
+                                            <div class="col-md-3">
+                                                <strong>
+                                                    {{ trans('admin/hardware/form.model') }}
+                                                </strong>
+                                            </div>
+                                            <div class="col-md-9">
+                                                @can('view', \App\Models\AssetModel::class)
+                                                    <a href="{{ route('models.show', $asset->model->id) }}">
+                                                        {{ $asset->model->name }}
+                                                    </a>
+                                                @else
+                                                    {{ $asset->model->name }}
+                                                @endcan
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <div class="row" data-testid="asset-detail-model-number">
+                                        <div class="col-md-3">
+                                            <strong>
+                                                {{ trans('admin/models/table.modelnumber') }}
+                                            </strong>
+                                        </div>
+                                        <div class="col-md-9">
+                                            {{ $asset->displayModelNumber() ?? '' }}
+                                        </div>
+                                    </div>
+
 
                                     @if ($asset->deleted_at!='')
                                         <div class="row">
@@ -1485,40 +1515,6 @@ body.status-history-drawer-open {
                                             @else
                                                 Invalid category
                                             @endif
-                                        </div>
-                                    </div>
-
-                                    @if ($asset->model)
-                                        <div class="row">
-                                            <div class="col-md-3">
-                                                <strong>
-                                                    {{ trans('admin/hardware/form.model') }}
-                                                </strong>
-                                            </div>
-                                            <div class="col-md-9">
-                                                @if ($asset->model)
-
-                                                    @can('view', \App\Models\AssetModel::class)
-                                                        <a href="{{ route('models.show', $asset->model->id) }}">
-                                                            {{ $asset->model->name }}
-                                                        </a>
-                                                    @else
-                                                        {{ $asset->model->name }}
-                                                    @endcan
-
-                                                @endif
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                            <strong>
-                                                {{ trans('admin/models/table.modelnumber') }}
-                                            </strong>
-                                        </div>
-<div class="col-md-9">
-                                            {{ $asset->displayModelNumber() ?? '' }}
                                         </div>
                                     </div>
 

@@ -1,5 +1,15 @@
 <?php
 
+$queueLabels = json_decode((string) env('LABEL_PRINTER_QUEUE_LABELS', '{}'), true);
+if (! is_array($queueLabels)) {
+    $queueLabels = [];
+}
+$queueLabels = array_filter(
+    $queueLabels,
+    fn ($label, $queue) => is_string($queue) && trim($queue) !== '' && is_string($label) && trim($label) !== '',
+    ARRAY_FILTER_USE_BOTH,
+);
+
 return [
     'default' => 'dymo-s0929120-25x25',
     'enable_ui' => true,
@@ -7,6 +17,7 @@ return [
     'print_command' => env('LABEL_PRINT_COMMAND', 'lp'),
     'print_options' => array_values(array_filter(preg_split('/\s+/', env('LABEL_PRINT_OPTIONS', '')))),
     'queues' => array_values(array_filter(array_map('trim', explode(',', env('LABEL_PRINTER_QUEUES', ''))))),
+    'queue_labels' => $queueLabels,
     'templates' => [
         'dymo-99010-89x28' => [
             'name' => 'Dymo 99010 (89 x 28 mm) - Standard Address',
