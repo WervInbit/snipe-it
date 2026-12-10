@@ -1,3 +1,38 @@
+# Session Progress (2026-12-10)
+
+## Asset Intake Ordering And QR Roll Alignment
+
+- Moved the asset-create Status, Location/custom-location, and Available for
+  webshop controls directly below Model. Legacy product options still follow
+  the operational intake block and remain above model specification attributes;
+  edit-page ordering is unchanged.
+- Extracted the shared operational controls to one Blade partial so create and
+  edit render exactly one copy. Guarded in-memory SQLite coverage passes 19
+  tests / 112 assertions across the asset create/edit views.
+- Investigated the reported per-roll QR misalignment read-only. All four known
+  production queues were idle and job-free. The 330/Twin queues retain the
+  30332 1-inch-square defaults, the 400 retains 99010, and Twin left/right keep
+  distinct input slots. Production currently passes only
+  `-o print-scaling=none`; the DYMO PPD exposes no X/Y offset control.
+- Added a concrete backlog contract for bounded, persistent queue-and-template
+  X/Y calibration in the Snipe-IT renderer, with separate Twin-side settings,
+  preview/reset, one controlled test job, and audit evidence. No queue, node,
+  PPD, application runtime, or physical printer was changed or printed during
+  the investigation.
+- Correlated the owner's photographed `INBIT-AA0039` label to `dymo330-133` by
+  its creation/job timestamps. Submitted one non-persistent 330-only adjusted
+  render as `dymo330-134`: QR left 5.0 mm, QR box 18.0 mm, text left/right
+  5.6/1.0 mm, with vertical geometry unchanged. CUPS completed the job and
+  returned idle; the exact node/card/printer remained healthy with zero storage
+  error counters. Physical alignment confirmation is pending, so these values
+  are not yet a production default.
+- Owner comparison rejected `dymo330-134`: it looked smaller rather than moved.
+  The temporary PDF changed no source or persistent setting and is not promoted.
+  Later calibration must preserve the original QR/text size and translate the
+  complete render per queue.
+- Added deferred primary-search coverage for serial numbers. Exact duplicate
+  serials must return an explicit match list rather than selecting one asset.
+
 # Session Progress (2026-12-08)
 
 ## Legacy Product Options Release Qualification

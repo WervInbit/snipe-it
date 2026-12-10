@@ -49,3 +49,18 @@
   tag/serial on asset detail.
 - Focused isolated asset UI coverage passed 44 tests / 265 assertions.
   Production was not changed; physical-phone visual acceptance remains open.
+- Moved Status, Location/custom location, and Available for webshop directly
+  below Model on asset creation, before Legacy product options and model
+  specification attributes. The create/edit rendering regression passes with
+  19 tests / 112 assertions; this follow-up is not yet deployed.
+- A read-only printer-alignment check found separate, healthy 330, Twin-left,
+  Twin-right, and 400 queue defaults but no PPD X/Y offset control. Added a
+  bounded per-queue/per-template renderer-calibration backlog item instead of
+  changing the shared 25x25 layout or an Olimex image.
+- Identified the photographed asset as 330 job `dymo330-133` and sent one
+  temporary adjusted 330-only render as `dymo330-134`. Transport completed,
+  queue/node/storage checks are clean, but owner comparison found shrinkage
+  rather than translation. The values were rejected and no persistent
+  alignment setting was changed.
+- Added serial-number matching in the primary asset search to the deferred
+  scanning/OCR backlog, including explicit handling of duplicate matches.

@@ -117,7 +117,7 @@ class EditAssetTest extends TestCase
         $this->assertFalse(str_contains($content, 'id="image-upload"'));
     }
 
-    public function testCreatePageKeepsLegacyWorkflowClearOfFollowingFormRows(): void
+    public function testCreatePagePlacesOperationalFieldsBeforeLegacyWorkflowAndSpecifications(): void
     {
         $response = $this->actingAs(User::factory()->superuser()->create())
             ->get(route('hardware.create'));
@@ -125,20 +125,30 @@ class EditAssetTest extends TestCase
         $response->assertOk();
         $content = $response->getContent();
         $modelSelectPos = strpos($content, 'id="model_select_id"');
-        $legacyPos = strpos($content, 'id="legacy-workflow-fieldset"');
-        $modelSpecPos = strpos($content, 'id="model_spec_content"');
+        $operationalFieldsPos = strpos($content, 'id="asset-operational-fields"');
         $statusPos = strpos($content, 'name="status_id"');
         $locationPos = strpos($content, 'name="rtd_location_id"');
+        $sellablePos = strpos($content, 'name="is_sellable"');
+        $legacyPos = strpos($content, 'id="legacy-workflow-fieldset"');
+        $modelSpecPos = strpos($content, 'id="model_spec_content"');
+        $notesPos = strpos($content, 'name="notes"');
 
         $this->assertNotFalse($modelSelectPos);
-        $this->assertNotFalse($legacyPos);
-        $this->assertNotFalse($modelSpecPos);
+        $this->assertNotFalse($operationalFieldsPos);
         $this->assertNotFalse($statusPos);
         $this->assertNotFalse($locationPos);
-        $this->assertTrue($modelSelectPos < $legacyPos);
-        $this->assertTrue($legacyPos < $modelSpecPos);
-        $this->assertTrue($modelSpecPos < $statusPos);
+        $this->assertNotFalse($sellablePos);
+        $this->assertNotFalse($legacyPos);
+        $this->assertNotFalse($modelSpecPos);
+        $this->assertNotFalse($notesPos);
+        $this->assertTrue($modelSelectPos < $operationalFieldsPos);
+        $this->assertTrue($operationalFieldsPos < $statusPos);
         $this->assertTrue($statusPos < $locationPos);
+        $this->assertTrue($locationPos < $sellablePos);
+        $this->assertTrue($sellablePos < $legacyPos);
+        $this->assertTrue($legacyPos < $modelSpecPos);
+        $this->assertTrue($modelSpecPos < $notesPos);
+        $this->assertSame(1, substr_count($content, 'id="asset-operational-fields"'));
         $response->assertSee('id="legacy-workflow-fieldset" style="clear:both"', false);
         $response->assertDontSee('id="image-upload"', false);
     }

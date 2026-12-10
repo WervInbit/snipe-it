@@ -4,6 +4,18 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-10
+
+- Reordered new-asset intake so Status, Location, and Available for webshop sit
+  directly below Model, before Legacy product options and model specification
+  attributes. Existing-asset edit ordering is unchanged, and the shared fields
+  render from one partial.
+- Defined the QR alignment follow-up as queue-and-template calibration rather
+  than a global label-layout change. Each 330/Twin side/400 queue will retain a
+  bounded X/Y offset with preview, reset, one controlled test label, and audit
+  data while central CUPS continues to own media, driver, input-slot, and route
+  defaults.
+
 ### 2026-12-08
 
 - Refreshed the production web image's exact Nginx package pin from

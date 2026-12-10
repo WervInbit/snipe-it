@@ -41,6 +41,16 @@
 
 ## Asset Intake Usability And OCR - 2026-12-10
 
+- [ ] Extend the primary asset search so a serial number finds matching assets
+  as well as an asset tag. Preserve the fork's explicit duplicate-serial model:
+  an exact serial with multiple matches must show an unambiguous result list
+  rather than silently opening an arbitrary asset. Include this in the later
+  scanning/OCR intake follow-up.
+- [ ] Deploy and physically verify the prepared asset-create ordering follow-up:
+  Status, Location (including the custom-location override), and Available for
+  webshop now appear directly below Model. Legacy product options follow that
+  operational block and remain above model specification attributes. Focused
+  guarded coverage passes 19 tests / 112 assertions; production is unchanged.
 - [ ] Add assisted OCR intake from one device-label photo. Extract and present
   separate candidates for serial number, product ID/model number, manufacturer,
   and model/type (for example `NUC12` or `HP 450`). The operator must confirm or
@@ -206,6 +216,16 @@ working tree for its owning task; this manual commit does not publish it.
   use. Keep the Zebra ZD421 25x25 path as an additional-printer investigation
   until media sensing, calibration, centering, and single-label test output are
   repeatable; avoid unbounded self-test/calibration runs that waste stock.
+- [ ] Add persistent QR alignment calibration per allowed queue and label
+  template. `dymo330`, `dymo_twin_left`, `dymo_twin_right`, and `dymo99010`
+  must remain independent because the physical roll/sensor origin can differ.
+  Provide bounded horizontal/vertical millimetre adjustments, reset, a
+  clipping-aware preview, and exactly one explicit calibration test label.
+  Apply the offset in the Snipe-IT renderer after queue/template selection and
+  audit queue, template, offset, user, and CUPS job ID. Central CUPS continues
+  to own media, driver, Twin input-slot, and routing defaults; do not compensate
+  for one roll by changing the shared 25x25 template or an Olimex image. Follow
+  the [calibration implementation plan](docs/plans/qr-printer-alignment-calibration-2026-12-10.md).
 
 ## Current Guide Review Clearance - 2026-09-10
 
