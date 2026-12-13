@@ -59,6 +59,14 @@ class DeviceLabelOcrController extends Controller
 
         return response()->json([
             ...$candidates,
+            // Every line found, with its box on the photo, so the operator can
+            // take text that wasn't recognised as an identifier.
+            'lines' => array_map(fn (array $line): array => [
+                'text' => $line['text'],
+                'confidence' => $line['confidence'],
+                'box' => $line['box'],
+            ], $recognized['lines']),
+            'image' => $recognized['image'],
             'service_duration_ms' => $recognized['duration_ms'],
         ]);
     }

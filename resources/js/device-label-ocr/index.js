@@ -15,8 +15,16 @@
     var $apply = $('#device-label-ocr-apply');
     var $candidates = $('#device-label-ocr-candidates');
     var $status = $('#device-label-ocr-status');
+    var $reopen = $('#device-label-ocr-reopen');
+    var $preview = $('#device-label-ocr-preview');
+    var boxes = document.getElementById('device-label-ocr-boxes');
+    var $lines = $('#device-label-ocr-lines');
+    var $linePanel = $('#device-label-ocr-line-panel');
+    var $lineText = $('#device-label-ocr-line-text');
+    var $lineStatus = $('#device-label-ocr-line-status');
+    var $fieldSelect = $('#device-label-ocr-field');
+    var SVG_NS = 'http://www.w3.org/2000/svg';
     var latest = null;
-    var previewUrl = null;
 
     function escapeHtml(value) {
         return $('<div>').text(value == null ? '' : String(value)).html();
@@ -78,8 +86,152 @@
         $candidates.find('input[name="' + name + '"]:not(:disabled)').first().prop('checked', true);
     }
 
+    // Every text line found, as a tappable box on the photo and as a list.
+    function renderLines(data) {
+        var lines = data.lines || [];
+        $lines.empty();
+        $linePanel.prop('hidden', true);
+        $lineStatus.text('');
+        while (boxes.firstChild) {
+            boxes.removeChild(boxes.firstChild);
+        }
+
+        if (!lines.length) {
+            $lines.append($('<p class="text-muted">').text(labels.noLines));
+            return;
+        }
+
+        lines.forEach(function (line, index) {
+            $('<button type="button" class="device-label-ocr-line">')
+                .attr('data-index', index)
+                .text(line.text)
+                .appendTo($lines);
+        });
+
+        var image = data.image;
+        if (!image || !image.width || !image.height) {
+            return;
+        }
+        boxes.setAttribute('viewBox', '0 0 ' + image.width + ' ' + image.height);
+        lines.forEach(function (line, index) {
+            if (!line.box || line.box.length < 3) {
+                return;
+            }
+            var polygon = document.createElementNS(SVG_NS, 'polygon');
+            polygon.setAttribute('points', line.box.map(function (point) {
+                return point[0] + ',' + point[1];
+            }).join(' '));
+            polygon.setAttribute('data-index', index);
+            var title = document.createElementNS(SVG_NS, 'title');
+            title.textContent = line.text;
+            polygon.appendChild(title);
+            boxes.appendChild(polygon);
+        });
+        checkOverlayFits();
+    }
+
+    // Hide the boxes if the photo shown is not the one the service measured
+    // (for example a browser that ignores the photo's rotation tag).
+    function checkOverlayFits() {
+        var image = latest && latest.image;
+        var element = $preview.get(0);
+        if (!image || !element.naturalWidth) {
+            return;
+        }
+        var shown = element.naturalWidth / element.naturalHeight;
+        var measured = image.width / image.height;
+        boxes.style.display = Math.abs(shown - measured) / measured > 0.02 ? 'none' : '';
+    }
+
+    function customFieldOptions() {
+        var options = [];
+        $('#custom_fields_content').find('input, textarea').each(function () {
+            var type = (this.type || '').toLowerCase();
+            if (!this.name || this.disabled || ['hidden', 'checkbox', 'radio', 'file', 'button', 'submit'].indexOf(type) !== -1) {
+                return;
+            }
+            var label = this.id ? $('label[for="' + $.escapeSelector(this.id) + '"]').first().text().trim() : '';
+            options.push({ name: this.name, label: label || this.name });
+        });
+        return options;
+    }
+
+    function refreshFieldSelect() {
+        var options = customFieldOptions();
+        $fieldSelect.empty().prop('disabled', !options.length);
+        $fieldSelect.append($('<option value="">').text(options.length ? labels.chooseField : labels.noCustomFields));
+        options.forEach(function (option) {
+            $fieldSelect.append($('<option>').val(option.name).text(option.label));
+        });
+        $linePanel.find('[data-ocr-action="field"]').prop('disabled', !options.length);
+    }
+
+    function selectLine(index) {
+        var line = (latest && latest.lines || [])[index];
+        if (!line) {
+            return;
+        }
+        $lines.find('.device-label-ocr-line').removeClass('is-selected')
+            .filter('[data-index="' + index + '"]').addClass('is-selected');
+        $(boxes).find('polygon').each(function () {
+            this.classList.toggle('is-selected', this.getAttribute('data-index') === String(index));
+        });
+        $lineText.val(line.text);
+        $lineStatus.text('');
+        // Offer only the fields this form has (the create form has no name).
+        $linePanel.find('[data-ocr-action="serial"]').prop('hidden', !$('.js-serial-input').length);
+        $linePanel.find('[data-ocr-action="name"]').prop('hidden', !$('#name').length);
+        $linePanel.find('[data-ocr-action="notes"]').prop('hidden', !$('#notes').length);
+        refreshFieldSelect();
+        $linePanel.prop('hidden', false);
+    }
+
+    function lineStatus(message) {
+        $lineStatus.text(message);
+    }
+
+    function putValue($field, label, value, append) {
+        if (!$field.length) {
+            lineStatus(labels.fieldMissing);
+            return;
+        }
+        var current = $field.val() || '';
+        var next = value;
+        if (append) {
+            next = current ? current.replace(/\s+$/, '') + '\n' + value : value;
+        } else if (current && current !== value && !window.confirm(labels.replaceField.replace(':field', label))) {
+            return;
+        }
+        $field.val(next).trigger('input').trigger('change').trigger('blur');
+        lineStatus(labels.putDone.replace(':field', label));
+    }
+
+    function copyText(text) {
+        var fallback = function () {
+            var element = $lineText.get(0);
+            element.focus();
+            element.select();
+            var copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (exception) {
+                copied = false;
+            }
+            lineStatus(copied ? labels.copied : labels.copyFailed);
+        };
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () {
+                lineStatus(labels.copied);
+            }, fallback);
+        } else {
+            fallback();
+        }
+    }
+
     function render(data) {
         latest = data;
+        renderLines(data);
         $candidates.html(
             renderProducts(data.product_candidates || []) +
             renderSimple(labels.serial, 'device-label-ocr-serial', data.serial_candidates || [], false) +
@@ -93,6 +245,7 @@
         $loading.prop('hidden', true);
         $results.prop('hidden', false);
         $apply.prop('disabled', !$candidates.find('input:checked').length);
+        $reopen.prop('hidden', false);
     }
 
     function showError(message) {
@@ -203,15 +356,19 @@
         }
 
         latest = null;
+        $reopen.prop('hidden', true);
         $loading.prop('hidden', false);
         $results.prop('hidden', true);
         $error.prop('hidden', true).empty();
         $apply.prop('disabled', true);
-        if (previewUrl) {
-            URL.revokeObjectURL(previewUrl);
-        }
-        previewUrl = URL.createObjectURL(file);
-        $('#device-label-ocr-preview').attr('src', previewUrl);
+        // A data: URL, because the content security policy allows data:
+        // images but not blob: ones. The photo stays in the browser only.
+        $preview.removeAttr('src');
+        var reader = new FileReader();
+        reader.onload = function () {
+            $preview.attr('src', reader.result);
+        };
+        reader.readAsDataURL(file);
         $modal.modal('show');
 
         var formData = new FormData();
@@ -285,10 +442,50 @@
         }
     });
 
-    $modal.on('hidden.bs.modal', function () {
-        if (previewUrl) {
-            URL.revokeObjectURL(previewUrl);
-            previewUrl = null;
+    $preview.on('load', checkOverlayFits);
+
+    $reopen.on('click', function () {
+        if (latest) {
+            $modal.modal('show');
+        }
+    });
+
+    $lines.on('click', '.device-label-ocr-line', function () {
+        selectLine(parseInt($(this).attr('data-index'), 10));
+    });
+
+    $(boxes).on('click', 'polygon', function () {
+        selectLine(parseInt(this.getAttribute('data-index'), 10));
+    });
+
+    $linePanel.on('click', '[data-ocr-action]', function () {
+        var value = $.trim($lineText.val());
+        if (!value) {
+            return;
+        }
+        switch ($(this).attr('data-ocr-action')) {
+        case 'copy':
+            copyText(value);
+            break;
+        case 'serial':
+            putValue($('.js-serial-input').first(), labels.serialField, value, false);
+            break;
+        case 'name':
+            putValue($('#name'), labels.nameField, value, false);
+            break;
+        case 'notes':
+            putValue($('#notes'), labels.notesField, value, true);
+            break;
+        case 'field':
+            var name = $fieldSelect.val();
+            if (!name) {
+                return;
+            }
+            var $field = $('#custom_fields_content').find('input, textarea').filter(function () {
+                return this.name === name;
+            }).first();
+            putValue($field, $fieldSelect.find('option:selected').text(), value, false);
+            break;
         }
     });
 })(window.jQuery);

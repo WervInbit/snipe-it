@@ -165,6 +165,43 @@ class DeviceLabelOcrTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_all_lines_and_photo_size_are_returned_for_the_review(): void
+    {
+        Http::fake([
+            'http://device-label-ocr.test/v1/ocr' => Http::response([
+                'lines' => [
+                    [
+                        'text' => 'Memory: 16GB DDR4',
+                        'confidence' => 0.97,
+                        'box' => [[10, 20], [200, 20], [200, 40], [10, 40], ['x', 1], 'junk'],
+                    ],
+                    ['text' => 'Made in China', 'confidence' => 0.91, 'box' => [[1, 2]]],
+                ],
+                'image' => ['width' => 800, 'height' => 600, 'rotation' => 45],
+                'duration_ms' => 120,
+            ]),
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('lines.0.text', 'Memory: 16GB DDR4')
+            ->assertJsonPath('lines.0.box', [[10, 20], [200, 20], [200, 40], [10, 40]])
+            ->assertJsonPath('lines.1.box', [])
+            ->assertJsonPath('image', ['width' => 800, 'height' => 600, 'rotation' => 0]);
+    }
+
+    public function test_review_works_without_photo_size_from_an_older_service(): void
+    {
+        $this->fakeOcr([
+            ['text' => 'Serial: 5CD142FFM3', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('image', null)
+            ->assertJsonPath('lines.0.text', 'Serial: 5CD142FFM3');
+    }
+
     private function scan()
     {
         return $this->actingAs(User::factory()->superuser()->create())
