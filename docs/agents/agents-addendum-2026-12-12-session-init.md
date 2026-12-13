@@ -205,9 +205,16 @@ git push origin \
 - PX13 commits as `jlap_px13` (repository-local identity; the address is a
   placeholder on the reserved `.invalid` domain). The original device-label
   OCR commit keeps its author (`wervinbit_lap`).
-- PX13 still has no GitHub credentials for this repository, so nothing is
-  pushed. Push `claude/serial-search-label-ocr`, `master` and the cleanup from
-  a machine that has them (commands above).
+- Pushed on 2026-12-13 from PX13 with the owner's GitHub account as a
+  collaborator (repository-local git credential setting; the token stays in
+  a git- and docker-ignored file and is never printed): `master`
+  fast-forwarded `c539b9cd1..5425442fc`, the three archive tags, the branch
+  `claude/serial-search-label-ocr`, and the 18 stale branches deleted with
+  leases (all unchanged since the audit; 15 contained in `master`, 3 kept as
+  archive tags). Remaining on GitHub: `master`,
+  `claude/serial-search-label-ocr`, `codex/device-label-ocr-dev` (its commit
+  is in the Claude branch) and `codex/guide-checkpoint-rebased` (equal to
+  `master` now; remove once agents have moved off it).
 - Work laptop: its local OCR Dockerfile is older; the committed one replaces
   it. Copy the local file aside before pulling anyway, then rebuild the OCR
   image (the build needs internet once, for the models) and the front end.
