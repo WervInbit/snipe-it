@@ -102,6 +102,7 @@ public/**/*.map
 docker-compose.yml
 Dockerfile
 !docker/production/Dockerfile
+!services/device-label-ocr/Dockerfile
 Dockerfile.scheduler
 docker/nginx.conf
 public/vendor/livewire/livewire.esm.js

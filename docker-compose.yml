@@ -26,6 +26,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - default
+      - ocr
 
   web:
     image: nginx:1.25-alpine
@@ -73,20 +76,38 @@ services:
     profiles: ["ocr"]
     build:
       context: ./services/device-label-ocr
+      # Models are baked into the image at build time; change them here and
+      # rebuild. The runtime network has no route out, so nothing is fetched.
+      args:
+        OCR_DETECTION_MODEL: ${DEVICE_LABEL_OCR_DETECTION_MODEL:-PP-OCRv6_small_det}
+        OCR_RECOGNITION_MODEL: ${DEVICE_LABEL_OCR_RECOGNITION_MODEL:-PP-OCRv6_medium_rec}
+        OCR_DOC_ORIENTATION_MODEL: ${DEVICE_LABEL_OCR_DOC_ORIENTATION_MODEL-PP-LCNet_x1_0_doc_ori}
+        OCR_TEXTLINE_ORIENTATION_MODEL: ${DEVICE_LABEL_OCR_TEXTLINE_ORIENTATION_MODEL-PP-LCNet_x1_0_textline_ori}
+    image: snipeit/device-label-ocr:local
     environment:
       OCR_SERVICE_TOKEN: ${DEVICE_LABEL_OCR_TOKEN:-}
-      OCR_MODEL: ${DEVICE_LABEL_OCR_MODEL:-PP-OCRv6}
-      OCR_DETECTION_MODEL: ${DEVICE_LABEL_OCR_DETECTION_MODEL:-PP-OCRv6_small_det}
-      OCR_RECOGNITION_MODEL: ${DEVICE_LABEL_OCR_RECOGNITION_MODEL:-PP-OCRv6_medium_rec}
       OCR_LANGUAGE: ${DEVICE_LABEL_OCR_LANGUAGE:-en}
       OCR_CPU_THREADS: ${DEVICE_LABEL_OCR_CPU_THREADS:-4}
       OCR_CONCURRENCY: ${DEVICE_LABEL_OCR_CONCURRENCY:-2}
       OCR_PRELOAD: ${DEVICE_LABEL_OCR_PRELOAD:-true}
     cpus: 8
     mem_limit: 4g
-    volumes:
-      - device_label_ocr_models:/var/lib/device-label-ocr
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - ocr
     restart: unless-stopped
+
+networks:
+  # Internal only: the app reaches the OCR service here, and the OCR service
+  # has no route to the internet or the host network.
+  ocr:
+    internal: true
 
 volumes:
   db_data:
@@ -94,4 +115,3 @@ volumes:
   app_storage:
   app_cache:
   app_node_modules:
-  device_label_ocr_models:

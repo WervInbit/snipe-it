@@ -83,13 +83,14 @@ async def recognize(image: UploadFile = File(...)) -> dict:
     started = time.perf_counter()
     engine = await available_engines.get()
     try:
-        lines = await asyncio.to_thread(engine.recognize, contents)
+        recognized = await asyncio.to_thread(engine.recognize, contents)
     except InvalidImageError as exception:
         raise HTTPException(status_code=422, detail=str(exception)) from exception
     finally:
         available_engines.put_nowait(engine)
 
     return {
-        "lines": lines,
+        "lines": recognized["lines"],
+        "image": recognized["image"],
         "duration_ms": round((time.perf_counter() - started) * 1000),
     }
