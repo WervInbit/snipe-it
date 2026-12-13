@@ -14,6 +14,14 @@ The first supported proposals are:
 - IMEI;
 - EID.
 
+A serial is proposed when the label line starts with a known wording:
+`Serial`, `Serial Number/No./Nr/#`, `S/N`, `SN`, `S.N.`, `Ser. No.`,
+`Serienummer`, `Serie nr`, `Seriennummer`, `Serien-Nr.`, `N° de série` or
+`Service Tag` (in `DeviceLabelCandidateExtractor`). Short forms must stand
+alone, so `HSN-Q27C` or `SN850X` don't count. A wording the extractor misses
+is a small code change with a unit test; the OCR text itself is visible in
+the review.
+
 Product IDs are matched at request time against every active
 `model_numbers.code`. Adding a normal catalogue model-number record therefore
 makes that code discoverable without OCR-specific configuration. The matcher

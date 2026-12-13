@@ -55,4 +55,44 @@ class DeviceLabelCandidateExtractorTest extends TestCase
         $this->assertSame('CW9164I-E', $result['product_label_candidates'][0]['value']);
         $this->assertSame('FGL2752LJF3', $result['serial_candidates'][0]['value']);
     }
+
+    /**
+     * @dataProvider serialWordings
+     */
+    public function test_recognises_common_serial_wordings(string $line): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => $line, 'confidence' => 0.97, 'box' => []],
+        ]);
+
+        $this->assertSame('JAE21430ABC', $result['serial_candidates'][0]['value'] ?? null, $line);
+    }
+
+    public static function serialWordings(): array
+    {
+        return [
+            'SN with colon, no space' => ['SN:JAE21430ABC'],
+            'SN with space' => ['SN JAE21430ABC'],
+            'S.N.' => ['S.N.: JAE21430ABC'],
+            'Ser. No.' => ['Ser. No.: JAE21430ABC'],
+            'Serial #' => ['Serial #: JAE21430ABC'],
+            'Serial Nr' => ['Serial Nr. JAE21430ABC'],
+            'Dutch' => ['Serienummer: JAE21430ABC'],
+            'Dutch short' => ['Serie nr: JAE21430ABC'],
+            'German' => ['Seriennummer: JAE21430ABC'],
+            'German short' => ['Serien-Nr.: JAE21430ABC'],
+            'French' => ['N° de série: JAE21430ABC'],
+        ];
+    }
+
+    public function test_sn_inside_other_words_or_codes_is_not_a_serial_wording(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => 'Input: 19.5V 3.33A HSN-Q27C', 'confidence' => 0.97, 'box' => []],
+            ['text' => 'WD Black SN850X NVMe', 'confidence' => 0.97, 'box' => []],
+            ['text' => 'Snapdragon 8 Gen 2', 'confidence' => 0.97, 'box' => []],
+        ]);
+
+        $this->assertSame([], $result['serial_candidates']);
+    }
 }

@@ -4,7 +4,21 @@ namespace App\Services\Ocr;
 
 class DeviceLabelCandidateExtractor
 {
-    private const SERIAL_LABEL = '(?:serial(?:\s*(?:number|no\.?))?|s\s*\/\s*n|service\s+tag)';
+    /**
+     * Wordings that announce a serial number. Longer forms come first so the
+     * whole wording is consumed. Short forms (SN, Ser. No.) must stand alone,
+     * so "HSN-Q27C" or "SN850X" don't count.
+     */
+    private const SERIAL_LABEL = '(?:'
+        . 'serial\s*(?:number|num\.?|no\.?|nr\.?|\#)|serial'
+        . '|serien?\s*nummer'                          // Dutch, German
+        . '|serien?[\s-]*nr\.?'                        // Serie nr, Serien-Nr.
+        . '|n[°ºo]\.?\s*de\s*s[ée]rie|num[ée]ro\s*de\s*s[ée]rie' // French
+        . '|(?<![\pL\pN])ser\.?\s*(?:no|nr)\.?(?![\pL\pN])'      // Ser. No.
+        . '|s\s*\/\s*n'
+        . '|(?<![\pL\pN])s\.?n\.?(?![\pL\pN])'                   // SN, S.N.
+        . '|service\s+tag'
+        . ')';
 
     private const PRODUCT_LABEL = '(?:product\s*(?:id|number|no\.?)|productid|p\s*\/\s*n|'
         . 'model(?:\s*(?:number|no\.?))?)';
