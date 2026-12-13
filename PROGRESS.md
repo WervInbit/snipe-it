@@ -23,6 +23,23 @@
   forward the uncommitted 2026-09-16 guide-catalog plan. No application code,
   runtime, database, or production state changed.
 
+## Device-Label OCR Image And PX13 Dev Environment
+
+- Reconstructed and hardened `services/device-label-ocr/Dockerfile` (models
+  baked at build time, read-only non-root container, internal network with no
+  route out, telemetry off). Built and tested on PX13; details, versions and
+  the synthetic test results are in
+  `docs/agents/agents-addendum-2026-12-12-session-init.md`.
+- Set up the single PX13 dev stack `snipeit-dev` (app, web, db, OCR) on
+  loopback ports. End-to-end OCR through Snipe-IT works. Found gaps: Cisco
+  `SN:` extraction and upside-down labels. Nothing committed yet.
+- Added orientation classifiers and EXIF rotation to the OCR image: all 21
+  synthetic labels, including upside-down and sideways, now read exactly. The
+  dev stack is open on the home Wi-Fi (HTTPS) for the phone camera test.
+- Built the Lens-style label review: photo with tappable text boxes, edit and
+  copy a line, put it in serial, notes or a custom field, reopen the last label.
+  Tests pass; phone check pending. Details in the 2026-12-12 addendum.
+
 # Session Progress (2026-12-10)
 
 ## Asset Intake Ordering And QR Roll Alignment
