@@ -352,6 +352,7 @@ audits rather than relying on this snapshot.
 - [Open product work](TODO.md)
 - [Session progress](PROGRESS.md)
 - [Agent handbook](AGENTS.md)
+- [Second laptop setup and release access](docs/agents/secondary-development.md)
 - [Security policy](SECURITY.md)
 
 Operator manuals under `docs/manuals/operator-guides/` are versioned separately.

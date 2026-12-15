@@ -7813,3 +7813,13 @@ there are multiple duplicate functions that still need to be removed, sku will b
   persisted: it reduced the render instead of translating the original-size
   QR/text block. Printer alignment remains deferred to the recorded calibration
   follow-up.
+
+### 2026-12-15 - Serial Search And OCR Branch Review
+
+- Compared the production release, remote branches and local development mounts.
+  [Session notes](docs/agents/agents-addendum-2026-12-15-session-init.md) cover
+  the newer OCR branch, intake risks and remaining search work.
+- Prepared a [second-laptop handoff](docs/agents/secondary-development.md)
+  and an offline PX13 kit. Verified the public CA and pinned SSH connection
+  from the primary laptop. Transfer, per-device enrolment and PX13 tests
+  remain pending until the LAN is ready.

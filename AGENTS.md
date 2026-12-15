@@ -27,6 +27,9 @@ This guide keeps automation agents and human contributors aligned on the expecta
 - `docs/agents/agent-progress-consolidated.md` is a historical archive of past session notes; do not append new sessions there.
 - `docs/agents/old/` stores archived yearly logs and prior session addenda (read-only).
 - `docs/fork-notes.md` summarizes fork-level feature deltas; reference PRs or issues when logging changes.
+- For a second development machine, start with `docs/agents/secondary-development.md`.
+  Confirm which checkout serves the app. Olimex imaging and relay recovery
+  have a separate repository and handoff.
 
 ## Operator Guide Authoring
 - Start at `docs/manuals/operator-guides/README.md` and `HANDOFF.md` for the
