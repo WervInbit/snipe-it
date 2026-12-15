@@ -218,3 +218,20 @@ git push origin \
 - Work laptop: its local OCR Dockerfile is older; the committed one replaces
   it. Copy the local file aside before pulling anyway, then rebuild the OCR
   image (the build needs internet once, for the models) and the front end.
+
+## Hand-off check from the work laptop (2026-12-15)
+
+- Codex sent a private kit (kept outside the repo on PX13): notes, the
+  internal CA, the production host key and an SSH config, no secrets. Its
+  review of this branch found an extractor bug (several fields on one line
+  give every field the last value; a trailing MAC can become the serial), a
+  pre-selected choice for ambiguous products, and real-looking identifiers in
+  public tests. These are the next fixes.
+- Read-only checks on PX13: the kit's preflight passes except Buildx (absent;
+  the production image build in `docs/production-deployment.md` uses
+  `docker buildx`). Docker was off, so the dev stack wasn't running and was
+  left off. From the company network, production DNS, HTTPS health and login
+  return 200 and the certificate chain verifies against the internal CA.
+- Not done: SSH access to production (needs a PX13 key and the
+  administrator's approval of the account; the kit's config names an account
+  with elevated rights).
