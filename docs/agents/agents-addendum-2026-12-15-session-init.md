@@ -160,3 +160,27 @@ both point to `5425442fc9`, which adds the deployment record.
   qualify a fresh production image. Full suites, physical phone capture,
   realistic label accuracy, live-scale database performance and production
   host capacity remain untested. No production changes or printer output.
+
+## Phone access on the development laptop
+
+- The regular dev site returned 503 with the web setup warning. Its app
+  container had started with only the base Compose file. The template
+  database host pointed to loopback and no database was selected. Check
+  connectivity and the active Compose files before assuming a fresh install.
+- Verified the existing local override in a temporary container, then
+  recreated just the dev app with the override and reloaded nginx. Pinned
+  both files in that checkout's ignored local environment. A plain Compose
+  dry run kept the running services. Health and login returned 200. No
+  web setup, seeding or migration. The existing MariaDB development data
+  retained 19 assets and 21 users.
+- For the December 15 phone test, port 8443 on the dev hostname served
+  the same SQLite demo and app volume as loopback port 8012. The temporary
+  proxy required separate browser authentication, used the existing dev
+  certificate and a distinct secure session cookie, and was limited to a
+  six-hour session on the Wi-Fi address. The regular site on 443 still
+  serves its own build. These listeners are local runtime configuration.
+- Checked the 24 changed application source files against Git at
+  `90a39811b4`. Chrome at phone width reached Add Asset via HTTPS,
+  uploaded a synthetic label for live OCR, applied the values without
+  saving, and passed navigation and manual Scan lookups. The physical
+  phone's network, camera and real labels still need a user check.

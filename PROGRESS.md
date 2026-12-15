@@ -7934,3 +7934,7 @@ there are multiple duplicate functions that still need to be removed, sku will b
   passed 154 PHP tests (762 assertions), four OCR service tests, the frontend
   build and Chrome checks with synthetic labels. Full suites, real phone
   photos, production-sized database timing and host capacity remain open.
+- Restored the regular dev login by reapplying the local Compose override.
+  The separate [phone review](docs/agents/agents-addendum-2026-12-15-session-init.md#phone-access-on-the-development-laptop)
+  served the current OCR and search build over temporary HTTPS. Verified
+  authenticated upload and lookup from Chrome. Physical phone review pending.
