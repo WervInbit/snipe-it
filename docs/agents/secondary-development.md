@@ -25,8 +25,11 @@ Verify the archive hash against the sender's copy before opening it.
 The 2026-12-13 PX13 record is in
 `docs/agents/agents-addendum-2026-12-12-session-init.md` on
 `claude/serial-search-label-ocr`. Read the later entries for the final state.
-The branch at `d77e52ea2b` includes the earlier OCR implementation. Use it
-or a reviewed successor for OCR. Preserve unrelated work and local branches.
+For the December 15 continuation, use `codex/ocr-serial-search`. It includes
+the earlier Claude OCR branch, serial search fixes, printer settings and
+[direct photo sharing](../device-label-ocr.md#sharing-a-development-photo).
+The offline bundle at `af2d5a5a8f` contains the same application checkpoint.
+Preserve unrelated work and local branches.
 The release record for production is independent of the feature branch.
 
 The local Python preflight in the private PX13 kit checks that specific

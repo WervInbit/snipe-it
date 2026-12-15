@@ -276,10 +276,14 @@ both point to `5425442fc9`, which adds the deployment record.
 
 ## Private OCR handoff
 
-- Resume from the private checkpoint on top of `ed79323256`. It includes
+- The offline checkpoint `af2d5a5a8f` builds on `ed79323256`. It includes
   the printer settings integration, serial search, OCR fixes and direct
   photo sharing through `6d8d1345c8`. The earlier Claude branch alone lacks
-  those changes. Keep further commits local until publication is approved.
+  those changes.
+- The owner subsequently approved publishing the integrated branch
+  `codex/ocr-serial-search`. Use that branch for online continuation.
+  If the bundle was already imported, compare histories before switching.
+  The archive, real photos, local configuration and database stay off Git.
 - Follow [secondary development](secondary-development.md) using the
   imported branch. Check the actual Compose mount, local OCR service,
   frontend build and pending printer settings migration on PX13. The dev

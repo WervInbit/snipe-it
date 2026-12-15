@@ -7959,5 +7959,6 @@ there are multiple duplicate functions that still need to be removed, sku will b
   photo in Chrome at 390 px and verified one exact match, the selected
   model number and the serial on the unsaved form. No asset was created.
 - [PX13 continuation](docs/agents/agents-addendum-2026-12-15-session-init.md#private-ocr-handoff)
-  uses a local Git bundle based on the earlier PX13 commit. The receiving
-  laptop keeps its own configuration and catalogue. No public push.
+  can use the offline bundle at `af2d5a5a8f` or the integrated Git branch
+  `codex/ocr-serial-search`. The branch includes the same application code.
+  The receiving laptop keeps its own configuration and catalogue.
