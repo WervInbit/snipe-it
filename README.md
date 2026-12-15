@@ -355,6 +355,7 @@ audits rather than relying on this snapshot.
 - [Second laptop setup and release access](docs/agents/secondary-development.md)
 - [Tag and serial search, QR lookup and duplicate confirmation](docs/sequential-identifiers.md)
 - [Optional device-label OCR setup and review](docs/device-label-ocr.md)
+- [Reporting a misread label on development](docs/device-label-ocr.md#development-scan-reports)
 - [Choose CUPS printers for asset and component QR labels](docs/label-printer-settings.md)
 - [Security policy](SECURITY.md)
 

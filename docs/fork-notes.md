@@ -6,6 +6,11 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-15
 
+- Added [opt-in development scan reports](device-label-ocr.md#development-scan-reports)
+  for comparing the intended serial and product code against an actual OCR
+  response. The detector now limits working image size, the phone displays
+  elapsed time and a separate-line serial requires explicit review.
+
 - The local integration branch adds [serial and tag search](sequential-identifiers.md)
   to navigation and manual scans. Visible matches determine whether to open
   one item or display a chooser. [Label OCR](device-label-ocr.md) now

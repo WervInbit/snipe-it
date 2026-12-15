@@ -207,3 +207,33 @@ both point to `5425442fc9`, which adds the deployment record.
   on the regular site. No asset was saved or label printed. Existing
   missing logo and avatar files still return 404. Physical phone testing
   remains open. This runtime change did not require a new PHP test run.
+
+## Phone OCR diagnostics
+
+- The first phone request returned 200 after about 46 seconds. The detector
+  processed a nearly full 3024 by 4032 frame. The worker reached its 3 GiB
+  memory limit and reported about 1.2 GB of swap. It did not crash.
+- Limited only the detector input to 1536 pixels on its longest side.
+  Reloaded the dev OCR worker. A different synthetic image at the same
+  resolution took 15.1 seconds in the service and 15.8 seconds end to end.
+  Observed peak worker memory was 1.73 GiB with zero swap. This is a
+  functional check, not a controlled comparison of the same photograph.
+- The new build on the regular dev hostname includes a timer, download of
+  the original photo and [explicit scan reporting](../device-label-ocr.md#development-scan-reports).
+  Local debug mode was enabled only on that checkout. The report action
+  reuses the actual scan. Verified the expected and detected values, 27
+  lines, box coordinates and full image dimensions from the private saved
+  report. Removed the synthetic test report. No asset was created.
+- The extractor recognizes Product Code and declines unrelated next lines
+  when the boxes are distant. Any separate-line serial requires a choice.
+  An explicit serial from a tapped line clears the automatic selection.
+- At review time the regular dev catalogue contained no NUC model or
+  product code. The September 29 production release notes mention
+  `SWNUC12WSKI5000`. Verify the specific device against an operator report
+  before recommending a catalogue change. No production query or data edit.
+- Tests passed on the isolated in-memory SQLite database after config
+  clearing and preflight (72 tests, 339 assertions). Five Python tests
+  passed with one existing test-client deprecation warning. The production
+  Mix build passed. Only the OCR JS and source map changed in the manifest.
+  Focused PHPStan and PSR-12 checks passed. Real phone accuracy, rotated
+  label accuracy, capacity under concurrent load and full suites remain open.

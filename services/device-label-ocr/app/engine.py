@@ -94,7 +94,13 @@ class PaddleOcrEngine:
         self.load()
         image = self._decode(contents)
         height, width = int(image.shape[0]), int(image.shape[1])
-        results = self._ocr.predict(input=image)
+        # Bound the detector's working set on phone photos. Paddle maps boxes
+        # back before cropping the original pixels for text recognition.
+        results = self._ocr.predict(
+            input=image,
+            text_det_limit_type="max",
+            text_det_limit_side_len=1536,
+        )
         lines: list[dict[str, Any]] = []
         rotation = 0
 
@@ -188,10 +194,10 @@ class PaddleOcrEngine:
     def _decode(contents: bytes) -> np.ndarray:
         try:
             with Image.open(BytesIO(contents)) as source:
-                source.load()
                 width, height = source.size
                 if width < 1 or height < 1 or width * height > 40_000_000:
                     raise InvalidImageError("Image dimensions are invalid or too large.")
+                source.load()
                 # Phone cameras often store the picture sideways with an
                 # EXIF "rotate" tag; apply it so the pixels match the photo.
                 upright = ImageOps.exif_transpose(source)

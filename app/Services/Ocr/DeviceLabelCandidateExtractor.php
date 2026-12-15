@@ -22,7 +22,7 @@ class DeviceLabelCandidateExtractor
         . '|service\s+tag'
         . ')';
 
-    private const PRODUCT_LABEL = '(?:product(?:\s*(?:id|number|no\.?))?|p\s*\/\s*n|pid|mtm|'
+    private const PRODUCT_LABEL = '(?:product(?:\s*(?:id|code|number|no\.?))?|p\s*\/\s*n|pid|mtm|'
         . 'type(?=\s*[:=])|model(?:\s*(?:number|no\.?))?)';
 
     // Capture the wording separately so that the next field always closes the current value.
@@ -34,7 +34,7 @@ class DeviceLabelCandidateExtractor
         . ')(?![\pL\pN._\/#-])(?:\s*\([^()]{1,60}\))?\s*[:=]?\s*/iu';
 
     /**
-     * @param  array<int, array{text: string, confidence: float, box: array}>  $lines
+     * @param  array<int, array{text: string, confidence: float, box?: array}>  $lines
      * @return array{
      *   serial_candidates: array<int, array>,
      *   product_label_candidates: array<int, array>,
@@ -42,7 +42,7 @@ class DeviceLabelCandidateExtractor
      *   eid_candidates: array<int, array>
      * }
      */
-    public function extract(array $lines): array
+    public function extract(array $lines, int $rotation = 0): array
     {
         $serials = [];
         $products = [];
@@ -58,6 +58,9 @@ class DeviceLabelCandidateExtractor
                 $tail = trim(substr($line['text'], $offset, $next === null ? null : $next - $offset));
                 $sourceIndex = $index;
                 if ($tail === '' && $next === null && isset($lines[$index + 1])) {
+                    if (!$this->isAdjacent($line['box'] ?? [], $lines[$index + 1]['box'] ?? [], $rotation)) {
+                        continue;
+                    }
                     $following = trim($lines[$index + 1]['text']);
                     if (preg_match(self::FIELD, $following, $match, PREG_OFFSET_CAPTURE)) {
                         $following = trim(substr($following, 0, $match[0][1]));
@@ -83,6 +86,9 @@ class DeviceLabelCandidateExtractor
                 } elseif (preg_match(self::TOKEN, $tail, $token)) {
                     $candidate = $this->candidate($token[1], $confidence, $sourceIndex, $source['text']);
                     if (isset($field['serial']) && $field['serial'][1] >= 0) {
+                        if ($sourceIndex !== $index) {
+                            $candidate['separate_line'] = true;
+                        }
                         $this->addUnique($serials, $candidate);
                     } elseif (isset($field['product']) && $field['product'][1] >= 0) {
                         $this->addUnique($products, $candidate);
@@ -97,6 +103,43 @@ class DeviceLabelCandidateExtractor
             'imei_candidates' => array_values($imeis),
             'eid_candidates' => array_values($eids),
         ];
+    }
+
+    // OCR reading order can jump to an unrelated sticker. Use line height
+    // as the distance unit so the check is independent of photo resolution.
+    private function isAdjacent(array $heading, array $value, int $rotation): bool
+    {
+        if (!$heading || !$value) {
+            // Older OCR services omit boxes. Split serials still need an explicit choice.
+            return true;
+        }
+
+        [$left, $top, $right, $bottom] = $this->bounds($heading, $rotation);
+        [$x1, $y1, $x2, $y2] = $this->bounds($value, $rotation);
+        $height = max(1, $bottom - $top);
+        $sameRow = min($bottom, $y2) - max($top, $y1) >= 0.4 * $height;
+        if ($sameRow) {
+            return $x1 >= $right - $height && $x1 <= $right + 5 * $height;
+        }
+
+        return $y1 >= $bottom - 0.4 * $height && $y1 <= $bottom + 2 * $height
+            && $x1 <= $right + $height && $x2 >= $left - $height;
+    }
+
+    /** @return array{float, float, float, float} */
+    private function bounds(array $box, int $rotation): array
+    {
+        // Compare in reading orientation. Both boxes share the same origin.
+        $points = array_map(static fn (array $point): array => match ($rotation) {
+            90 => [-$point[1], $point[0]],
+            180 => [-$point[0], -$point[1]],
+            270 => [$point[1], -$point[0]],
+            default => $point,
+        }, $box);
+        $x = array_column($points, 0);
+        $y = array_column($points, 1);
+
+        return [min($x), min($y), max($x), max($y)];
     }
 
     /** @return \Generator<int, string> */

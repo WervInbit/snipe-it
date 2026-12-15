@@ -10,6 +10,12 @@
     var $file = $('#device-label-ocr-file');
     var $modal = $('#device-label-ocr-modal');
     var $loading = $('#device-label-ocr-loading');
+    var $elapsed = $('#device-label-ocr-elapsed');
+    var $download = $('#device-label-ocr-download');
+    var $debug = $('#device-label-ocr-debug');
+    var $saveReport = $('#ocr-debug-save');
+    var $reportStatus = $('#ocr-debug-response');
+    var reviewFile = null;
     var $results = $('#device-label-ocr-results');
     var $error = $('#device-label-ocr-error');
     var $apply = $('#device-label-ocr-apply');
@@ -79,8 +85,9 @@
         var html = '';
         candidates.forEach(function (candidate, index) {
             var invalid = validateImei && candidate.valid === false;
+            var note = candidate.separate_line ? labels.separateLine : '';
             html += radio(name, index, '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, invalid,
-                invalid ? labels.invalidImei : '');
+                invalid ? labels.invalidImei : note);
             if (candidate.existing_url) {
                 html += $('<a>', {
                     href: candidate.existing_url, target: '_blank', rel: 'noopener noreferrer',
@@ -98,8 +105,9 @@
         $choices.first().closest('section').append(
             $('<label>', { class: 'device-label-ocr-candidate text-muted' }).append($skip, ' ' + labels.skip)
         );
-        var existing = name === 'device-label-ocr-serial' && latest.serial_candidates[0].existing_url;
-        ($choices.length === 1 && !existing ? $choices : $skip).prop('checked', true);
+        var serial = name === 'device-label-ocr-serial' && latest.serial_candidates[0];
+        var needsReview = serial && (serial.existing_url || serial.separate_line);
+        ($choices.length === 1 && !needsReview ? $choices : $skip).prop('checked', true);
     }
 
     function updateApply() {
@@ -225,6 +233,10 @@
             return;
         }
         $field.val(next).trigger('input').trigger('change').trigger('blur');
+        if ($field.is('.js-serial-input')) {
+            $candidates.find('input[name="device-label-ocr-serial"][value=""]').prop('checked', true);
+            updateApply();
+        }
         lineStatus(labels.putDone.replace(':field', label));
     }
 
@@ -253,6 +265,7 @@
 
     function render(data) {
         latest = data;
+        $debug.prop('hidden', !data.debug_scan);
         renderLines(data);
         $candidates.html(
             renderProducts(data.product_candidates || []) +
@@ -378,6 +391,10 @@
         }
 
         var id = ++scanId;
+        reviewFile = $debug.length ? file : null;
+        $debug.prop('open', false).find('input,textarea').val('').prop('disabled', false);
+        $reportStatus.empty();
+        $saveReport.prop('disabled', false);
         if (upload) upload.abort();
         window.clearTimeout(applyTimer);
         applyTimer = null;
@@ -387,23 +404,38 @@
         latest = null;
         $reopen.prop('hidden', true);
         $loading.prop('hidden', false);
+        $elapsed.empty();
         $results.prop('hidden', true);
         $error.prop('hidden', true).empty();
         $apply.prop('disabled', true);
         // A data: URL, because the content security policy allows data:
         // images but not blob: ones. The photo stays in the browser only.
         $preview.removeAttr('src');
+        $download.removeAttr('href download').prop('hidden', true);
         var reader = new FileReader();
         reader.onload = function () {
-            if (id === scanId) $preview.attr('src', reader.result);
+            if (id !== scanId) return;
+            $preview.attr('src', reader.result);
+            var extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }[file.type];
+            if (extension) {
+                $download.attr({href: reader.result, download: 'label.' + extension}).prop('hidden', false);
+            }
         };
         reader.readAsDataURL(file);
         $modal.modal('show');
 
         var formData = new FormData();
         formData.append('image', file);
+        var started = Date.now();
+        var clock = window.setInterval(function () {
+            if (id === scanId) {
+                $elapsed.text(labels.elapsed.replace(':seconds', Math.floor((Date.now() - started) / 1000)));
+            }
+        }, 1000);
         upload = $.ajax({
             url: $root.data('endpoint'),
+            timeout: (Number($root.data('timeout')) || 85) * 1000,
+            dataType: 'json',
             method: 'POST',
             data: formData,
             processData: false,
@@ -412,10 +444,46 @@
                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
                 'Accept': 'application/json'
             }
+        }).always(function () {
+            window.clearInterval(clock);
         }).done(function (data) {
             if (id === scanId) render(data);
-        }).fail(function (xhr) {
-            if (id === scanId) showError(xhr.responseJSON && xhr.responseJSON.message);
+        }).fail(function (xhr, reason) {
+            if (id === scanId) showError(reason === 'timeout' ? labels.timeout : xhr.responseJSON && xhr.responseJSON.message);
+        });
+    });
+
+    $debug.on('keydown', 'input', function (event) {
+        if (event.key === 'Enter') event.preventDefault();
+    });
+
+    $saveReport.on('click', function () {
+        if (!reviewFile || !latest || !latest.debug_scan || $saveReport.prop('disabled')) return;
+        var id = scanId;
+        var data = new FormData();
+        data.append('image', reviewFile);
+        data.append('scan', latest.debug_scan);
+        data.append('serial', $('#ocr-expected-serial').val());
+        data.append('product', $('#ocr-expected-product').val());
+        data.append('note', $('#ocr-debug-note').val());
+        $debug.find('input,textarea,button').prop('disabled', true);
+        $reportStatus.empty();
+        $.ajax({
+            url: $debug.data('endpoint'),
+            method: 'POST',
+            timeout: 30000,
+            data: data,
+            dataType: 'json',
+            processData: false,
+            contentType: false,
+            headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'), 'Accept': 'application/json' }
+        }).done(function (report) {
+            if (id !== scanId) return;
+            $reportStatus.text($debug.data('saved').replace(':reference', report.reference));
+        }).fail(function () {
+            if (id !== scanId) return;
+            $reportStatus.text($debug.data('failed'));
+            $debug.find('input,textarea,button').prop('disabled', false);
         });
     });
 

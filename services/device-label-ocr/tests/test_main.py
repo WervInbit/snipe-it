@@ -54,6 +54,27 @@ def test_boxes_map_back_onto_the_uploaded_photo() -> None:
     assert to_upload([[1], "x", [500, -3]], 0, 100, 40) == [[100, 0]]
 
 
+def test_phone_photo_limits_detection_and_preserves_original_coordinates() -> None:
+    class Detector:
+        def predict(self, *, input, text_det_limit_type, text_det_limit_side_len):
+            assert input.shape == (2048, 1536, 3)
+            assert text_det_limit_type == "max"
+            assert text_det_limit_side_len == 1536
+            return [{
+                "rec_texts": ["SN: TEST123"],
+                "rec_scores": [0.98],
+                "rec_polys": [[[100, 1800], [600, 1800], [600, 1900], [100, 1900]]],
+            }]
+
+    image = io.BytesIO()
+    Image.new("RGB", (1536, 2048), "white").save(image, format="JPEG")
+    engine = main.PaddleOcrEngine()
+    engine._ocr = Detector()
+    result = engine.recognize(image.getvalue())
+    assert result["image"] == {"width": 1536, "height": 2048, "rotation": 0}
+    assert result["lines"][0]["box"][2] == [600, 1900]
+
+
 def test_rejects_non_image(monkeypatch) -> None:
     monkeypatch.setenv("OCR_PRELOAD", "false")
     monkeypatch.setenv("OCR_SERVICE_TOKEN", "test-token")

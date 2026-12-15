@@ -7943,3 +7943,9 @@ there are multiple duplicate functions that still need to be removed, sku will b
   Verified HTTPS login, label upload, partial and exact serial lookup and
   printer settings. Dev retains 19 assets and 21 users after the nullable
   printer migration. Real camera testing and production rollout remain open.
+- [Phone OCR diagnostics](docs/agents/agents-addendum-2026-12-15-session-init.md#phone-ocr-diagnostics)
+  are enabled on the regular dev site. Verified private, opt-in scan
+  reports, a phone-sized synthetic image, serial review and reduced memory
+  use. Passed 72 PHP tests, five service tests, the frontend build and
+  focused static checks. The NUC photo and expected values are still needed
+  to diagnose that label. Full suites and production rollout remain open.

@@ -129,4 +129,8 @@ This guide keeps automation agents and human contributors aligned on the expecta
   QR routing separate and retain `IdentifierDuplicateService` for writes,
   including checks against deleted records. See `docs/device-label-ocr.md`
   for the optional intake service and its review steps.
+- For a reported OCR problem, use the reference and the
+  [local report procedure](docs/device-label-ocr.md#development-scan-reports).
+  Keep photos, real serials, OCR text and debug reports out of Git. Use
+  synthetic fixtures when reproducing a finding.
 - When adding third-party packages, vet licenses and update `SECURITY.md` if new attack surfaces appear.

@@ -60,6 +60,11 @@
   development. The optional internal OCR service proposes serial, product
   ID, IMEI and EID. Operators can skip fields, choose a catalogue match or
   open an existing record. Normal save and duplicate checks still apply.
+- [x] Add [development scan reports](docs/device-label-ocr.md#development-scan-reports)
+  with expected values, OCR lines, boxes, suggestions and the normalized photo.
+- [ ] Reproduce the reported NUC12 scan from an opted-in report. Verify
+  the exact label code before reconciling the missing development catalogue
+  variant. Check serial extraction independently of the product match.
 - [ ] Try real phone photos, rotated and large images, existing devices,
   ambiguous products, LTE fields and manual fallback. Check service capacity
   and agree on production configuration before enabling OCR. It defaults off.

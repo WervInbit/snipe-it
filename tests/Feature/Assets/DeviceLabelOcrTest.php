@@ -6,8 +6,10 @@ use App\Models\AssetModel;
 use App\Models\Asset;
 use App\Models\ModelNumber;
 use App\Models\User;
+use App\Services\Ocr\DeviceLabelOcrReports;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DeviceLabelOcrTest extends TestCase
@@ -217,6 +219,67 @@ class DeviceLabelOcrTest extends TestCase
         $this->scan()->assertJsonPath('serial_candidates.0.existing_url', route('identifiers.choose', [
             'field' => 'serial', 'value' => 'DEMO-123',
         ]));
+    }
+
+    public function testDebugReportsAreOptInAndDoNotRerunOcrOrCreateAnAsset(): void
+    {
+        Storage::fake('local');
+        config()->set('device_label_ocr.debug_reports', true);
+        $this->fakeOcr([['text' => 'S/N: DEMO10', 'confidence' => 0.9, 'box' => []]]);
+        $before = Asset::count();
+        $scan = $this->scan()->assertOk()->json('debug_scan');
+        $disk = Storage::disk('local');
+        $this->assertSame([], $disk->allFiles(DeviceLabelOcrReports::DIRECTORY));
+        $result = $this->post(route('hardware.device-label-ocr.debug'), [
+            'image' => UploadedFile::fake()->image('label.jpg', 800, 600),
+            'scan' => $scan,
+            'serial' => 'DEMO1O',
+            'product' => 'SAMPLE-5000',
+        ])->assertCreated();
+        $directory = DeviceLabelOcrReports::DIRECTORY . '/' . $result->json('reference');
+        $report = json_decode($disk->get($directory . '/report.json'), true);
+        $disk->assertExists($directory . '/label.jpg');
+        $this->assertSame('DEMO1O', $report['expected']['serial']);
+        $this->assertSame('DEMO10', $report['observed']['serial_candidates'][0]['value']);
+        $this->assertSame(731, $report['observed']['service_duration_ms']);
+        $this->assertSame($before, Asset::count());
+        Http::assertSentCount(1);
+        touch($disk->path($directory . '/report.json'), time() - 90000);
+        clearstatcache();
+        DeviceLabelOcrReports::prune();
+        $disk->assertMissing($directory . '/label.jpg');
+    }
+
+    public function testDebugReportRejectsAMismatchedPhotoUserAndModifiedToken(): void
+    {
+        Storage::fake('local');
+        config()->set('device_label_ocr.debug_reports', true);
+        $this->fakeOcr([]);
+        $scan = $this->scan()->assertOk()->json('debug_scan');
+        $url = route('hardware.device-label-ocr.debug');
+        $this->post($url, ['scan' => $scan, 'image' => UploadedFile::fake()->image('x.jpg', 99, 99)])
+            ->assertStatus(422);
+        $this->post($url, ['scan' => 'invalid', 'image' => UploadedFile::fake()->image('x.jpg', 800, 600)])
+            ->assertStatus(422);
+        $this->actingAs(User::factory()->superuser()->create())->post($url, [
+            'scan' => $scan, 'image' => UploadedFile::fake()->image('x.jpg', 800, 600),
+        ])->assertStatus(422);
+        $this->actingAs(User::factory()->create())->post($url, [])->assertForbidden();
+        $this->assertSame([], Storage::disk('local')->allFiles(DeviceLabelOcrReports::DIRECTORY));
+    }
+
+    public function testDebugReportsDefaultOffAndRemainUnavailableOutsideDevelopment(): void
+    {
+        $this->fakeOcr([]);
+        $this->scan()->assertOk()->assertJsonMissingPath('debug_scan');
+        $this->post(route('hardware.device-label-ocr.debug'), [])->assertNotFound();
+        config()->set('device_label_ocr.debug_reports', true);
+        $this->app->instance('env', 'production');
+        try {
+            $this->assertFalse(DeviceLabelOcrReports::enabled());
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
     }
 
     private function scan()

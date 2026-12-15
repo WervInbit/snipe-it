@@ -35,6 +35,10 @@ Route::group(
             ->middleware('throttle:device-label-ocr')
             ->name('hardware.device-label-ocr');
 
+        Route::post('device-label-ocr/debug', [DeviceLabelOcrController::class, 'report'])
+            ->middleware('throttle:6,1')
+            ->name('hardware.device-label-ocr.debug');
+
         Route::get('create/legacy-workflow-items', [LegacyWorkflowAttestationController::class, 'options'])
             ->name('hardware.legacy-workflow-items');
         

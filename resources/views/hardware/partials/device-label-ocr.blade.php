@@ -2,6 +2,7 @@
     class="form-group"
     id="device-label-ocr"
     data-endpoint="{{ route('hardware.device-label-ocr') }}"
+    data-timeout="{{ (int) config('device_label_ocr.timeout') + 20 }}"
 >
     <label class="col-md-3 control-label">{{ trans('device_label_ocr.action') }}</label>
     <div class="col-md-7 col-sm-12">
@@ -39,9 +40,27 @@
                 <div id="device-label-ocr-loading" class="text-center device-label-ocr-loading">
                     <i class="fas fa-spinner fa-spin fa-2x" aria-hidden="true"></i>
                     <p>{{ trans('device_label_ocr.loading') }}</p>
+                    <p id="device-label-ocr-elapsed" class="text-muted"></p>
                 </div>
                 <div id="device-label-ocr-error" class="alert alert-danger" hidden></div>
                 <div id="device-label-ocr-results" hidden>
+                    @if(\App\Services\Ocr\DeviceLabelOcrReports::enabled())
+                        <details id="device-label-ocr-debug" class="well well-sm"
+                            data-endpoint="{{ route('hardware.device-label-ocr.debug') }}"
+                            data-saved="{{ trans('device_label_ocr.debug_saved') }}"
+                            data-failed="{{ trans('device_label_ocr.debug_failed') }}">
+                            <summary>{{ trans('device_label_ocr.debug_title') }}</summary>
+                            <p>{{ trans('device_label_ocr.debug_help') }}</p>
+                            <label for="ocr-expected-serial">{{ trans('device_label_ocr.expected_serial') }}</label>
+                            <input type="text" class="form-control" id="ocr-expected-serial" maxlength="255" autocomplete="off" spellcheck="false">
+                            <label for="ocr-expected-product">{{ trans('device_label_ocr.expected_product') }}</label>
+                            <input type="text" class="form-control" id="ocr-expected-product" maxlength="255" autocomplete="off" spellcheck="false">
+                            <label for="ocr-debug-note">{{ trans('device_label_ocr.debug_note') }}</label>
+                            <textarea class="form-control" id="ocr-debug-note" rows="2" maxlength="1000"></textarea>
+                            <button type="button" class="btn btn-default" id="ocr-debug-save">{{ trans('device_label_ocr.debug_save') }}</button>
+                            <div id="ocr-debug-response" role="status" aria-live="polite"></div>
+                        </details>
+                    @endif
                     <div class="alert alert-warning">{{ trans('device_label_ocr.review_notice') }}</div>
                     <div class="row">
                         <div class="col-sm-6">
@@ -50,6 +69,10 @@
                                     <img id="device-label-ocr-preview" alt="{{ trans('device_label_ocr.photo_alt') }}">
                                     <svg id="device-label-ocr-boxes" preserveAspectRatio="none" aria-hidden="true" focusable="false"></svg>
                                 </div>
+                                <a id="device-label-ocr-download" class="btn btn-link" hidden>
+                                    <i class="fas fa-download" aria-hidden="true"></i>
+                                    {{ trans('device_label_ocr.download') }}
+                                </a>
                             </div>
                             <section class="device-label-ocr-section">
                                 <h5>{{ trans('device_label_ocr.lines_title') }}</h5>
@@ -106,6 +129,9 @@
     'partialApply' => trans('device_label_ocr.partial_apply'),
     'replaceConfirm' => trans('device_label_ocr.replace_confirm'),
     'uploadFailed' => trans('device_label_ocr.upload_failed'),
+    'elapsed' => trans('device_label_ocr.elapsed'),
+    'timeout' => trans('device_label_ocr.timeout'),
+    'separateLine' => trans('device_label_ocr.separate_line'),
     'source' => trans('device_label_ocr.source'),
     'confidence' => trans('device_label_ocr.confidence'),
     'noLines' => trans('device_label_ocr.no_lines'),
@@ -126,9 +152,13 @@
 @push('css')
     <style nonce="{{ csrf_token() }}">
         .device-label-ocr-loading { padding: 32px 0; }
+        #device-label-ocr-debug summary { display: list-item; font-weight: bold; cursor: pointer; }
+        #device-label-ocr-debug p, #device-label-ocr-debug label, #ocr-debug-save { margin-top: 10px; }
+        #ocr-debug-response { font-weight: bold; overflow-wrap: anywhere; }
         .device-label-ocr-candidate { display: block; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-weight: normal; }
         .device-label-ocr-candidate + .device-label-ocr-candidate { margin-top: 6px; }
         .device-label-ocr-candidate input { margin-right: 8px; }
+        .device-label-ocr-candidate .label { display: inline-block; white-space: normal; text-align: left; line-height: 1.4; }
         .device-label-ocr-source { display: block; margin: 4px 0 0 24px; overflow-wrap: anywhere; }
         .device-label-ocr-section { margin-bottom: 20px; }
         .device-label-ocr-section h5 { font-weight: 700; }

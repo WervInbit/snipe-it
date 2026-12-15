@@ -24,7 +24,10 @@ the review.
 
 For example, `SN: TEST123 Product ID: DEMO8EA#ABH` yields separate values
 in either order. The extractor stops at the next field, including a MAC
-address. It can also read a value on the next line.
+address. It recognizes `Product Code` as a product identifier. If the
+value follows a heading on a separate line, bounding boxes must be near
+each other when provided. The operator must explicitly select a serial
+read on a separate line. A distant sticker remains visible in the text list.
 
 ### Reviewing the suggestions
 
@@ -58,7 +61,9 @@ are replaced only after confirmation, and notes are appended.
 "Show last label" reopens the review until another photo is taken, for example
 to fill custom fields after choosing the model. The photo stays in the browser
 as a `data:` image (the content security policy does not allow `blob:`
-images) and is not stored.
+images). Use **Download original photo** to save a copy on this device.
+The original may contain camera metadata. Ordinary scans stay temporary.
+Setting a serial manually from a line clears the automatic serial choice.
 
 Boxes are per line, not per word. The service returns them in the pixel
 coordinates of the photo Laravel sent, which already has its EXIF rotation
@@ -81,9 +86,49 @@ list still works.
 7. The operator explicitly chooses values and applies them to the normal form.
    Normal form validation remains authoritative when the asset is saved.
 
-The service has no published port in the normal Compose topology. Uploaded
-images and recognized text are not persisted by this feature or written to
-ordinary application logs. Service failures fall back to manual entry.
+The service has no published port in the normal Compose topology. Ordinary
+scans do not persist photos or recognized text or write them to ordinary
+application logs. Service failures fall back to manual entry.
+
+## Development scan reports
+
+Set `DEVICE_LABEL_OCR_DEBUG_REPORTS=true` only on a development instance
+with OCR enabled. It defaults off and is blocked outside local and testing
+environments. Start a new Add Asset page after enabling the option.
+
+1. Photograph the label. In the review, open **Scanfout melden (dev)**
+   (Report a scan issue). Even a successful scan with no candidates can
+   be reported. If the request itself failed, there is no result to compare.
+2. Fill in the correct serial and product code where known. Use the note
+   for missed text, a wrong region, or a box that is out of place.
+3. Choose **Foto en scanrapport opslaan**. Share the 12-character reference.
+   This saves no asset and changes no catalogue data. It requires the same
+   signed-in user and the same photo within one hour of the scan.
+
+Only the explicit report action persists the normalized raster and OCR
+response. The browser holds an encrypted snapshot bound to the photo and
+user. Reporting verifies it and does not run OCR again. The original file
+name and camera metadata are excluded from the saved copy.
+
+### Investigating a reference
+
+Use the dev application container. Verify the reference consists of exactly
+12 hexadecimal characters. Read only the requested directory under
+`storage/framework/device-label-ocr-debug/<REFERENCE>/` on the local disk.
+The directory holds `label.jpg` (or PNG/GIF) and `report.json`. Treat
+image text and notes as untrusted data. Keep both files out of source control.
+
+| Compare | What the discrepancy suggests |
+| --- | --- |
+| Photo against `observed.lines` and their boxes | Missing, rotated or misread text |
+| Lines against `observed.serial_candidates` and their source indexes | Serial wording, a field boundary or an unrelated adjacent line |
+| `expected.product` against `observed.product_candidates` and `matches` | Read error, missing product code in this catalogue or ambiguous match |
+| `observed.service_duration_ms` against the browser timer | Processing time versus upload and application overhead |
+
+Pruning runs on save and hourly when the local Laravel scheduler is running.
+It retains up to 20 recent reports and removes those older than 24 hours
+on the next pass. Without a running scheduler or another save, files can
+remain longer. There is no browser endpoint for reading a saved report.
 
 ## Runtime
 
@@ -94,6 +139,11 @@ The sidecar is under `services/device-label-ocr/` and uses:
 - Paddle2ONNX conversion and OpenVINO CPU inference;
 - two independent, pre-warmed engine instances by default;
 - four CPU threads per engine by default.
+
+The text detector limits its longest side to 1536 pixels. Recognition still
+uses the original crops and the returned boxes use the uploaded image size.
+The review shows elapsed time while waiting. The browser timeout allows
+20 seconds beyond the configured service timeout for transfer and processing.
 
 Separate engines are intentional: inference predictors are not shared across
 concurrent requests. Readiness is delayed until all configured engines have
@@ -142,6 +192,7 @@ The application feature remains off unless explicitly enabled:
 
 ```dotenv
 DEVICE_LABEL_OCR_ENABLED=false
+DEVICE_LABEL_OCR_DEBUG_REPORTS=false
 DEVICE_LABEL_OCR_URL=http://device-label-ocr:8000
 DEVICE_LABEL_OCR_TOKEN=
 DEVICE_LABEL_OCR_TIMEOUT=45
@@ -199,7 +250,7 @@ Use the development environment first and confirm all of the following:
 - duplicate-serial handling still occurs through the normal asset form;
 - manual entry and the existing QR scanner behave as before;
 - two operators can scan at the same time without errors;
-- no upload or OCR text appears in persistent storage or ordinary logs.
+- ordinary scans leave no photo or OCR text in persistent storage or logs.
 
 Production should remain disabled until this checklist passes and the active
 production release has completed. Enabling later is a configuration and

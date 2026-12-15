@@ -79,6 +79,27 @@ class DeviceLabelCandidateExtractorTest extends TestCase
         $this->assertSame('ABC-123/XY', $result['serial_candidates'][0]['value']);
         $this->assertSame(1, $result['serial_candidates'][0]['line_index']);
         $this->assertSame(0.88, $result['serial_candidates'][0]['confidence']);
+        $this->assertTrue($result['serial_candidates'][0]['separate_line']);
+    }
+
+    public function testProductCodeAndSeparateSerialAreNotConfusedWithADistantSticker(): void
+    {
+        $extractor = new DeviceLabelCandidateExtractor();
+        $lines = [
+            ['text' => 'Product Code: SAMPLE-5000', 'confidence' => 1, 'box' => []],
+            ['text' => 'S/N:', 'confidence' => 1, 'box' => [[10, 20], [40, 20], [40, 30], [10, 30]]],
+            ['text' => 'ABC123', 'confidence' => 1, 'box' => [[310, 50], [400, 50], [400, 60], [310, 60]]],
+        ];
+        $result = $extractor->extract($lines);
+        $this->assertSame('SAMPLE-5000', $result['product_label_candidates'][0]['value']);
+        $this->assertSame([], $result['serial_candidates']);
+        $lines[2]['box'] = [[50, 20], [130, 20], [130, 30], [50, 30]];
+        $this->assertTrue($extractor->extract($lines)['serial_candidates'][0]['separate_line']);
+        $lines[2]['box'] = [[10, 36], [130, 36], [130, 46], [10, 46]];
+        $this->assertSame('ABC123', $extractor->extract($lines)['serial_candidates'][0]['value']);
+        $lines[1]['box'] = [[20, 130], [20, 100], [30, 100], [30, 130]];
+        $lines[2]['box'] = [[20, 90], [20, 10], [30, 10], [30, 90]];
+        $this->assertSame('ABC123', $extractor->extract($lines, 90)['serial_candidates'][0]['value']);
     }
 
     public function test_uses_value_after_multilingual_label_qualifiers(): void
