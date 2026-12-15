@@ -149,5 +149,6 @@ mix
  ).version();
 
 mix.js('resources/js/scan/index.js', 'public/js/dist/scan.js').version();
+mix.js('resources/js/device-label-ocr/index.js', 'public/js/dist/device-label-ocr.js').version();
 mix.js('resources/js/tests-active.js', 'public/js/dist/tests-active.js').version();
 

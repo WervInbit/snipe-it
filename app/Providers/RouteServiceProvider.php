@@ -102,6 +102,11 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->ip());
         });
 
+        RateLimiter::for('device-label-ocr', function (Request $request) {
+            return Limit::perMinute((int) config('device_label_ocr.rate_limit'))
+                ->by('device-label-ocr:' . (optional($request->user())->id ?: $request->ip()));
+        });
+
         // Rate limiter for forgotten password requests
         RateLimiter::for('forgotten_password', function (Request $request) {
             return Limit::perMinute(config('auth.password_reset.max_attempts_per_min'))->by(optional($request->user())->id ?: $request->ip());

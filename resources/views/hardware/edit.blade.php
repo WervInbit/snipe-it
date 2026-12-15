@@ -31,6 +31,12 @@
                 z-index: 1060;
             }
 
+            /* The button sits above Bootstrap modals (z-index 1050); hide it
+               while a dialog is open so a stray tap can't save the form. */
+            body.modal-open .hardware-save-fab-wrapper {
+                display: none !important;
+            }
+
             .hardware-save-fab {
                 display: inline-flex;
                 align-items: center;
@@ -157,6 +163,10 @@
 
     <div class="input_fields_wrap">
     </div>
+
+    @if (! $item->id && config('device_label_ocr.enabled'))
+        @include('hardware.partials.device-label-ocr')
+    @endif
 
     @include('partials.forms.edit.model-select', [
         'translated_name' => trans('admin/hardware/form.model'),
@@ -452,6 +462,7 @@
                         }
 
                     });
+                    $(document).trigger('custom-fields-loaded', [modelid]);
                 }
             });
         }
