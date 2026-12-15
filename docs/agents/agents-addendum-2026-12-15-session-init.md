@@ -256,3 +256,32 @@ both point to `5425442fc9`, which adds the deployment record.
 - Isolated PHP tests passed (73 tests, 347 assertions), as did the
   production frontend build, PHPStan and focused PSR-12 checks. Regression
   data is synthetic. Test other devices and catalogue variants separately.
+
+## NUC12 catalogue check
+
+- Production had one active Intel NUC 12 variant matching the full product
+  code. A read-only query supplied the model and its catalogue dependencies.
+  Added that variant, Intel, the NUC asset category, five model attributes,
+  the DDR4 SO-DIMM option and a two-module memory template to regular dev.
+  Mapped definitions by key and options by value. Verified the stored values
+  against production and left the generic dev RAM definition intact.
+- The resolver returns 16 GB from two 8 GB DDR4 SO-DIMMs at 3200 MHz,
+  plus the i5-1240P, 256 GB NVMe, Windows and 2022. The same photo now
+  yields one exact variant and one serial. Applying them on the 390 px
+  Chrome form loaded the expected specification without horizontal overflow.
+- This was a local catalogue change. No seed, OCR rule or production edit
+  was needed. Dev retained 19 assets, 21 users and one component instance.
+  The production diagnostics item "Geschiedenis wissen" was outside the
+  catalogue import. Asset saving and workflow parity were not tested.
+
+## Private OCR handoff
+
+- Resume from the private checkpoint on top of `ed79323256`. It includes
+  the printer settings integration, serial search, OCR fixes and direct
+  photo sharing through `6d8d1345c8`. The earlier Claude branch alone lacks
+  those changes. Keep further commits local until publication is approved.
+- Follow [secondary development](secondary-development.md) using the
+  imported branch. Check the actual Compose mount, local OCR service,
+  frontend build and pending printer settings migration on PX13. The dev
+  catalogue is separate on each machine. Use a synthetic label for a known
+  local product first. No production access is needed for this check.

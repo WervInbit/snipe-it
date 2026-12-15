@@ -63,8 +63,9 @@
 - [x] Allow [one-tap photo sharing](docs/device-label-ocr.md#sharing-a-development-photo)
   in development. Replayed the NUC12 photo and verified the serial against
   its barcode. The regulatory model stays in the text list.
-- [ ] Reconcile the missing NUC12 product in the dev catalogue with the
-  normal catalogue data. Keep product codes out of application logic.
+- [x] Added the [NUC12 variant to regular dev](docs/agents/agents-addendum-2026-12-15-session-init.md#nuc12-catalogue-check)
+  from the production catalogue. Replaying the photo selects the exact
+  variant and serial without a code-specific rule.
 - [ ] Try real phone photos, rotated and large images, existing devices,
   ambiguous products, LTE fields and manual fallback. Check service capacity
   and agree on production configuration before enabling OCR. It defaults off.

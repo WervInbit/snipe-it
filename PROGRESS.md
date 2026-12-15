@@ -7951,6 +7951,13 @@ there are multiple duplicate functions that still need to be removed, sku will b
 - Replaced the report form with [direct photo sharing](docs/agents/agents-addendum-2026-12-15-session-init.md#direct-photo-review).
   Verified the serial against its barcode and replayed the NUC label on
   dev. Mobile review shows serial and product code first and excludes the
-  regulatory model from product suggestions. The dev catalogue lacks the
-  variant. Passed 73 PHP tests, 347 assertions, the frontend build and
+  regulatory model from product suggestions. The first replay found no
+  dev variant. Passed 73 PHP tests, 347 assertions, the frontend build and
   focused static checks. Full suites and production rollout remain open.
+- Added the [NUC12 catalogue entry](docs/agents/agents-addendum-2026-12-15-session-init.md#nuc12-catalogue-check)
+  to regular dev after a read-only production check. Replayed the same
+  photo in Chrome at 390 px and verified one exact match, the selected
+  model number and the serial on the unsaved form. No asset was created.
+- [PX13 continuation](docs/agents/agents-addendum-2026-12-15-session-init.md#private-ocr-handoff)
+  uses a local Git bundle based on the earlier PX13 commit. The receiving
+  laptop keeps its own configuration and catalogue. No public push.
