@@ -50,7 +50,7 @@ class ComponentLabelController extends Controller
                 'nullable',
                 'string',
                 'max:100',
-                $queues ? Rule::in($queues) : 'regex:/^[A-Za-z0-9._:-]+$/',
+                Rule::in($queues),
             ],
         ]);
 

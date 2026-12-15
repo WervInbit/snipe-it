@@ -4,6 +4,14 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-15
+
+- Recovered [label printer selection](label-printer-settings.md) for
+  superusers. The nullable settings column keeps the existing environment
+  defaults until a selection is saved. The shared label widget retains its
+  location names. Both print endpoints reject unconfigured destinations,
+  including when the approved list is empty. Release review is pending.
+
 ### 2026-12-10
 
 - Deployed the new-asset intake ordering from exact commit `e614545d1b` with

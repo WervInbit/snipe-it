@@ -202,10 +202,13 @@ capture are not sufficient to claim support.
 
 ## Server-side QR label printing
 
-The production application image includes the CUPS command-line client used by
-the asset and component QR-label endpoints. Printing remains optional: leave
-`LABEL_PRINTER_QUEUE` and `LABEL_PRINTER_QUEUES` empty when the deployment has
-no approved printer.
+The production image includes the CUPS client for asset and component QR
+labels. Apply the nullable `settings.label_printers` migration before using
+[Admin > Label Printers](label-printer-settings.md). Until the first save,
+`LABEL_PRINTER_QUEUE` and `LABEL_PRINTER_QUEUES` define the approved printers.
+After a save, an empty selection disables printing even if the environment
+still names queues. Check the effective selection when restoring a database
+or preparing a rehearsal. Isolate real printers from development and tests.
 
 For a CUPS service running on the Docker host, first try the host-gateway alias
 provided by the production Compose profile:

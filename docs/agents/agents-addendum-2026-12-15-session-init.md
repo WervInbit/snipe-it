@@ -79,3 +79,25 @@ both point to `5425442fc9`, which adds the deployment record.
   Recover the printer changes separately against current master, retaining
   the newer location labels, password rules and QR script. Keep the existing
   development mounts, access point work and private files undisturbed.
+
+## Printer settings recovery
+
+- Recovered only the application settings panel, discovery, migration and
+  tests. Retained Office and Storage display labels, current password rules
+  and the shared print script. Added an explicit return to server defaults.
+  No printer calibration or node code changed.
+- The isolated SQLite selection passed 42 tests with 265 assertions. Focused
+  PHPStan and PSR-12 checks passed after formatting corrections. The current
+  app vendor volume and generated frontend manifest were read-only inputs.
+  No browser, physical output, live discovery, full suite or deployment checks.
+- Simulated a merge with the remote OCR tip `d77e52ea2b` using Git's
+  merge-tree. There were no conflicts. Ran the resulting PHP sources in
+  an isolated, network-disabled container with a read-only development
+  vendor volume and the existing OCR frontend manifest. The expanded
+  SQLite selection passed 80 tests with 345 assertions, including asset,
+  component, settings, PDF and OCR tests. This did not build the new OCR
+  frontend or test a live OCR engine. The OCR review findings above remain.
+- Prepared a separate private Git bundle from the print-node repository
+  plus the uncommitted handoff as a patch. An offline clone reproduced the
+  expected commit and the exact working handoff hash. No card images,
+  private provisioning inputs or node repository files entered this branch.

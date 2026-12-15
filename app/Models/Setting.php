@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Settings model.
+ *
+ * @property array{queues?: array<int, string>, default?: string|null}|null $label_printers
  */
 class Setting extends Model
 {
@@ -85,6 +87,7 @@ class Setting extends Model
         'manager_view_enabled' => 'boolean',
         'qr_text_redundancy' => 'boolean',
         'test_tooltips' => 'array',
+        'label_printers' => 'array',
     ];
 
     /**

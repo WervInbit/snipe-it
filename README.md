@@ -353,6 +353,7 @@ audits rather than relying on this snapshot.
 - [Session progress](PROGRESS.md)
 - [Agent handbook](AGENTS.md)
 - [Second laptop setup and release access](docs/agents/secondary-development.md)
+- [Choose CUPS printers for asset and component QR labels](docs/label-printer-settings.md)
 - [Security policy](SECURITY.md)
 
 Operator manuals under `docs/manuals/operator-guides/` are versioned separately.

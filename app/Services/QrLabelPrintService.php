@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Arr;
 use Symfony\Component\Process\Process;
 
 class QrLabelPrintService
@@ -12,7 +11,7 @@ class QrLabelPrintService
      */
     public function queues(): array
     {
-        return array_values(array_filter(config('qr_templates.queues') ?? []));
+        return app(LabelPrinterConfiguration::class)->queues();
     }
 
     /**
@@ -27,9 +26,11 @@ class QrLabelPrintService
     {
         $queue = trim((string) $queue);
 
-        return $queue !== ''
-            ? $queue
-            : (config('qr_templates.print_queue') ?: Arr::first($this->queues()));
+        if ($queue === '') {
+            return app(LabelPrinterConfiguration::class)->defaultQueue();
+        }
+
+        return in_array($queue, $this->queues(), true) ? $queue : null;
     }
 
     /**
@@ -38,7 +39,7 @@ class QrLabelPrintService
     public function printPdf(string $pdf, string $queue): array
     {
         $tmp = tempnam(sys_get_temp_dir(), 'qr-label-');
-        $pdfPath = $tmp.'.pdf';
+        $pdfPath = $tmp . '.pdf';
         @rename($tmp, $pdfPath);
         file_put_contents($pdfPath, $pdf);
 
@@ -53,13 +54,16 @@ class QrLabelPrintService
         ])));
         $process->setTimeout(15);
 
-        $cupsServer = env('CUPS_SERVER');
+        $cupsServer = config('qr_templates.cups_server');
         if ($cupsServer) {
             $process->setEnv(['CUPS_SERVER' => $cupsServer]);
         }
 
-        $process->run();
-        @unlink($pdfPath);
+        try {
+            $process->run();
+        } finally {
+            @unlink($pdfPath);
+        }
 
         return [
             'successful' => $process->isSuccessful(),

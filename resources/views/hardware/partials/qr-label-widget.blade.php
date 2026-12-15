@@ -1,8 +1,9 @@
 @php
     $templateName = $qrTemplates[$selectedTemplate]['name'] ?? $selectedTemplate;
-    $printQueues = array_values(array_filter(config('qr_templates.queues') ?? []));
+    $printerConfiguration = app(\App\Services\LabelPrinterConfiguration::class);
+    $printQueues = $printerConfiguration->queues();
     $printQueueLabels = config('qr_templates.queue_labels') ?? [];
-    $defaultQueue = config('qr_templates.print_queue') ?? ($printQueues[0] ?? null);
+    $defaultQueue = $printerConfiguration->defaultQueue();
     $qrPng = $qrPng ?? null;
     $qrPreview = $qrPreview ?? null;
     $downloadUrl = $downloadUrl ?? ($qrPng ?? null);
@@ -150,9 +151,13 @@
                 data-print-url="{{ $printUrl }}"
                 data-template-selector="#{{ $templatePickerId }}"
                 data-queue-selector="#{{ $printerPickerId }}"
+                @disabled(!$defaultQueue)
             >
                 <x-icon type="print" /> {{ $printButtonLabel }}
             </button>
+            @if (!$defaultQueue)
+                <p class="help-block">{{ trans('general.label_printer_queue_not_configured') }}</p>
+            @endif
         @endif
     </div>
     <div class="panel-footer small text-muted text-left">

@@ -35,6 +35,7 @@ use App\Http\Controllers\WorkOrders\WorkOrdersController;
 use App\Http\Controllers\WorkOrders\WorkOrderTasksController;
 use App\Http\Controllers\Admin\TestTypeController as AdminTestTypeController;
 use App\Http\Controllers\Admin\AttributeDefinitionsController;
+use App\Http\Controllers\Admin\LabelPrinterSettingsController;
 use App\Http\Controllers\Admin\AttributeOptionsController;
 use App\Http\Controllers\Admin\ComponentDefinitionSettingsController;
 use App\Http\Controllers\Admin\ComponentStorageLocationSettingsController;
@@ -450,6 +451,15 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'authorize:superuser
 
     Route::post('labels', [SettingsController::class, 'postLabels'])
         ->name('settings.labels.save');
+
+    Route::get('printers', [LabelPrinterSettingsController::class, 'index'])
+        ->name('settings.printers.index')
+        ->breadcrumbs(fn (Trail $trail) =>
+        $trail->parent('settings.index')
+            ->push(trans('admin/settings/printers.title'), route('settings.printers.index')));
+
+    Route::post('printers', [LabelPrinterSettingsController::class, 'update'])
+        ->name('settings.printers.save');
 
     Route::get('ldap', [SettingsController::class, 'getLdapSettings'])
         ->name('settings.ldap.index')

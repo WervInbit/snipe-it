@@ -7823,3 +7823,9 @@ there are multiple duplicate functions that still need to be removed, sku will b
   and an offline PX13 kit. Verified the public CA and pinned SSH connection
   from the primary laptop. Transfer, per-device enrolment and PX13 tests
   remain pending until the LAN is ready.
+- Recovered [label printer settings](docs/label-printer-settings.md) on a
+  separate branch. The current development mount and production were left
+  alone. Focused tests used an isolated SQLite database and no real printer.
+  The simulated merge with the remote OCR tip passed 80 focused tests
+  with 345 assertions. Verified a separate private print-node source bundle
+  by cloning it offline and comparing the handoff hash.

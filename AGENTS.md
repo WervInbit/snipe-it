@@ -30,6 +30,9 @@ This guide keeps automation agents and human contributors aligned on the expecta
 - For a second development machine, start with `docs/agents/secondary-development.md`.
   Confirm which checkout serves the app. Olimex imaging and relay recovery
   have a separate repository and handoff.
+- For QR printers see `docs/label-printer-settings.md`. A saved empty list
+  disables server printing. Keep display labels separate from CUPS IDs and
+  exercise printer changes using mocks before any authorized physical job.
 
 ## Operator Guide Authoring
 - Start at `docs/manuals/operator-guides/README.md` and `HANDOFF.md` for the

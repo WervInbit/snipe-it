@@ -856,7 +856,7 @@ return [
     'choose_different_destination_asset' => 'Kies een ander doelasset.',
     'component_moved_to_destination_asset' => 'Component naar het doelasset verplaatst.',
     'expected_component_moved_to_destination_asset' => 'Verwacht component naar het doelasset verplaatst.',
-    'label_printer_queue_not_configured' => 'Labelprinterwachtrij is niet ingesteld. Stel LABEL_PRINTER_QUEUE in.',
+    'label_printer_queue_not_configured' => 'Er is geen labelprinter ingesteld. Vraag een beheerder om een printer in te schakelen.',
     'printing_failed_with_error' => 'Printen mislukt: :error',
     'sent_to_printer' => 'Naar printer gestuurd (:queue).',
     'sent_to_printer_with_job' => 'Naar printer gestuurd (:queue), job :job.',

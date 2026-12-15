@@ -858,7 +858,7 @@ return [
     'choose_different_destination_asset' => 'Choose a different destination asset.',
     'component_moved_to_destination_asset' => 'Component moved to the destination asset.',
     'expected_component_moved_to_destination_asset' => 'Expected component moved to the destination asset.',
-    'label_printer_queue_not_configured' => 'Label printer queue is not configured. Set LABEL_PRINTER_QUEUE.',
+    'label_printer_queue_not_configured' => 'No label printer is configured. Ask an administrator to enable a printer.',
     'printing_failed_with_error' => 'Printing failed: :error',
     'sent_to_printer' => 'Sent to printer (:queue).',
     'sent_to_printer_with_job' => 'Sent to printer (:queue), job :job.',

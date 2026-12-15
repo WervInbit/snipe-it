@@ -14,6 +14,7 @@ return [
     'default' => 'dymo-s0929120-25x25',
     'enable_ui' => true,
     'print_queue' => env('LABEL_PRINTER_QUEUE'),
+    'cups_server' => env('CUPS_SERVER'),
     'print_command' => env('LABEL_PRINT_COMMAND', 'lp'),
     'print_options' => array_values(array_filter(preg_split('/\s+/', env('LABEL_PRINT_OPTIONS', '')))),
     'queues' => array_values(array_filter(array_map('trim', explode(',', env('LABEL_PRINTER_QUEUES', ''))))),

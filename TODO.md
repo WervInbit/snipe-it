@@ -211,6 +211,12 @@ working tree for its owning task; this manual commit does not publish it.
 
 ## Printer Operations - 2026-11-12
 
+- [x] Recover the superuser [label printer settings](docs/label-printer-settings.md)
+  for assets and components with an explicit return to environment settings.
+- [ ] Before release, review the additive migration on a disposable copy.
+  Check both languages, the Office and Storage labels, default queue,
+  disabled printing, PDF downloads and restore in the browser. Confirm
+  which queues are approved and check discovery on the intended CUPS server.
 - [x] Replace raw printer queue/network labels with stable operator-facing
   locations. Preserve queue IDs for routing, but present the approved mapping:
   LabelWriter 400 Turbo = `Office`; LabelWriter 330 and Twin Turbo = `Storage`.
