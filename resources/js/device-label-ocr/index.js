@@ -1,0 +1,491 @@
+(function ($) {
+    'use strict';
+
+    var $root = $('#device-label-ocr');
+    if (!$root.length) {
+        return;
+    }
+
+    var labels = JSON.parse(document.getElementById('device-label-ocr-labels').textContent);
+    var $file = $('#device-label-ocr-file');
+    var $modal = $('#device-label-ocr-modal');
+    var $loading = $('#device-label-ocr-loading');
+    var $results = $('#device-label-ocr-results');
+    var $error = $('#device-label-ocr-error');
+    var $apply = $('#device-label-ocr-apply');
+    var $candidates = $('#device-label-ocr-candidates');
+    var $status = $('#device-label-ocr-status');
+    var $reopen = $('#device-label-ocr-reopen');
+    var $preview = $('#device-label-ocr-preview');
+    var boxes = document.getElementById('device-label-ocr-boxes');
+    var $lines = $('#device-label-ocr-lines');
+    var $linePanel = $('#device-label-ocr-line-panel');
+    var $lineText = $('#device-label-ocr-line-text');
+    var $lineStatus = $('#device-label-ocr-line-status');
+    var $fieldSelect = $('#device-label-ocr-field');
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var latest = null;
+
+    function escapeHtml(value) {
+        return $('<div>').text(value == null ? '' : String(value)).html();
+    }
+
+    function confidence(candidate) {
+        return Math.round((candidate.confidence || 0) * 100) + '% ' + labels.confidence;
+    }
+
+    function source(candidate) {
+        return '<small class="text-muted device-label-ocr-source">' +
+            escapeHtml(labels.source + ': ' + candidate.source + ' · ' + confidence(candidate)) +
+            '</small>';
+    }
+
+    function section(title, content) {
+        return '<section class="device-label-ocr-section"><h5>' + escapeHtml(title) + '</h5>' +
+            (content || '<p class="text-muted">' + escapeHtml(labels.noneFound) + '</p>') + '</section>';
+    }
+
+    function radio(name, value, main, candidate, disabled, note) {
+        return '<label class="device-label-ocr-candidate' + (disabled ? ' text-muted' : '') + '">' +
+            '<input type="radio" name="' + escapeHtml(name) + '" value="' + escapeHtml(value) + '"' +
+            (disabled ? ' disabled' : '') + '>' + main +
+            (note ? '<span class="label label-warning">' + escapeHtml(note) + '</span>' : '') +
+            source(candidate) + '</label>';
+    }
+
+    function renderProducts(candidates) {
+        var html = '';
+        candidates.forEach(function (candidate, candidateIndex) {
+            if (!candidate.matches.length) {
+                html += radio('device-label-ocr-product', candidateIndex + ':-1',
+                    '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, true, labels.notInCatalogue);
+                return;
+            }
+
+            candidate.matches.forEach(function (match, matchIndex) {
+                var note = candidate.matches.length > 1 ? labels.ambiguous : '';
+                html += radio('device-label-ocr-product', candidateIndex + ':' + matchIndex,
+                    '<strong>' + escapeHtml(match.display) + '</strong> <code>' + escapeHtml(candidate.value) + '</code> ',
+                    candidate, false, note);
+            });
+        });
+        return section(labels.product, html);
+    }
+
+    function renderSimple(title, name, candidates, validateImei) {
+        var html = '';
+        candidates.forEach(function (candidate, index) {
+            var invalid = validateImei && candidate.valid === false;
+            html += radio(name, index, '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, invalid,
+                invalid ? labels.invalidImei : '');
+        });
+        return section(title, html);
+    }
+
+    function preselect(name) {
+        $candidates.find('input[name="' + name + '"]:not(:disabled)').first().prop('checked', true);
+    }
+
+    // Every text line found, as a tappable box on the photo and as a list.
+    function renderLines(data) {
+        var lines = data.lines || [];
+        $lines.empty();
+        $linePanel.prop('hidden', true);
+        $lineStatus.text('');
+        while (boxes.firstChild) {
+            boxes.removeChild(boxes.firstChild);
+        }
+
+        if (!lines.length) {
+            $lines.append($('<p class="text-muted">').text(labels.noLines));
+            return;
+        }
+
+        lines.forEach(function (line, index) {
+            $('<button type="button" class="device-label-ocr-line">')
+                .attr('data-index', index)
+                .text(line.text)
+                .appendTo($lines);
+        });
+
+        var image = data.image;
+        if (!image || !image.width || !image.height) {
+            return;
+        }
+        boxes.setAttribute('viewBox', '0 0 ' + image.width + ' ' + image.height);
+        lines.forEach(function (line, index) {
+            if (!line.box || line.box.length < 3) {
+                return;
+            }
+            var polygon = document.createElementNS(SVG_NS, 'polygon');
+            polygon.setAttribute('points', line.box.map(function (point) {
+                return point[0] + ',' + point[1];
+            }).join(' '));
+            polygon.setAttribute('data-index', index);
+            var title = document.createElementNS(SVG_NS, 'title');
+            title.textContent = line.text;
+            polygon.appendChild(title);
+            boxes.appendChild(polygon);
+        });
+        checkOverlayFits();
+    }
+
+    // Hide the boxes if the photo shown is not the one the service measured
+    // (for example a browser that ignores the photo's rotation tag).
+    function checkOverlayFits() {
+        var image = latest && latest.image;
+        var element = $preview.get(0);
+        if (!image || !element.naturalWidth) {
+            return;
+        }
+        var shown = element.naturalWidth / element.naturalHeight;
+        var measured = image.width / image.height;
+        boxes.style.display = Math.abs(shown - measured) / measured > 0.02 ? 'none' : '';
+    }
+
+    function customFieldOptions() {
+        var options = [];
+        $('#custom_fields_content').find('input, textarea').each(function () {
+            var type = (this.type || '').toLowerCase();
+            if (!this.name || this.disabled || ['hidden', 'checkbox', 'radio', 'file', 'button', 'submit'].indexOf(type) !== -1) {
+                return;
+            }
+            var label = this.id ? $('label[for="' + $.escapeSelector(this.id) + '"]').first().text().trim() : '';
+            options.push({ name: this.name, label: label || this.name });
+        });
+        return options;
+    }
+
+    function refreshFieldSelect() {
+        var options = customFieldOptions();
+        $fieldSelect.empty().prop('disabled', !options.length);
+        $fieldSelect.append($('<option value="">').text(options.length ? labels.chooseField : labels.noCustomFields));
+        options.forEach(function (option) {
+            $fieldSelect.append($('<option>').val(option.name).text(option.label));
+        });
+        $linePanel.find('[data-ocr-action="field"]').prop('disabled', !options.length);
+    }
+
+    function selectLine(index) {
+        var line = (latest && latest.lines || [])[index];
+        if (!line) {
+            return;
+        }
+        $lines.find('.device-label-ocr-line').removeClass('is-selected')
+            .filter('[data-index="' + index + '"]').addClass('is-selected');
+        $(boxes).find('polygon').each(function () {
+            this.classList.toggle('is-selected', this.getAttribute('data-index') === String(index));
+        });
+        $lineText.val(line.text);
+        $lineStatus.text('');
+        // Offer only the fields this form has (the create form has no name).
+        $linePanel.find('[data-ocr-action="serial"]').prop('hidden', !$('.js-serial-input').length);
+        $linePanel.find('[data-ocr-action="name"]').prop('hidden', !$('#name').length);
+        $linePanel.find('[data-ocr-action="notes"]').prop('hidden', !$('#notes').length);
+        refreshFieldSelect();
+        $linePanel.prop('hidden', false);
+    }
+
+    function lineStatus(message) {
+        $lineStatus.text(message);
+    }
+
+    function putValue($field, label, value, append) {
+        if (!$field.length) {
+            lineStatus(labels.fieldMissing);
+            return;
+        }
+        var current = $field.val() || '';
+        var next = value;
+        if (append) {
+            next = current ? current.replace(/\s+$/, '') + '\n' + value : value;
+        } else if (current && current !== value && !window.confirm(labels.replaceField.replace(':field', label))) {
+            return;
+        }
+        $field.val(next).trigger('input').trigger('change').trigger('blur');
+        lineStatus(labels.putDone.replace(':field', label));
+    }
+
+    function copyText(text) {
+        var fallback = function () {
+            var element = $lineText.get(0);
+            element.focus();
+            element.select();
+            var copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (exception) {
+                copied = false;
+            }
+            lineStatus(copied ? labels.copied : labels.copyFailed);
+        };
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () {
+                lineStatus(labels.copied);
+            }, fallback);
+        } else {
+            fallback();
+        }
+    }
+
+    function render(data) {
+        latest = data;
+        renderLines(data);
+        $candidates.html(
+            renderProducts(data.product_candidates || []) +
+            renderSimple(labels.serial, 'device-label-ocr-serial', data.serial_candidates || [], false) +
+            renderSimple(labels.imei, 'device-label-ocr-imei', data.imei_candidates || [], true) +
+            renderSimple(labels.eid, 'device-label-ocr-eid', data.eid_candidates || [], false)
+        );
+        preselect('device-label-ocr-product');
+        preselect('device-label-ocr-serial');
+        preselect('device-label-ocr-imei');
+        preselect('device-label-ocr-eid');
+        $loading.prop('hidden', true);
+        $results.prop('hidden', false);
+        $apply.prop('disabled', !$candidates.find('input:checked').length);
+        $reopen.prop('hidden', false);
+    }
+
+    function showError(message) {
+        $loading.prop('hidden', true);
+        $results.prop('hidden', true);
+        $error.text(message || labels.uploadFailed).prop('hidden', false);
+        $apply.prop('disabled', true);
+    }
+
+    function selection(name) {
+        var value = $candidates.find('input[name="' + name + '"]:checked').val();
+        return typeof value === 'undefined' ? null : value;
+    }
+
+    function selectedCandidate(name, key) {
+        var index = selection(name);
+        return index === null ? null : (latest[key] || [])[parseInt(index, 10)] || null;
+    }
+
+    function selectedProduct() {
+        var value = selection('device-label-ocr-product');
+        if (value === null) {
+            return null;
+        }
+        var indexes = value.split(':');
+        var candidate = (latest.product_candidates || [])[parseInt(indexes[0], 10)];
+        return candidate && candidate.matches[parseInt(indexes[1], 10)] || null;
+    }
+
+    function selectProduct(match) {
+        var $select = $('#model_select_id');
+        var data = {
+            id: match.selectlist_id,
+            text: match.display,
+            model_id: match.model_id,
+            model_number_id: match.model_number_id
+        };
+        $select.find('option').filter(function () { return this.value === match.selectlist_id; }).remove();
+        $select.append(new Option(match.display, match.selectlist_id, true, true));
+        $select.trigger({ type: 'select2:select', params: { data: data } });
+        $select.trigger('change');
+    }
+
+    function findCustomField(role, configuredName) {
+        var $fields = $('#custom_fields_content').find('input,select,textarea');
+        if (configuredName) {
+            var $configured = $fields.filter(function () { return this.name === configuredName; });
+            if ($configured.length) {
+                return $configured.first();
+            }
+        }
+
+        var wanted = role.toUpperCase();
+        var fieldId = null;
+        $('#custom_fields_content label').each(function () {
+            if ($(this).text().trim().toUpperCase() === wanted) {
+                fieldId = $(this).attr('for');
+                return false;
+            }
+        });
+        return fieldId ? $('#' + $.escapeSelector(fieldId)) : $();
+    }
+
+    function setCustomIdentifiers(match, imei, eid) {
+        var missed = false;
+        [['imei', imei], ['eid', eid]].forEach(function (entry) {
+            if (!entry[1]) {
+                return;
+            }
+            var configuredName = match && match.custom_field_targets ? match.custom_field_targets[entry[0]] : null;
+            var $field = findCustomField(entry[0], configuredName);
+            if (!$field.length) {
+                missed = true;
+                return;
+            }
+            $field.val(entry[1].value).trigger('input').trigger('change');
+        });
+        return missed;
+    }
+
+    function hasOverwrite(product, serial, imei, eid) {
+        var currentSerial = $('.js-serial-input').first().val();
+        if (serial && currentSerial && currentSerial !== serial.value) {
+            return true;
+        }
+        if (product && $('#model_select_id').val() && $('#model_select_id').val() !== product.selectlist_id) {
+            return true;
+        }
+        var values = [['imei', imei], ['eid', eid]];
+        return values.some(function (entry) {
+            if (!entry[1]) {
+                return false;
+            }
+            var configuredName = product && product.custom_field_targets ? product.custom_field_targets[entry[0]] : null;
+            var $field = findCustomField(entry[0], configuredName);
+            return $field.length && $field.val() && $field.val() !== entry[1].value;
+        });
+    }
+
+    $('#device-label-ocr-button').on('click', function () {
+        $file.trigger('click');
+    });
+
+    $file.on('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) {
+            return;
+        }
+
+        latest = null;
+        $reopen.prop('hidden', true);
+        $loading.prop('hidden', false);
+        $results.prop('hidden', true);
+        $error.prop('hidden', true).empty();
+        $apply.prop('disabled', true);
+        // A data: URL, because the content security policy allows data:
+        // images but not blob: ones. The photo stays in the browser only.
+        $preview.removeAttr('src');
+        var reader = new FileReader();
+        reader.onload = function () {
+            $preview.attr('src', reader.result);
+        };
+        reader.readAsDataURL(file);
+        $modal.modal('show');
+
+        var formData = new FormData();
+        formData.append('image', file);
+        $.ajax({
+            url: $root.data('endpoint'),
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                'Accept': 'application/json'
+            }
+        }).done(render).fail(function (xhr) {
+            showError(xhr.responseJSON && xhr.responseJSON.message);
+        }).always(function () {
+            $file.val('');
+        });
+    });
+
+    $candidates.on('change', 'input[type="radio"]', function () {
+        $apply.prop('disabled', !$candidates.find('input:checked').length);
+    });
+
+    $apply.on('click', function () {
+        if (!latest) {
+            return;
+        }
+
+        var product = selectedProduct();
+        var serial = selectedCandidate('device-label-ocr-serial', 'serial_candidates');
+        var imei = selectedCandidate('device-label-ocr-imei', 'imei_candidates');
+        var eid = selectedCandidate('device-label-ocr-eid', 'eid_candidates');
+
+        if (hasOverwrite(product, serial, imei, eid) && !window.confirm(labels.replaceConfirm)) {
+            return;
+        }
+
+        if (serial) {
+            $('.js-serial-input').first().val(serial.value).trigger('input').trigger('change').trigger('blur');
+        }
+
+        var finish = function () {
+            var missed = setCustomIdentifiers(product, imei, eid);
+            $status.removeClass('alert-danger alert-warning alert-success')
+                .addClass(missed ? 'alert-warning' : 'alert-success')
+                .text(missed ? labels.partialApply : labels.applied)
+                .prop('hidden', false);
+            $modal.modal('hide');
+        };
+
+        if (product) {
+            var finished = false;
+            $(document).off('custom-fields-loaded.device-label-ocr')
+                .one('custom-fields-loaded.device-label-ocr', function () {
+                    if (!finished) {
+                        finished = true;
+                        finish();
+                    }
+                });
+            selectProduct(product);
+            window.setTimeout(function () {
+                if (!finished) {
+                    finished = true;
+                    finish();
+                }
+            }, 3000);
+        } else {
+            finish();
+        }
+    });
+
+    $preview.on('load', checkOverlayFits);
+
+    $reopen.on('click', function () {
+        if (latest) {
+            $modal.modal('show');
+        }
+    });
+
+    $lines.on('click', '.device-label-ocr-line', function () {
+        selectLine(parseInt($(this).attr('data-index'), 10));
+    });
+
+    $(boxes).on('click', 'polygon', function () {
+        selectLine(parseInt(this.getAttribute('data-index'), 10));
+    });
+
+    $linePanel.on('click', '[data-ocr-action]', function () {
+        var value = $.trim($lineText.val());
+        if (!value) {
+            return;
+        }
+        switch ($(this).attr('data-ocr-action')) {
+        case 'copy':
+            copyText(value);
+            break;
+        case 'serial':
+            putValue($('.js-serial-input').first(), labels.serialField, value, false);
+            break;
+        case 'name':
+            putValue($('#name'), labels.nameField, value, false);
+            break;
+        case 'notes':
+            putValue($('#notes'), labels.notesField, value, true);
+            break;
+        case 'field':
+            var name = $fieldSelect.val();
+            if (!name) {
+                return;
+            }
+            var $field = $('#custom_fields_content').find('input, textarea').filter(function () {
+                return this.name === name;
+            }).first();
+            putValue($field, $fieldSelect.find('option:selected').text(), value, false);
+            break;
+        }
+    });
+})(window.jQuery);
