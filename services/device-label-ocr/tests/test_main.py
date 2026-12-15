@@ -21,7 +21,7 @@ def test_ocr_contract(monkeypatch) -> None:
         main.engines[0],
         "recognize",
         lambda contents: {
-            "lines": [{"text": "Serial: 5CD142FFM3", "confidence": 0.99, "box": []}],
+            "lines": [{"text": "Serial: DEMO1234XY", "confidence": 0.99, "box": []}],
             "image": {"width": 10, "height": 10, "rotation": 0},
         },
     )
@@ -33,7 +33,7 @@ def test_ocr_contract(monkeypatch) -> None:
         )
 
     assert response.status_code == 200
-    assert response.json()["lines"][0]["text"] == "Serial: 5CD142FFM3"
+    assert response.json()["lines"][0]["text"] == "Serial: DEMO1234XY"
     assert response.json()["image"] == {"width": 10, "height": 10, "rotation": 0}
     assert isinstance(response.json()["duration_ms"], int)
 

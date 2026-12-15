@@ -54,6 +54,11 @@ use Tabuna\Breadcrumbs\Trail;
 Route::group(['middleware' => 'auth'], function () {
     Route::get('identifiers/check', [IdentifierController::class, 'check'])->name('identifiers.check');
     Route::get('identifiers/choose', [IdentifierController::class, 'choose'])->name('identifiers.choose');
+    Route::get('hardware/byidentifier', [IdentifierController::class, 'lookup'])->name('findbyidentifier/hardware');
+    Route::get('hardware/identifier-suggestions', [IdentifierController::class, 'suggestions'])
+        ->middleware('throttle:90,1')->name('identifiers.suggestions');
+    Route::get('hardware/identifier-results', [IdentifierController::class, 'results'])
+        ->middleware('throttle:90,1')->name('identifiers.results');
 
     /*
     * Companies

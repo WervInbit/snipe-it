@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'skip' => 'Leave this field unchanged',
+    'existing' => 'Serial already in use. View matching records',
     'action' => 'Scan device label',
     'help' => 'Take or choose a clear photo of the manufacturer label. Nothing is saved until you review the result and save the asset form.',
     'title' => 'Review device label',
@@ -16,7 +18,7 @@ return [
     'invalid_imei' => 'The 15 digits failed the IMEI checksum; compare the photo and enter it manually.',
     'apply' => 'Apply selected values',
     'applied' => 'The reviewed values were applied to the form. The asset has not been saved yet.',
-    'partial_apply' => 'Some identifiers could not be applied because the selected model does not expose those fields.',
+    'partial_apply' => 'Check the model and IMEI or EID. Some fields were unavailable or did not finish loading.',
     'replace_confirm' => 'This will replace values already entered in the form. Continue?',
     'upload_failed' => 'The label could not be read. You can retry with a clearer photo or continue entering the asset manually.',
     'service_unavailable' => 'Device-label OCR is temporarily unavailable. Continue with manual entry or try again later.',

@@ -353,6 +353,8 @@ audits rather than relying on this snapshot.
 - [Session progress](PROGRESS.md)
 - [Agent handbook](AGENTS.md)
 - [Second laptop setup and release access](docs/agents/secondary-development.md)
+- [Tag and serial search, QR lookup and duplicate confirmation](docs/sequential-identifiers.md)
+- [Optional device-label OCR setup and review](docs/device-label-ocr.md)
 - [Choose CUPS printers for asset and component QR labels](docs/label-printer-settings.md)
 - [Security policy](SECURITY.md)
 

@@ -1,7 +1,10 @@
 # Serial Search, Label OCR And Branch Workflow - Proposal
 
 Date: 2026-12-12
-Status: proposed for owner review. No code has been written.
+Status as of 2026-12-15. The local `codex/ocr-serial-search` branch combines
+the [web lookup](../sequential-identifiers.md) and [OCR review](../device-label-ocr.md).
+The following proposal records the original design. The Lilly API, wider
+catalogue suggestions and production rollout remain separate follow-ups.
 Base: `master` at `5425442fc` (production release `e614545d1b`).
 
 ## 1. Goal

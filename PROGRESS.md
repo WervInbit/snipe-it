@@ -7925,3 +7925,12 @@ there are multiple duplicate functions that still need to be removed, sku will b
   The simulated merge with the remote OCR tip passed 80 focused tests
   with 345 assertions. Verified a separate private print-node source bundle
   by cloning it offline and comparing the handoff hash.
+- Pushed `codex/label-printer-settings` at `05b451f789`. Integrated the
+  newer OCR work locally on `codex/ocr-serial-search` and fixed multi-field
+  extraction, ambiguous choices and delayed form updates. Added visible
+  [tag and serial lookup](docs/sequential-identifiers.md) to navigation and
+  manual scans. No production deployment or real print job.
+- The [local review](docs/agents/agents-addendum-2026-12-15-session-init.md#local-ocr-and-serial-search-review)
+  passed 154 PHP tests (762 assertions), four OCR service tests, the frontend
+  build and Chrome checks with synthetic labels. Full suites, real phone
+  photos, production-sized database timing and host capacity remain open.

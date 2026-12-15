@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'skip' => 'Dit veld niet wijzigen',
+    'existing' => 'Serienummer al in gebruik. Bekijk de registraties',
     'action' => 'Apparaatlabel scannen',
     'help' => 'Maak of kies een duidelijke foto van het fabrikantlabel. Er wordt niets opgeslagen totdat je het resultaat controleert en het assetformulier opslaat.',
     'title' => 'Apparaatlabel controleren',
@@ -16,7 +18,7 @@ return [
     'invalid_imei' => 'De 15 cijfers voldoen niet aan de IMEI-controle; vergelijk de foto en voer de waarde handmatig in.',
     'apply' => 'Geselecteerde waarden toepassen',
     'applied' => 'De gecontroleerde waarden zijn op het formulier toegepast. Het asset is nog niet opgeslagen.',
-    'partial_apply' => 'Sommige identificaties konden niet worden toegepast omdat het gekozen model deze velden niet heeft.',
+    'partial_apply' => 'Controleer het model en de IMEI of EID. Sommige velden waren niet beschikbaar of zijn niet op tijd geladen.',
     'replace_confirm' => 'Hiermee worden al ingevulde waarden in het formulier vervangen. Doorgaan?',
     'upload_failed' => 'Het label kon niet worden gelezen. Probeer een duidelijkere foto of ga verder met handmatige invoer.',
     'service_unavailable' => 'OCR voor apparaatlabels is tijdelijk niet beschikbaar. Ga verder met handmatige invoer of probeer het later opnieuw.',

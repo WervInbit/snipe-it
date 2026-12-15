@@ -3,6 +3,7 @@
 namespace Tests\Feature\Assets;
 
 use App\Models\AssetModel;
+use App\Models\Asset;
 use App\Models\ModelNumber;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -86,7 +87,7 @@ class DeviceLabelOcrTest extends TestCase
         $model->forceFill(['primary_model_number_id' => $primary->id])->save();
         $this->fakeOcr([
             ['text' => 'Product ID: 2X8A5EA#ABH', 'confidence' => 0.99, 'box' => []],
-            ['text' => 'Serial: 5CD142FFM3', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Serial: DEMO1234XY', 'confidence' => 0.98, 'box' => []],
         ]);
 
         $response = $this->scan();
@@ -94,7 +95,7 @@ class DeviceLabelOcrTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('product_candidates.0.value', '2X8A5EA#ABH')
             ->assertJsonPath('product_candidates.0.matches.0.model_number_id', $peer->id)
-            ->assertJsonPath('serial_candidates.0.value', '5CD142FFM3');
+            ->assertJsonPath('serial_candidates.0.value', 'DEMO1234XY');
         $this->assertNotSame($primary->id, $response->json('product_candidates.0.matches.0.model_number_id'));
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-token'));
     }
@@ -193,13 +194,29 @@ class DeviceLabelOcrTest extends TestCase
     public function test_review_works_without_photo_size_from_an_older_service(): void
     {
         $this->fakeOcr([
-            ['text' => 'Serial: 5CD142FFM3', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Serial: DEMO1234XY', 'confidence' => 0.98, 'box' => []],
         ]);
 
         $this->scan()
             ->assertOk()
             ->assertJsonPath('image', null)
-            ->assertJsonPath('lines.0.text', 'Serial: 5CD142FFM3');
+            ->assertJsonPath('lines.0.text', 'Serial: DEMO1234XY');
+    }
+
+    public function testExistingSerialLinksAreVisibleOnlyForLiveRecordsAndDuplicatesOpenAChooser(): void
+    {
+        $first = Asset::factory()->create(['serial' => 'DEMO-123']);
+        Asset::factory()->create(['serial' => 'DEMO-456'])->delete();
+        $this->fakeOcr([
+            ['text' => 'S/N: demo-123', 'confidence' => 0.96, 'box' => []],
+            ['text' => 'S/N: DEMO-456', 'confidence' => 0.96, 'box' => []],
+        ]);
+        $this->scan()->assertOk()->assertJsonPath('serial_candidates.0.existing_url', route('hardware.show', $first))
+            ->assertJsonMissingPath('serial_candidates.1.existing_url');
+        Asset::factory()->make(['serial' => 'DEMO-123'])->allowDuplicateSerial()->save();
+        $this->scan()->assertJsonPath('serial_candidates.0.existing_url', route('identifiers.choose', [
+            'field' => 'serial', 'value' => 'DEMO-123',
+        ]));
     }
 
     private function scan()

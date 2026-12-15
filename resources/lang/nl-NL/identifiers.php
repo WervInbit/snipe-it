@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'lookup' => 'Tag of serienummer',
+    'matched' => 'Gevonden op',
+    'not_found' => 'Geen exacte tag of serienummer gevonden. Controleer de apparatenlijst op gedeeltelijke overeenkomsten.',
+    'results' => 'Gevonden tags en serienummers',
+    'show_all' => 'Alle resultaten tonen (:count)',
+    'no_matches' => 'Geen bijpassende tags of serienummers.',
     'automatic_hint' => 'Laat leeg om bij het opslaan de volgende automatische tag toe te wijzen.',
     'change_tag' => 'Componenttag wijzigen',
     'tag_updated' => 'Componenttag bijgewerkt. De QR-scan blijft naar dezelfde component verwijzen.',

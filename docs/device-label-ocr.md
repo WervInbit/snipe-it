@@ -14,13 +14,30 @@ The first supported proposals are:
 - IMEI;
 - EID.
 
-A serial is proposed when the label line starts with a known wording:
+A serial can follow a recognized wording anywhere on a label line, including
 `Serial`, `Serial Number/No./Nr/#`, `S/N`, `SN`, `S.N.`, `Ser. No.`,
 `Serienummer`, `Serie nr`, `Seriennummer`, `Serien-Nr.`, `N° de série` or
 `Service Tag` (in `DeviceLabelCandidateExtractor`). Short forms must stand
 alone, so `HSN-Q27C` or `SN850X` don't count. A wording the extractor misses
 is a small code change with a unit test; the OCR text itself is visible in
 the review.
+
+For example, `SN: TEST123 Product ID: DEMO8EA#ABH` yields separate values
+in either order. The extractor stops at the next field, including a MAC
+address. It can also read a value on the next line.
+
+### Reviewing the suggestions
+
+An unambiguous candidate can be preselected. Multiple candidates and
+ambiguous catalogue choices require a selection. Skip any field to leave it
+alone. If a serial already belongs to a visible record, review offers a
+link to that record or a chooser and leaves the serial unselected. Normal
+duplicate checks still apply at save time.
+
+Applying a model waits for its custom fields before filling mobile identifiers.
+If the fields fail to arrive, review the warning and fill missing values
+manually. A newer photo supersedes earlier OCR responses. Review the
+resulting form before saving.
 
 Product IDs are matched at request time against every active
 `model_numbers.code`. Adding a normal catalogue model-number record therefore

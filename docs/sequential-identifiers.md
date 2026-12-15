@@ -12,6 +12,26 @@ records, including the asset case-preservation option. Ordinary edits do not
 allocate a replacement tag. Administrators and superusers can change a tracked
 component's tag from its detail page; its internal QR UUID stays unchanged.
 
+## Looking Up A Tag Or Serial
+
+The navigation search and the manual field on Scan use
+`app/Services/Identifiers/IdentifierResolver.php`. Pressing Enter without a
+highlighted suggestion checks the complete tag or serial, ignoring case and
+outer spaces. One visible asset or tracked component opens directly. A record
+matching both fields counts once. Several matches open the chooser, including
+when one record's tag is another record's serial. A miss returns to the asset
+list with the search value and a warning.
+
+From four characters the dropdown suggests up to ten literal substring
+matches. Use the arrow keys and Enter, click a result, or open all results
+in pages of 25. Escape closes suggestions. The browser waits 250 ms after
+typing and ignores old responses. Enter still works if suggestions fail.
+
+Search and OCR links respect view permissions, company scope and soft
+deletion. A save can still require duplicate confirmation for a record
+outside those results. Keep printed asset tags, destination scans and
+`CMP:<uuid>` component codes on their existing dedicated paths.
+
 ## Duplicate Confirmation
 
 Asset and tracked-component intake/edit forms check tags and serials while

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Asset;
-use App\Models\Company;
+use App\Services\Identifiers\IdentifierResolver;
 use App\Models\ComponentInstance;
 use App\Support\SameOriginRedirect;
 use Illuminate\Http\RedirectResponse;
@@ -85,6 +85,10 @@ class ScanController extends Controller
             return redirect()->route('hardware.show', $asset);
         }
 
+        if ($request->query('mode') === 'manual') {
+            return app(IdentifierResolver::class)->lookup($code, true);
+        }
+
         $tagMatches = app(\App\Services\IdentifierDuplicateService::class)->matches('tag', $code)
             ->where('deleted', false);
         if ($tagMatches->count() > 1) {
@@ -97,42 +101,6 @@ class ScanController extends Controller
 
         if ($component) {
             return redirect()->route('components.show', $component);
-        }
-
-        if ($request->query('mode') === 'manual') {
-            $assetTagMatch = Company::scopeCompanyables(
-                Asset::query()->whereRaw('UPPER(TRIM(asset_tag)) = ?', [$normalizedCode])
-            )->first();
-
-            if ($assetTagMatch) {
-                return redirect()->route('findbytag/hardware', ['any' => $code]);
-            }
-
-            $allSerialMatches = app(\App\Services\IdentifierDuplicateService::class)->matches('serial', $code)
-                ->where('deleted', false);
-            if ($allSerialMatches->count() > 1) {
-                return redirect()->route('identifiers.choose', ['field' => 'serial', 'value' => $code]);
-            }
-            if ($allSerialMatches->count() === 1 && $allSerialMatches->first()['type'] === 'component') {
-                return redirect()->route('identifiers.choose', ['field' => 'serial', 'value' => $code]);
-            }
-            $serialMatches = Company::scopeCompanyables(
-                Asset::query()->whereRaw('UPPER(TRIM(serial)) = ?', [$normalizedCode])
-            )->limit(2)->get();
-
-            if ($serialMatches->count() === 1) {
-                $asset = $serialMatches->first();
-                $this->authorize('view', $asset);
-
-                return redirect()->route('hardware.show', $asset);
-            }
-
-            return redirect()
-                ->route('hardware.index')
-                ->with('search', $code)
-                ->with('warning', trans('admin/hardware/message.does_not_exist_var', [
-                    'asset_tag' => $code,
-                ]));
         }
 
         return redirect()->route('findbytag/hardware', ['any' => $code]);

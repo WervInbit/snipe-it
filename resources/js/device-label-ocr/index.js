@@ -25,6 +25,9 @@
     var $fieldSelect = $('#device-label-ocr-field');
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var latest = null;
+    var scanId = 0;
+    var upload = null;
+    var applyTimer = null;
 
     function escapeHtml(value) {
         return $('<div>').text(value == null ? '' : String(value)).html();
@@ -78,12 +81,31 @@
             var invalid = validateImei && candidate.valid === false;
             html += radio(name, index, '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, invalid,
                 invalid ? labels.invalidImei : '');
+            if (candidate.existing_url) {
+                html += $('<a>', {
+                    href: candidate.existing_url, target: '_blank', rel: 'noopener noreferrer',
+                    class: 'btn btn-warning btn-sm', text: labels.existing
+                })[0].outerHTML;
+            }
         });
         return section(title, html);
     }
 
     function preselect(name) {
-        $candidates.find('input[name="' + name + '"]:not(:disabled)').first().prop('checked', true);
+        var $choices = $candidates.find('input[name="' + name + '"]:not(:disabled)');
+        if (!$choices.length) return;
+        var $skip = $('<input>', { type: 'radio', name: name, value: '' });
+        $choices.first().closest('section').append(
+            $('<label>', { class: 'device-label-ocr-candidate text-muted' }).append($skip, ' ' + labels.skip)
+        );
+        var existing = name === 'device-label-ocr-serial' && latest.serial_candidates[0].existing_url;
+        ($choices.length === 1 && !existing ? $choices : $skip).prop('checked', true);
+    }
+
+    function updateApply() {
+        $apply.prop('disabled', !$candidates.find('input:checked').filter(function () {
+            return this.value !== '';
+        }).length);
     }
 
     // Every text line found, as a tappable box on the photo and as a list.
@@ -244,7 +266,7 @@
         preselect('device-label-ocr-eid');
         $loading.prop('hidden', true);
         $results.prop('hidden', false);
-        $apply.prop('disabled', !$candidates.find('input:checked').length);
+        updateApply();
         $reopen.prop('hidden', false);
     }
 
@@ -257,7 +279,7 @@
 
     function selection(name) {
         var value = $candidates.find('input[name="' + name + '"]:checked').val();
-        return typeof value === 'undefined' ? null : value;
+        return value || null;
     }
 
     function selectedCandidate(name, key) {
@@ -355,6 +377,13 @@
             return;
         }
 
+        var id = ++scanId;
+        if (upload) upload.abort();
+        window.clearTimeout(applyTimer);
+        applyTimer = null;
+        $(document).off('.device-label-ocr-apply');
+        $status.prop('hidden', true);
+        $file.val('');
         latest = null;
         $reopen.prop('hidden', true);
         $loading.prop('hidden', false);
@@ -366,14 +395,14 @@
         $preview.removeAttr('src');
         var reader = new FileReader();
         reader.onload = function () {
-            $preview.attr('src', reader.result);
+            if (id === scanId) $preview.attr('src', reader.result);
         };
         reader.readAsDataURL(file);
         $modal.modal('show');
 
         var formData = new FormData();
         formData.append('image', file);
-        $.ajax({
+        upload = $.ajax({
             url: $root.data('endpoint'),
             method: 'POST',
             data: formData,
@@ -383,19 +412,19 @@
                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
                 'Accept': 'application/json'
             }
-        }).done(render).fail(function (xhr) {
-            showError(xhr.responseJSON && xhr.responseJSON.message);
-        }).always(function () {
-            $file.val('');
+        }).done(function (data) {
+            if (id === scanId) render(data);
+        }).fail(function (xhr) {
+            if (id === scanId) showError(xhr.responseJSON && xhr.responseJSON.message);
         });
     });
 
     $candidates.on('change', 'input[type="radio"]', function () {
-        $apply.prop('disabled', !$candidates.find('input:checked').length);
+        if (!applyTimer) updateApply();
     });
 
     $apply.on('click', function () {
-        if (!latest) {
+        if (!latest || applyTimer) {
             return;
         }
 
@@ -412,33 +441,33 @@
             $('.js-serial-input').first().val(serial.value).trigger('input').trigger('change').trigger('blur');
         }
 
-        var finish = function () {
-            var missed = setCustomIdentifiers(product, imei, eid);
+        var finish = function (ready) {
+            window.clearTimeout(applyTimer);
+            applyTimer = null;
+            $(document).off('.device-label-ocr-apply');
+            var missed = !ready || setCustomIdentifiers(product, imei, eid);
             $status.removeClass('alert-danger alert-warning alert-success')
                 .addClass(missed ? 'alert-warning' : 'alert-success')
                 .text(missed ? labels.partialApply : labels.applied)
                 .prop('hidden', false);
             $modal.modal('hide');
+            updateApply();
         };
 
-        if (product) {
-            var finished = false;
-            $(document).off('custom-fields-loaded.device-label-ocr')
-                .one('custom-fields-loaded.device-label-ocr', function () {
-                    if (!finished) {
-                        finished = true;
-                        finish();
-                    }
-                });
-            selectProduct(product);
-            window.setTimeout(function () {
-                if (!finished) {
-                    finished = true;
-                    finish();
-                }
-            }, 3000);
+        var changeProduct = product && $('#model_select_id').val() !== product.selectlist_id;
+        var $fields = $('#custom_fields_content');
+        if ((imei || eid) && (changeProduct || $fields.attr('aria-busy') === 'true')) {
+            var target = product ? product.selectlist_id : $('#model_select_id').val();
+            $apply.prop('disabled', true);
+            $(document).on('custom-fields-loaded.device-label-ocr-apply', function (event, modelId) {
+                var same = $('#model_select_id').val() === target;
+                finish(same && (!product || String(modelId) === String(product.model_id)));
+            }).on('custom-fields-failed.device-label-ocr-apply', function () { finish(false); });
+            applyTimer = window.setTimeout(function () { finish(false); }, 10000);
+            if (changeProduct) selectProduct(product);
         } else {
-            finish();
+            if (changeProduct) selectProduct(product);
+            finish(true);
         }
     });
 

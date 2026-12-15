@@ -253,13 +253,15 @@ dir="{{ Helper::determineLanguageDirection() }}">
                             @can('index', \App\Models\Asset::class)
                                 <li>
                                     <form class="navbar-form navbar-left form-horizontal" role="search"
-                                          action="{{ route('findbytag/hardware') }}" method="get">
+                                          action="{{ route('findbyidentifier/hardware') }}" method="get">
                                         <div class="col-xs-12 col-md-12">
                                             <div class="col-xs-12 form-group">
                                                 <label class="sr-only" for="tagSearch">
-                                                    {{ trans('general.lookup_by_tag') }}
+                                                    {{ trans('identifiers.lookup') }}
                                                 </label>
-                                                <input type="text" class="form-control" id="tagSearch" name="assetTag" placeholder="{{ trans('general.lookup_by_tag') }}">
+                                                <input type="search" class="form-control" id="tagSearch" name="q"
+                                                       autocomplete="off" maxlength="255" spellcheck="false" required
+                                                       placeholder="{{ trans('identifiers.lookup') }}">
                                                 <input type="hidden" name="topsearch" value="true" id="search">
                                             </div>
                                             <div class="col-xs-1">
@@ -1157,6 +1159,7 @@ dir="{{ Helper::determineLanguageDirection() }}">
         {{-- Page level javascript --}}
         @stack('js')
         @include('identifiers.script')
+        @include('identifiers.suggestions')
 
         @section('moar_scripts')
         @show

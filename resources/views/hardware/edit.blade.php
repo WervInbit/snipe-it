@@ -414,7 +414,10 @@
         };
     }
 
+    var customFieldsRevision = 0;
+    var specificationRevision = 0;
     function fetchCustomFields() {
+        var revision = ++customFieldsRevision;
         //save custom field choices
         var oldvals = $('#custom_fields_content').find('input,select,textarea').serializeArray();
         for(var i in oldvals) {
@@ -423,8 +426,9 @@
 
         var context = getModelSelectionContext();
         var modelid = context.modelId;
+        var fields = $('#custom_fields_content').empty().attr('aria-busy', modelid ? 'true' : 'false');
         if (!modelid) {
-            $('#custom_fields_content').html("");
+            $(document).trigger('custom-fields-failed');
         } else {
 
             $.ajax({
@@ -437,7 +441,8 @@
                 _token: "{{ csrf_token() }}",
                 dataType: 'html',
                 success: function (data) {
-                    $('#custom_fields_content').html(data);
+                    if (revision !== customFieldsRevision) return;
+                    fields.attr('aria-busy', 'false').html(data);
                     $('#custom_fields_content select').select2(); //enable select2 on any custom fields that are select-boxes
                     //now re-populate the custom fields based on the previously saved values
                     $('#custom_fields_content').find('input,select,textarea').each(function (index,elem) {
@@ -463,12 +468,18 @@
 
                     });
                     $(document).trigger('custom-fields-loaded', [modelid]);
+                },
+                error: function () {
+                    if (revision !== customFieldsRevision) return;
+                    fields.attr('aria-busy', 'false');
+                    $(document).trigger('custom-fields-failed');
                 }
             });
         }
     }
 
     window.fetchSpecification = function(modelId, modelNumberId) {
+        var revision = ++specificationRevision;
         var specContainer = $('#model_spec_content');
         transformed_spec_vals = {};
         specContainer.find('input,select,textarea').each(function () {
@@ -498,6 +509,7 @@
             data: requestData,
             dataType: 'html',
             success: function (html) {
+                if (revision !== specificationRevision) return;
                 specContainer.html(html);
                 specContainer.find('input,select,textarea').each(function () {
                     if (typeof transformed_spec_vals[this.name] !== 'undefined' && transformed_spec_vals[this.name] !== '') {

@@ -4,6 +4,8 @@ namespace App\Services\Ocr;
 
 class DeviceLabelCandidateExtractor
 {
+    private const TOKEN = '/^[#\s-]*([\pL\pN][\pL\pN._\/#-]{2,254})(?![\pL\pN._\/#-]|[:=])/u';
+
     /**
      * Wordings that announce a serial number. Longer forms come first so the
      * whole wording is consumed. Short forms (SN, Ser. No.) must stand alone,
@@ -20,8 +22,16 @@ class DeviceLabelCandidateExtractor
         . '|service\s+tag'
         . ')';
 
-    private const PRODUCT_LABEL = '(?:product\s*(?:id|number|no\.?)|productid|p\s*\/\s*n|'
-        . 'model(?:\s*(?:number|no\.?))?)';
+    private const PRODUCT_LABEL = '(?:product(?:\s*(?:id|number|no\.?))?|p\s*\/\s*n|pid|mtm|'
+        . 'type(?=\s*[:=])|model(?:\s*(?:number|no\.?))?)';
+
+    // Capture the wording separately so that the next field always closes the current value.
+    private const FIELD = '/(?<![\pL\pN._\/#-])(?:'
+        . '(?<serial>' . self::SERIAL_LABEL . ')'
+        . '|(?<product>' . self::PRODUCT_LABEL . ')'
+        . '|(?<imei>imei(?:\s*[12])?)|(?<eid>eid)'
+        . '|(?:mac(?:\s+address)?|uuid|iccid|ssid|sku|date|vid|fcc\s*id)(?=\s*[:=])'
+        . ')(?![\pL\pN._\/#-])(?:\s*\([^()]{1,60}\))?\s*[:=]?\s*/iu';
 
     /**
      * @param  array<int, array{text: string, confidence: float, box: array}>  $lines
@@ -40,29 +50,43 @@ class DeviceLabelCandidateExtractor
         $eids = [];
 
         foreach ($lines as $index => $line) {
-            $text = $line['text'];
-
-            $serial = $this->labeledToken($lines, $index, self::SERIAL_LABEL);
-            if ($serial !== null) {
-                $this->addUnique($serials, $serial);
-            }
-
-            $product = $this->labeledToken($lines, $index, self::PRODUCT_LABEL);
-            if ($product !== null) {
-                $this->addUnique($products, $product);
-            }
-
-            if (preg_match('/\bIMEI(?:\s*[12])?\b/iu', $text) === 1) {
-                foreach ($this->labeledDigits($lines, $index, 'IMEI(?:\s*[12])?', 15) as $candidate) {
-                    $candidate['valid'] = $this->passesLuhn($candidate['value']);
-                    $this->addUnique($imeis, $candidate);
+            preg_match_all(self::FIELD, $line['text'], $fields, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+            foreach ($fields as $position => $field) {
+                [$wording, $start] = $field[0];
+                $next = $fields[$position + 1][0][1] ?? null;
+                $offset = $start + strlen($wording);
+                $tail = trim(substr($line['text'], $offset, $next === null ? null : $next - $offset));
+                $sourceIndex = $index;
+                if ($tail === '' && $next === null && isset($lines[$index + 1])) {
+                    $following = trim($lines[$index + 1]['text']);
+                    if (preg_match(self::FIELD, $following, $match, PREG_OFFSET_CAPTURE)) {
+                        $following = trim(substr($following, 0, $match[0][1]));
+                    }
+                    $tail = $following;
+                    $sourceIndex++;
                 }
-            }
 
-            if (preg_match('/\bEID\b/iu', $text) === 1) {
-                foreach ($this->labeledDigits($lines, $index, 'EID', 32) as $candidate) {
-                    $candidate['valid'] = true;
-                    $this->addUnique($eids, $candidate);
+                $source = $lines[$sourceIndex];
+                $confidence = min($line['confidence'], $source['confidence']);
+                if (isset($field['imei']) && $field['imei'][1] >= 0) {
+                    foreach ($this->digits($tail, 15) as $digits) {
+                        $candidate = $this->candidate($digits, $confidence, $sourceIndex, $source['text']);
+                        $candidate['valid'] = $this->passesLuhn($digits);
+                        $this->addUnique($imeis, $candidate);
+                    }
+                } elseif (isset($field['eid']) && $field['eid'][1] >= 0) {
+                    foreach ($this->digits($tail, 32) as $digits) {
+                        $candidate = $this->candidate($digits, $confidence, $sourceIndex, $source['text']);
+                        $candidate['valid'] = true;
+                        $this->addUnique($eids, $candidate);
+                    }
+                } elseif (preg_match(self::TOKEN, $tail, $token)) {
+                    $candidate = $this->candidate($token[1], $confidence, $sourceIndex, $source['text']);
+                    if (isset($field['serial']) && $field['serial'][1] >= 0) {
+                        $this->addUnique($serials, $candidate);
+                    } elseif (isset($field['product']) && $field['product'][1] >= 0) {
+                        $this->addUnique($products, $candidate);
+                    }
                 }
             }
         }
@@ -75,72 +99,16 @@ class DeviceLabelCandidateExtractor
         ];
     }
 
-    private function labeledToken(array $lines, int $index, string $label): ?array
+    /** @return \Generator<int, string> */
+    private function digits(string $tail, int $length): \Generator
     {
-        $text = $lines[$index]['text'];
-        if (preg_match('/' . $label . '/iu', $text, $match, PREG_OFFSET_CAPTURE) !== 1) {
-            return null;
-        }
-
-        $labelOffset = $match[0][1];
-        $tailOffset = $labelOffset + strlen($match[0][0]);
-        $tail = trim(substr($text, $tailOffset));
-        $tail = preg_replace('/^(?:\s*[:=]\s*)/u', '', $tail) ?? $tail;
-        $lastSeparator = max((int) strrpos($tail, ':'), (int) strrpos($tail, '='));
-        if ($lastSeparator > 0) {
-            $tail = trim(substr($tail, $lastSeparator + 1));
-        }
-        $sourceIndex = $index;
-
-        if ($tail === '' && isset($lines[$index + 1])) {
-            $tail = trim($lines[$index + 1]['text']);
-            $sourceIndex = $index + 1;
-        }
-
-        if (preg_match('/[\pL\pN][\pL\pN._\/#-]{2,}/u', $tail, $valueMatch) !== 1) {
-            return null;
-        }
-
-        return $this->candidate(
-            $valueMatch[0],
-            min($lines[$index]['confidence'], $lines[$sourceIndex]['confidence']),
-            $sourceIndex,
-            $lines[$sourceIndex]['text']
-        );
-    }
-
-    /** @return array<int, array> */
-    private function labeledDigits(array $lines, int $index, string $label, int $length): array
-    {
-        $text = $lines[$index]['text'];
-        preg_match('/' . $label . '/iu', $text, $match, PREG_OFFSET_CAPTURE);
-        $tailOffset = ($match[0][1] ?? 0) + strlen($match[0][0] ?? '');
-        $tail = trim(substr($text, $tailOffset));
-        $tail = preg_replace('/^(?:\s*[12]?\s*[:=]\s*)/u', '', $tail) ?? $tail;
-        $sourceIndex = $index;
-
-        if ($tail === '' && isset($lines[$index + 1])) {
-            $tail = trim($lines[$index + 1]['text']);
-            $sourceIndex = $index + 1;
-        }
-
         preg_match_all('/(?:\d[\h-]*){' . $length . ',}/u', $tail, $matches);
-        $candidates = [];
         foreach ($matches[0] ?? [] as $raw) {
             $digits = preg_replace('/\D/u', '', $raw) ?? '';
-            if (strlen($digits) !== $length) {
-                continue;
+            if (strlen($digits) === $length) {
+                yield $digits;
             }
-
-            $candidates[] = $this->candidate(
-                $digits,
-                min($lines[$index]['confidence'], $lines[$sourceIndex]['confidence']),
-                $sourceIndex,
-                $lines[$sourceIndex]['text']
-            );
         }
-
-        return $candidates;
     }
 
     private function candidate(string $value, float $confidence, int $lineIndex, string $source): array

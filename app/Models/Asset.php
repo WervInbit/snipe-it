@@ -1301,7 +1301,7 @@ class Asset extends Depreciable
         return $this->hasMany(AssetAttributeOverride::class);
     }
 
-    public function model()
+    public function model(): BelongsTo
     {
         return $this->belongsTo(\App\Models\AssetModel::class, 'model_id')->withTrashed();
     }

@@ -97,6 +97,8 @@
     'imei' => trans('device_label_ocr.imei'),
     'eid' => trans('device_label_ocr.eid'),
     'noneFound' => trans('device_label_ocr.none_found'),
+    'skip' => trans('device_label_ocr.skip'),
+    'existing' => trans('device_label_ocr.existing'),
     'notInCatalogue' => trans('device_label_ocr.not_in_catalogue'),
     'ambiguous' => trans('device_label_ocr.ambiguous'),
     'invalidImei' => trans('device_label_ocr.invalid_imei'),

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Assets;
 use App\Exceptions\DeviceLabelOcrException;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
+use App\Services\IdentifierDuplicateService;
+use App\Services\Identifiers\IdentifierResolver;
 use App\Services\Ocr\DeviceLabelCandidateExtractor;
 use App\Services\Ocr\DeviceLabelCatalogueMatcher;
 use App\Services\Ocr\DeviceLabelOcrClient;
@@ -21,7 +23,8 @@ class DeviceLabelOcrController extends Controller
         SafeRasterImageService $images,
         DeviceLabelOcrClient $ocr,
         DeviceLabelCandidateExtractor $extractor,
-        DeviceLabelCatalogueMatcher $catalogue
+        DeviceLabelCatalogueMatcher $catalogue,
+        IdentifierResolver $resolver
     ): JsonResponse {
         abort_unless(config('device_label_ocr.enabled'), 404);
         Gate::authorize('create', Asset::class);
@@ -51,6 +54,13 @@ class DeviceLabelOcrController extends Controller
         }
 
         $candidates = $extractor->extract($recognized['lines']);
+        $links = $resolver->existingSerialLinks(array_column($candidates['serial_candidates'], 'value'));
+        foreach ($candidates['serial_candidates'] as $index => $candidate) {
+            $key = IdentifierDuplicateService::normalize($candidate['value']);
+            if (isset($links[$key])) {
+                $candidates['serial_candidates'][$index]['existing_url'] = $links[$key];
+            }
+        }
         $candidates['product_candidates'] = $catalogue->match(
             $recognized['lines'],
             $candidates['product_label_candidates']
@@ -68,6 +78,6 @@ class DeviceLabelOcrController extends Controller
             ], $recognized['lines']),
             'image' => $recognized['image'],
             'service_duration_ms' => $recognized['duration_ms'],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }

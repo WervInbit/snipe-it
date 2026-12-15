@@ -666,7 +666,7 @@ class AssetsController extends Controller
                 new \App\Rules\UserCanSelectStatusLabel((int) $asset->status_id),
             ],
             'status_change_note' => [
-                Rule::requiredIf($statusChanging && (bool) $requestedStatus?->requires_note),
+                Rule::requiredIf($statusChanging && (bool) $requestedStatus->requires_note),
                 'nullable',
                 'string',
                 'max:65535',
@@ -1133,19 +1133,20 @@ class AssetsController extends Controller
      * @author [A. Gianotto] [<snipe@snipe.net>]
      * @since [v3.0]
      */
-    public function getAssetBySerial(Request $request) : RedirectResponse
+    public function getAssetBySerial(Request $request, ?string $any = null): RedirectResponse
     {
-        $topsearch = ($request->get('topsearch')=="true");
-
-        $serialQuery = Asset::whereRaw('UPPER(TRIM(serial)) = ?', [\App\Services\IdentifierDuplicateService::normalize($request->get('serial'))]);
-        if ((clone $serialQuery)->count() > 1) {
-            return redirect()->route('identifiers.choose', ['field' => 'serial', 'value' => $request->get('serial'), 'type' => 'asset']);
+        $value = $request->input('serial', $any);
+        $serial = is_string($value) ? trim($value) : '';
+        $matches = app(\App\Services\Identifiers\IdentifierResolver::class)->exact($serial, 'serial', 'asset');
+        if ($matches->count() > 1) {
+            return redirect()->route('identifiers.choose', ['field' => 'serial', 'value' => $serial, 'type' => 'asset']);
         }
-        if (!$asset = $serialQuery->first()) {
+        if ($matches->isEmpty()) {
             return redirect()->route('hardware.index')->with('error', trans('admin/hardware/message.does_not_exist'));
         }
-        $this->authorize('view', $asset);
-        return redirect()->route('hardware.show', $asset->id)->with('topsearch', $topsearch);
+
+        return redirect()->route('hardware.show', $matches->first()['record'])
+            ->with('topsearch', $request->boolean('topsearch'));
     }
 
     /**

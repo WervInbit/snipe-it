@@ -101,3 +101,62 @@ both point to `5425442fc9`, which adds the deployment record.
   plus the uncommitted handoff as a patch. An offline clone reproduced the
   expected commit and the exact working handoff hash. No card images,
   private provisioning inputs or node repository files entered this branch.
+
+## Local OCR and serial search review
+
+- Confirmed `origin/codex/label-printer-settings` at `05b451f789`. The
+  separate local branch `codex/ocr-serial-search` in the label-printer-settings
+  checkout integrates Claude's code at `d77e52ea2b`. The later PX13 handoff
+  at `ed79323256` only updates the December 12 addendum. It supersedes the
+  earlier transfer status. The three OCR findings it lists are addressed
+  on this local branch. Coordinate before duplicating the fixes on PX13.
+- [OCR](../device-label-ocr.md) keeps adjacent identifiers separate in
+  either order. Multiple candidates and existing serials default to skip.
+  The operator can open an existing visible record, review ambiguous
+  choices or leave individual fields unchanged. New uploads supersede old
+  responses. Model-specific fields wait for the corresponding request.
+  Replaced real-looking test identifiers in the current PHP and Python tests.
+- [Search](../sequential-identifiers.md) in navigation and manual Scan
+  resolves visible active records across assets and tracked components.
+  The full results page includes both types. The existing printed QR and
+  API routes remain separate. No OCR or search database migration.
+
+### Repeating the local review
+
+1. On the primary laptop open `http://127.0.0.1:8012/login` while Docker
+   containers `snipeit-serial-review` and `serial-review-ocr` are running.
+   This loopback-only demo has its own SQLite data and disabled printing.
+   The standard dev stack and the older preview on port 8011 are separate.
+2. With the local demo administrator, type `450G` in navigation. Check the
+   two HP hits, keyboard selection, Escape and the all-results link.
+   Submit `dev-hp450g8-complex` directly. Repeat on Scan with `surf` and
+   `dev-surfpro4-edge`.
+3. On Add Asset choose a clear photo containing the synthetic line
+   `SN: TEST123 Product ID: 2E9F8EA#ABH`. Verify the HP catalogue match
+   and serial on the form before saving. Add a second line
+   `Serial Number: DEV-HP450G8-BASELINE` to check the existing record
+   link and the unselected serial group.
+
+### Evidence and remaining checks
+
+- The isolated test container cleared cached config, verified
+  `testing sqlite :memory:` and generated temporary Passport keys.
+  The focused set passed 154 tests with 762 assertions, including
+  `IdentifierLookupTest`, `IdentifierDuplicatesTest`, `ScanResolverTest`,
+  `DeviceLabelOcrTest`, `DeviceLabelCandidateExtractorTest`, intake,
+  images and printer regressions. Four Python service tests passed.
+- The production frontend build, PHPStan on the changed services and
+  controllers, and focused PSR-12 checks passed. A separate check on the
+  whole Asset model also found pre-existing issues involving the unused
+  serial helper, image relation typing and workflow summary annotation.
+  Kept those outside the lookup work. The model change types the existing
+  `model()` relationship for the suggestion query.
+- Headless Chrome exercised keyboard search and 390 px layout. Real OCR
+  on synthetic label images separated fields and detected a demo serial.
+  Simulated slow responses checked overlapping scans, ambiguous choices,
+  skipped fields and IMEI after a delayed custom field load.
+- This preview used the existing local OCR runtime with the new service
+  source and warmed model cache, one worker and two threads. It does not
+  qualify a fresh production image. Full suites, physical phone capture,
+  realistic label accuracy, live-scale database performance and production
+  host capacity remain untested. No production changes or printer output.

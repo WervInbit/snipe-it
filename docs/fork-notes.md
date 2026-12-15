@@ -6,6 +6,13 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-15
 
+- The local integration branch adds [serial and tag search](sequential-identifiers.md)
+  to navigation and manual scans. Visible matches determine whether to open
+  one item or display a chooser. [Label OCR](device-label-ocr.md) now
+  separates adjacent fields, flags existing serials and waits for model
+  fields before applying mobile identifiers. OCR defaults off. These
+  changes add no migration beyond the separate printer settings change.
+
 - Recovered [label printer selection](label-printer-settings.md) for
   superusers. The nullable settings column keeps the existing environment
   defaults until a selection is saved. The shared label widget retains its

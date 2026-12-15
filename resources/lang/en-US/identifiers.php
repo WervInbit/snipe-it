@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'lookup' => 'Tag or serial number',
+    'matched' => 'Matched on',
+    'not_found' => 'No exact tag or serial number matched. Check the asset list for partial matches.',
+    'results' => 'Tag and serial number matches',
+    'show_all' => 'Show all results (:count)',
+    'no_matches' => 'No matching tags or serial numbers.',
     'automatic_hint' => 'Leave blank to assign the next automatic tag when saving.',
     'change_tag' => 'Change component tag',
     'tag_updated' => 'Component tag updated. Its QR scan identity is unchanged.',

@@ -43,11 +43,12 @@
 
 ## Asset Intake Usability And OCR - 2026-12-10
 
-- [ ] Extend the primary asset search so a serial number finds matching assets
-  as well as an asset tag. Preserve the fork's explicit duplicate-serial model:
-  an exact serial with multiple matches must show an unambiguous result list
-  rather than silently opening an arbitrary asset. Include this in the later
-  scanning/OCR intake follow-up.
+- [x] Implement [serial and tag search](docs/sequential-identifiers.md) on
+  the local integration branch. Navigation and manual scans share exact
+  lookup, a chooser for collisions and suggestions from four characters.
+- [ ] Before release, try the search with staff permissions and representative
+  data on the deployment database engine. Check duplicate and partial
+  matches, response time and the existing printed labels.
 - [x] Deploy the prepared asset-create ordering follow-up:
   Status, Location (including the custom-location override), and Available for
   webshop now appear directly below Model. Legacy product options follow that
@@ -55,14 +56,16 @@
   release coverage passes 40 tests / 444 assertions. Production release
   `e614545d1b` is healthy; physical owner verification remains in the next
   intake-usability item.
-- [ ] Add assisted OCR intake from one device-label photo. Extract and present
-  separate candidates for serial number, product ID/model number, manufacturer,
-  and model/type (for example `NUC12` or `HP 450`). The operator must confirm or
-  edit every proposed value; confirmed values must pass the existing catalogue
-  lookup and duplicate-identifier checks. Treat Google Lens as a useful manual
-  bridge, but plan an in-application, browser-local route that does not upload
-  label photos by default. Extend the existing serial-OCR plan rather than
-  creating a second camera stack.
+- [x] Implement [assisted label review](docs/device-label-ocr.md) in
+  development. The optional internal OCR service proposes serial, product
+  ID, IMEI and EID. Operators can skip fields, choose a catalogue match or
+  open an existing record. Normal save and duplicate checks still apply.
+- [ ] Try real phone photos, rotated and large images, existing devices,
+  ambiguous products, LTE fields and manual fallback. Check service capacity
+  and agree on production configuration before enabling OCR. It defaults off.
+- [ ] Later, assess manufacturer and model-family suggestions (e.g. `NUC12`
+  and `HP 450`) for labels without an exact catalogue code. Keep browser-only
+  recognition as a separate option if local photo processing is required.
 - [ ] Validate the current intake usability repair on a physical phone: the
   duplicate-serial warning stays inside the viewport, asset create has one
   searchable model/product-ID field instead of a separate category selector,

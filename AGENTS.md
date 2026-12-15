@@ -124,4 +124,9 @@ This guide keeps automation agents and human contributors aligned on the expecta
   Identifier writes must use model save validation; duplicate tags and serials
   require explicit acceptance, and lookups must handle ambiguous matches. See
   `docs/sequential-identifiers.md` before changing allocation behavior.
+- Use `app/Services/Identifiers/IdentifierResolver.php` for interactive tag
+  and serial searches. Limit results to visible active records. Keep printed
+  QR routing separate and retain `IdentifierDuplicateService` for writes,
+  including checks against deleted records. See `docs/device-label-ocr.md`
+  for the optional intake service and its review steps.
 - When adding third-party packages, vet licenses and update `SECURITY.md` if new attack surfaces appear.

@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Asset;
 use App\Models\ComponentInstance;
 use App\Services\IdentifierDuplicateService;
+use App\Services\Identifiers\IdentifierResolver;
 use App\Support\SameOriginRedirect;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 class IdentifierController extends Controller
 {
@@ -34,27 +34,52 @@ class IdentifierController extends Controller
         ]);
     }
 
-    public function choose(Request $request, IdentifierDuplicateService $duplicates)
+    public function lookup(Request $request, IdentifierResolver $resolver)
+    {
+        $data = $request->validate(['q' => ['required', 'string', 'max:255']]);
+
+        return $resolver->lookup(trim($data['q']));
+    }
+
+    public function suggestions(Request $request, IdentifierResolver $resolver)
+    {
+        $query = $request->query('q');
+        if (!is_string($query) || mb_strlen(trim($query)) < 4 || mb_strlen($query) > 255) {
+            return response()->json(['items' => [], 'total' => 0], 422);
+        }
+        $results = $resolver->suggestions(trim($query));
+
+        return response()->json([
+            'items' => $results->items(),
+            'total' => $results->total(),
+            'all' => $results->url(1),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function results(Request $request, IdentifierResolver $resolver)
     {
         $data = $request->validate([
-            'field' => ['required', 'in:tag,serial'],
+            'q' => ['required', 'string', 'min:4', 'max:255'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+        ]);
+        $value = trim($data['q']);
+        $results = $resolver->suggestions($value, (int) ($data['page'] ?? 1), 25);
+
+        return view('identifiers.results', compact('value', 'results'));
+    }
+
+    public function choose(Request $request, IdentifierResolver $resolver)
+    {
+        $data = $request->validate([
+            'field' => ['required', 'in:tag,serial,any'],
             'value' => ['required', 'string', 'max:255'],
             'type' => ['nullable', 'in:asset,component'],
             'selected_type' => ['nullable', 'in:asset,component'],
             'selected_id' => ['nullable', 'integer'],
             'return_to' => ['nullable', 'string', 'max:2048'],
         ]);
-        $records = collect();
-        foreach ($duplicates->matches($data['field'], $data['value']) as $match) {
-            if (!empty($data['type']) && $data['type'] !== $match['type']) {
-                continue;
-            }
-            $class = $match['type'] === 'asset' ? Asset::class : ComponentInstance::class;
-            $record = $class::query()->find($match['id']);
-            if ($record && Gate::allows('view', $record)) {
-                $records->push(['type' => $match['type'], 'record' => $record]);
-            }
-        }
+        $records = $resolver->exact($data['value'], $data['field'], $data['type'] ?? null);
+        abort_if($records->isEmpty(), 404);
         if (!empty($data['selected_id'])) {
             $selected = $records->first(fn ($entry) => $entry['type'] === ($data['selected_type'] ?? '')
                 && $entry['record']->id === (int) $data['selected_id']);
