@@ -42,28 +42,25 @@
                     <p>{{ trans('device_label_ocr.loading') }}</p>
                     <p id="device-label-ocr-elapsed" class="text-muted"></p>
                 </div>
+                @if(\App\Services\Ocr\DeviceLabelOcrPhotos::enabled())
+                    <div class="text-center">
+                        <button type="button" class="btn btn-default btn-sm" id="device-label-ocr-share"
+                            data-endpoint="{{ route('hardware.device-label-ocr.share') }}"
+                            data-pending="{{ trans('device_label_ocr.sharing') }}"
+                            data-saved="{{ trans('device_label_ocr.shared') }}"
+                            data-failed="{{ trans('device_label_ocr.share_failed') }}">
+                            <i class="fas fa-share-alt" aria-hidden="true"></i>
+                            {{ trans('device_label_ocr.share') }}
+                        </button>
+                        <p id="device-label-ocr-share-status" role="status" aria-live="polite"></p>
+                    </div>
+                @endif
                 <div id="device-label-ocr-error" class="alert alert-danger" hidden></div>
                 <div id="device-label-ocr-results" hidden>
-                    @if(\App\Services\Ocr\DeviceLabelOcrReports::enabled())
-                        <details id="device-label-ocr-debug" class="well well-sm"
-                            data-endpoint="{{ route('hardware.device-label-ocr.debug') }}"
-                            data-saved="{{ trans('device_label_ocr.debug_saved') }}"
-                            data-failed="{{ trans('device_label_ocr.debug_failed') }}">
-                            <summary>{{ trans('device_label_ocr.debug_title') }}</summary>
-                            <p>{{ trans('device_label_ocr.debug_help') }}</p>
-                            <label for="ocr-expected-serial">{{ trans('device_label_ocr.expected_serial') }}</label>
-                            <input type="text" class="form-control" id="ocr-expected-serial" maxlength="255" autocomplete="off" spellcheck="false">
-                            <label for="ocr-expected-product">{{ trans('device_label_ocr.expected_product') }}</label>
-                            <input type="text" class="form-control" id="ocr-expected-product" maxlength="255" autocomplete="off" spellcheck="false">
-                            <label for="ocr-debug-note">{{ trans('device_label_ocr.debug_note') }}</label>
-                            <textarea class="form-control" id="ocr-debug-note" rows="2" maxlength="1000"></textarea>
-                            <button type="button" class="btn btn-default" id="ocr-debug-save">{{ trans('device_label_ocr.debug_save') }}</button>
-                            <div id="ocr-debug-response" role="status" aria-live="polite"></div>
-                        </details>
-                    @endif
                     <div class="alert alert-warning">{{ trans('device_label_ocr.review_notice') }}</div>
                     <div class="row">
-                        <div class="col-sm-6">
+                        <div class="col-sm-6 col-sm-push-6" id="device-label-ocr-candidates"></div>
+                        <div class="col-sm-6 col-sm-pull-6">
                             <div class="device-label-ocr-photo-wrap">
                                 <div class="device-label-ocr-photo">
                                     <img id="device-label-ocr-preview" alt="{{ trans('device_label_ocr.photo_alt') }}">
@@ -74,8 +71,8 @@
                                     {{ trans('device_label_ocr.download') }}
                                 </a>
                             </div>
-                            <section class="device-label-ocr-section">
-                                <h5>{{ trans('device_label_ocr.lines_title') }}</h5>
+                            <details class="device-label-ocr-section" id="device-label-ocr-text">
+                                <summary>{{ trans('device_label_ocr.lines_title') }}</summary>
                                 <p class="help-block">{{ trans('device_label_ocr.lines_help') }}</p>
                                 <div id="device-label-ocr-lines" class="device-label-ocr-lines"></div>
                                 <div id="device-label-ocr-line-panel" class="device-label-ocr-line-panel" hidden>
@@ -97,9 +94,8 @@
                                     </div>
                                     <p id="device-label-ocr-line-status" class="help-block" role="status" aria-live="polite"></p>
                                 </div>
-                            </section>
+                            </details>
                         </div>
-                        <div class="col-sm-6" id="device-label-ocr-candidates"></div>
                     </div>
                 </div>
             </div>
@@ -152,9 +148,8 @@
 @push('css')
     <style nonce="{{ csrf_token() }}">
         .device-label-ocr-loading { padding: 32px 0; }
-        #device-label-ocr-debug summary { display: list-item; font-weight: bold; cursor: pointer; }
-        #device-label-ocr-debug p, #device-label-ocr-debug label, #ocr-debug-save { margin-top: 10px; }
-        #ocr-debug-response { font-weight: bold; overflow-wrap: anywhere; }
+        #device-label-ocr-text summary { display: list-item; font-weight: bold; cursor: pointer; padding: 10px 0; }
+        #device-label-ocr-share-status { margin-top: 6px; }
         .device-label-ocr-candidate { display: block; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-weight: normal; }
         .device-label-ocr-candidate + .device-label-ocr-candidate { margin-top: 6px; }
         .device-label-ocr-candidate input { margin-right: 8px; }

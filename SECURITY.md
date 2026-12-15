@@ -18,12 +18,11 @@ Deployers must identify the exact Git commit in use. The inherited Snipe-IT 7.x/
 
 ## Reporting A Vulnerability
 
-The optional [OCR debug reports](docs/device-label-ocr.md#development-scan-reports)
-contain sensitive label images and identifiers. Keep them on the development
-host. Do not copy reports into tickets, fixtures, logs or transfer kits.
-The report endpoint requires local or testing mode, explicit enablement,
-authentication and asset creation permission. Reports have no public read
-route. Only share a report reference with the developer investigating it.
+The optional [OCR photo sharing](docs/device-label-ocr.md#sharing-a-development-photo)
+is restricted to development and automated tests. It requires explicit
+enablement, authentication, asset creation permission and an operator action.
+The private photo has no web read route. Keep it on the development host
+and out of logs, issues, fixtures, source control and transfer kits.
 
 Do not open a public issue with vulnerability details, production data, credentials, or exploit code.
 

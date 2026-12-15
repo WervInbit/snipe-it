@@ -83,6 +83,11 @@ class DeviceLabelCatalogueMatcher
 
         foreach ($lines as $index => $line) {
             $normalizedLine = $this->normalize($line['text']);
+            // Compliance identifiers may name a whole family. Keep the line
+            // visible in review while excluding it from unlabelled matches.
+            if (preg_match('/\bREGULATORY MODEL\b/u', $normalizedLine)) {
+                continue;
+            }
             if (preg_match($pattern, $normalizedLine) !== 1) {
                 continue;
             }

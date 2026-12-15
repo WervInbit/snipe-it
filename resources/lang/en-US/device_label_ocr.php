@@ -1,14 +1,10 @@
 <?php
 
 return [
-    'debug_title' => 'Report a scan issue (dev)',
-    'debug_help' => 'Enter the correct values if known. Saving this report sends the photo, detected text and suggestions to private storage on the dev server. It does not change the asset.',
-    'expected_serial' => 'Correct serial number (optional)',
-    'expected_product' => 'Correct product code (optional)',
-    'debug_note' => 'What went wrong? (optional)',
-    'debug_save' => 'Save photo and scan report',
-    'debug_saved' => 'Report saved. Share this reference with the developer: :reference',
-    'debug_failed' => 'Could not save this scan. Try again or take a screenshot of the review.',
+    'share' => 'Share photo with developer',
+    'sharing' => 'Sharing photo...',
+    'shared' => 'Photo available on the dev server.',
+    'share_failed' => 'Could not share the photo. Try again.',
     'skip' => 'Leave this field unchanged',
     'existing' => 'Serial already in use. View matching records',
     'action' => 'Scan device label',

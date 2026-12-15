@@ -26,8 +26,11 @@ class DeviceLabelCandidateExtractor
         . 'type(?=\s*[:=])|model(?:\s*(?:number|no\.?))?)';
 
     // Capture the wording separately so that the next field always closes the current value.
-    private const FIELD = '/(?<![\pL\pN._\/#-])(?:'
+    // A translated heading can end in "/Regulatory Model" or "/Product Code".
+    // Keep the slash guard for short tokens embedded in part numbers.
+    private const FIELD = '/(?:(?<![\pL\pN._\/#-])|(?<=\/)(?=(?:regulatory\s+model|product\s+code)\b))(?:'
         . '(?<serial>' . self::SERIAL_LABEL . ')'
+        . '|regulatory\s+model(?:\s*(?:number|no\.?))?'
         . '|(?<product>' . self::PRODUCT_LABEL . ')'
         . '|(?<imei>imei(?:\s*[12])?)|(?<eid>eid)'
         . '|(?:mac(?:\s+address)?|uuid|iccid|ssid|sku|date|vid|fcc\s*id)(?=\s*[:=])'

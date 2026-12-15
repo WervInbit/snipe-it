@@ -2,7 +2,7 @@
 
 return [
     'enabled' => filter_var(env('DEVICE_LABEL_OCR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
-    'debug_reports' => filter_var(env('DEVICE_LABEL_OCR_DEBUG_REPORTS', false), FILTER_VALIDATE_BOOLEAN),
+    'share_photos' => filter_var(env('DEVICE_LABEL_OCR_SHARE_PHOTOS', false), FILTER_VALIDATE_BOOLEAN),
     'url' => rtrim((string) env('DEVICE_LABEL_OCR_URL', 'http://device-label-ocr:8000'), '/'),
     'token' => (string) env('DEVICE_LABEL_OCR_TOKEN', ''),
     'timeout' => max(1, (int) env('DEVICE_LABEL_OCR_TIMEOUT', 45)),

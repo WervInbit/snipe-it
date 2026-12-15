@@ -7947,5 +7947,10 @@ there are multiple duplicate functions that still need to be removed, sku will b
   are enabled on the regular dev site. Verified private, opt-in scan
   reports, a phone-sized synthetic image, serial review and reduced memory
   use. Passed 72 PHP tests, five service tests, the frontend build and
-  focused static checks. The NUC photo and expected values are still needed
-  to diagnose that label. Full suites and production rollout remain open.
+  focused static checks. The subsequent NUC test is recorded below.
+- Replaced the report form with [direct photo sharing](docs/agents/agents-addendum-2026-12-15-session-init.md#direct-photo-review).
+  Verified the serial against its barcode and replayed the NUC label on
+  dev. Mobile review shows serial and product code first and excludes the
+  regulatory model from product suggestions. The dev catalogue lacks the
+  variant. Passed 73 PHP tests, 347 assertions, the frontend build and
+  focused static checks. Full suites and production rollout remain open.

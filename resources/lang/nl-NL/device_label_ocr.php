@@ -1,14 +1,10 @@
 <?php
 
 return [
-    'debug_title' => 'Scanfout melden (dev)',
-    'debug_help' => 'Vul de juiste waarden in als je ze weet. Bij het opslaan gaan de foto, herkende tekst en voorstellen naar een afgeschermde map op de dev-server. Het asset blijft ongewijzigd.',
-    'expected_serial' => 'Juist serienummer (optioneel)',
-    'expected_product' => 'Juiste productcode (optioneel)',
-    'debug_note' => 'Wat ging er mis? (optioneel)',
-    'debug_save' => 'Foto en scanrapport opslaan',
-    'debug_saved' => 'Rapport opgeslagen. Geef deze code aan de ontwikkelaar: :reference',
-    'debug_failed' => 'Opslaan mislukt. Probeer het opnieuw of maak een schermafbeelding van de scan.',
+    'share' => 'Foto delen met ontwikkelaar',
+    'sharing' => 'Foto wordt gedeeld...',
+    'shared' => 'Foto beschikbaar op de dev-server.',
+    'share_failed' => 'Foto delen mislukt. Probeer het opnieuw.',
     'skip' => 'Dit veld niet wijzigen',
     'existing' => 'Serienummer al in gebruik. Bekijk de registraties',
     'action' => 'Apparaatlabel scannen',

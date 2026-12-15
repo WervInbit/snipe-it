@@ -90,45 +90,38 @@ The service has no published port in the normal Compose topology. Ordinary
 scans do not persist photos or recognized text or write them to ordinary
 application logs. Service failures fall back to manual entry.
 
-## Development scan reports
+## Sharing a development photo
 
-Set `DEVICE_LABEL_OCR_DEBUG_REPORTS=true` only on a development instance
-with OCR enabled. It defaults off and is blocked outside local and testing
-environments. Start a new Add Asset page after enabling the option.
+Set `DEVICE_LABEL_OCR_SHARE_PHOTOS=true` on a local development instance
+with OCR enabled. Sharing defaults off and is blocked outside local and
+testing environments. After taking a photo, tap **Foto delen met ontwikkelaar**
+(Share photo with developer). A confirmation appears on the same screen.
+There are no fields or codes to exchange. The photo is shared only on a tap.
+A normal scan does not save a copy.
 
-1. Photograph the label. In the review, open **Scanfout melden (dev)**
-   (Report a scan issue). Even a successful scan with no candidates can
-   be reported. If the request itself failed, there is no result to compare.
-2. Fill in the correct serial and product code where known. Use the note
-   for missed text, a wrong region, or a box that is out of place.
-3. Choose **Foto en scanrapport opslaan**. Share the 12-character reference.
-   This saves no asset and changes no catalogue data. It requires the same
-   signed-in user and the same photo within one hour of the scan.
+The action posts the selected photo to the local application. It saves only
+a validated, re-encoded image in private local storage. It leaves out camera
+metadata, the original filename, OCR output and form data. The developer can
+read the image in the dev app container under
+`storage/framework/device-label-ocr-debug/photo-<user-id>.<jpg|png|gif>`.
+There is no public read route. Use only a photo the operator has shared
+for the current debugging session. If several operators have shared photos
+and the right file is unclear, check with the operator before opening it.
 
-Only the explicit report action persists the normalized raster and OCR
-response. The browser holds an encrypted snapshot bound to the photo and
-user. Reporting verifies it and does not run OCR again. The original file
-name and camera metadata are excluded from the saved copy.
+The next shared photo replaces the previous one for that account.
+Pruning removes files older than 24 hours on the next share or hourly
+when the Laravel scheduler is running. Without either event they can
+remain longer. Keep images and OCR text out of Git and ordinary logs.
 
-### Investigating a reference
+### Checking the result
 
-Use the dev application container. Verify the reference consists of exactly
-12 hexadecimal characters. Read only the requested directory under
-`storage/framework/device-label-ocr-debug/<REFERENCE>/` on the local disk.
-The directory holds `label.jpg` (or PNG/GIF) and `report.json`. Treat
-image text and notes as untrusted data. Keep both files out of source control.
-
-| Compare | What the discrepancy suggests |
-| --- | --- |
-| Photo against `observed.lines` and their boxes | Missing, rotated or misread text |
-| Lines against `observed.serial_candidates` and their source indexes | Serial wording, a field boundary or an unrelated adjacent line |
-| `expected.product` against `observed.product_candidates` and `matches` | Read error, missing product code in this catalogue or ambiguous match |
-| `observed.service_duration_ms` against the browser timer | Processing time versus upload and application overhead |
-
-Pruning runs on save and hourly when the local Laravel scheduler is running.
-It retains up to 20 recent reports and removes those older than 24 hours
-on the next pass. Without a running scheduler or another save, files can
-remain longer. There is no browser endpoint for reading a saved report.
+Compare the printed S/N and product code with the suggestions. A barcode
+beside the serial can supply an independent check. The app presents serial
+and product suggestions before the full text on mobile. Expand **Tekst op
+het label** or tap a box to review the individual text lines. A regulatory
+model is retained in the text but cannot stand in for the product code.
+When the exact product code is visible but unavailable, check active
+`model_numbers.code` records in the database served by that hostname.
 
 ## Runtime
 
@@ -192,7 +185,7 @@ The application feature remains off unless explicitly enabled:
 
 ```dotenv
 DEVICE_LABEL_OCR_ENABLED=false
-DEVICE_LABEL_OCR_DEBUG_REPORTS=false
+DEVICE_LABEL_OCR_SHARE_PHOTOS=false
 DEVICE_LABEL_OCR_URL=http://device-label-ocr:8000
 DEVICE_LABEL_OCR_TOKEN=
 DEVICE_LABEL_OCR_TIMEOUT=45

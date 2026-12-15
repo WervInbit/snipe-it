@@ -12,9 +12,8 @@
     var $loading = $('#device-label-ocr-loading');
     var $elapsed = $('#device-label-ocr-elapsed');
     var $download = $('#device-label-ocr-download');
-    var $debug = $('#device-label-ocr-debug');
-    var $saveReport = $('#ocr-debug-save');
-    var $reportStatus = $('#ocr-debug-response');
+    var $share = $('#device-label-ocr-share');
+    var $shareStatus = $('#device-label-ocr-share-status');
     var reviewFile = null;
     var $results = $('#device-label-ocr-results');
     var $error = $('#device-label-ocr-error');
@@ -206,6 +205,7 @@
         $(boxes).find('polygon').each(function () {
             this.classList.toggle('is-selected', this.getAttribute('data-index') === String(index));
         });
+        $('#device-label-ocr-text').prop('open', true);
         $lineText.val(line.text);
         $lineStatus.text('');
         // Offer only the fields this form has (the create form has no name).
@@ -265,13 +265,13 @@
 
     function render(data) {
         latest = data;
-        $debug.prop('hidden', !data.debug_scan);
+        $('#device-label-ocr-text').prop('open', false);
         renderLines(data);
         $candidates.html(
-            renderProducts(data.product_candidates || []) +
             renderSimple(labels.serial, 'device-label-ocr-serial', data.serial_candidates || [], false) +
-            renderSimple(labels.imei, 'device-label-ocr-imei', data.imei_candidates || [], true) +
-            renderSimple(labels.eid, 'device-label-ocr-eid', data.eid_candidates || [], false)
+            renderProducts(data.product_candidates || []) +
+            (data.imei_candidates && data.imei_candidates.length ? renderSimple(labels.imei, 'device-label-ocr-imei', data.imei_candidates, true) : '') +
+            (data.eid_candidates && data.eid_candidates.length ? renderSimple(labels.eid, 'device-label-ocr-eid', data.eid_candidates, false) : '')
         );
         preselect('device-label-ocr-product');
         preselect('device-label-ocr-serial');
@@ -391,10 +391,9 @@
         }
 
         var id = ++scanId;
-        reviewFile = $debug.length ? file : null;
-        $debug.prop('open', false).find('input,textarea').val('').prop('disabled', false);
-        $reportStatus.empty();
-        $saveReport.prop('disabled', false);
+        reviewFile = $share.length ? file : null;
+        $shareStatus.empty();
+        $share.prop('disabled', false);
         if (upload) upload.abort();
         window.clearTimeout(applyTimer);
         applyTimer = null;
@@ -453,23 +452,15 @@
         });
     });
 
-    $debug.on('keydown', 'input', function (event) {
-        if (event.key === 'Enter') event.preventDefault();
-    });
-
-    $saveReport.on('click', function () {
-        if (!reviewFile || !latest || !latest.debug_scan || $saveReport.prop('disabled')) return;
+    $share.on('click', function () {
+        if (!reviewFile || $share.prop('disabled')) return;
         var id = scanId;
         var data = new FormData();
         data.append('image', reviewFile);
-        data.append('scan', latest.debug_scan);
-        data.append('serial', $('#ocr-expected-serial').val());
-        data.append('product', $('#ocr-expected-product').val());
-        data.append('note', $('#ocr-debug-note').val());
-        $debug.find('input,textarea,button').prop('disabled', true);
-        $reportStatus.empty();
+        $share.prop('disabled', true);
+        $shareStatus.text($share.data('pending'));
         $.ajax({
-            url: $debug.data('endpoint'),
+            url: $share.data('endpoint'),
             method: 'POST',
             timeout: 30000,
             data: data,
@@ -477,13 +468,12 @@
             processData: false,
             contentType: false,
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'), 'Accept': 'application/json' }
-        }).done(function (report) {
-            if (id !== scanId) return;
-            $reportStatus.text($debug.data('saved').replace(':reference', report.reference));
+        }).done(function () {
+            if (id === scanId) $shareStatus.text($share.data('saved'));
         }).fail(function () {
             if (id !== scanId) return;
-            $reportStatus.text($debug.data('failed'));
-            $debug.find('input,textarea,button').prop('disabled', false);
+            $shareStatus.text($share.data('failed'));
+            $share.prop('disabled', false);
         });
     });
 

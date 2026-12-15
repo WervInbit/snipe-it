@@ -28,7 +28,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('components:age-tray')->everyFifteenMinutes();
         $schedule->command('saml:clear_expired_nonces')->weekly();
         if (app()->environment('local')) {
-            $schedule->call([\App\Services\Ocr\DeviceLabelOcrReports::class, 'prune'])->hourly();
+            $schedule->call([\App\Services\Ocr\DeviceLabelOcrPhotos::class, 'prune'])->hourly();
         }
     }
 

@@ -219,7 +219,7 @@ both point to `5425442fc9`, which adds the deployment record.
   Observed peak worker memory was 1.73 GiB with zero swap. This is a
   functional check, not a controlled comparison of the same photograph.
 - The new build on the regular dev hostname includes a timer, download of
-  the original photo and [explicit scan reporting](../device-label-ocr.md#development-scan-reports).
+  the original photo and the initial scan reporting flow (replaced below).
   Local debug mode was enabled only on that checkout. The report action
   reuses the actual scan. Verified the expected and detected values, 27
   lines, box coordinates and full image dimensions from the private saved
@@ -237,3 +237,22 @@ both point to `5425442fc9`, which adds the deployment record.
   Mix build passed. Only the OCR JS and source map changed in the manifest.
   Focused PHPStan and PSR-12 checks passed. Real phone accuracy, rotated
   label accuracy, capacity under concurrent load and full suites remain open.
+
+## Direct photo review
+
+- The owner requested direct image inspection without a report. On the
+  regular dev site, use [one-tap photo sharing](../device-label-ocr.md#sharing-a-development-photo).
+  Only a sanitized photo is retained for the signed-in user. No expected
+  fields, saved text, feedback form or reference handoff is needed.
+- Reviewed the supplied NUC photo and independently confirmed the serial
+  with a Code 128 barcode read. The shorter identifier on the label is a
+  regulatory model. The exact product code includes the processor suffix.
+  No matching NUC variant was present in the regular dev catalogue.
+- Replayed the image on the Dutch Add Asset form at 390 px. OCR took 6.1 s
+  and found 54 lines. The correct serial appeared in the first viewport
+  and reached the unsaved form. The only product suggestion was the full
+  product code. All original lines remained available in the expandable
+  section. No product, asset or production data was changed.
+- Isolated PHP tests passed (73 tests, 347 assertions), as did the
+  production frontend build, PHPStan and focused PSR-12 checks. Regression
+  data is synthetic. Test other devices and catalogue variants separately.

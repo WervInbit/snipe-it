@@ -10,7 +10,7 @@ use App\Services\Identifiers\IdentifierResolver;
 use App\Services\Ocr\DeviceLabelCandidateExtractor;
 use App\Services\Ocr\DeviceLabelCatalogueMatcher;
 use App\Services\Ocr\DeviceLabelOcrClient;
-use App\Services\Ocr\DeviceLabelOcrReports;
+use App\Services\Ocr\DeviceLabelOcrPhotos;
 use App\Services\SafeRasterImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -80,40 +80,22 @@ class DeviceLabelOcrController extends Controller
             'image' => $recognized['image'],
             'service_duration_ms' => $recognized['duration_ms'],
         ];
-        if (DeviceLabelOcrReports::enabled()) {
-            $result['debug_scan'] = DeviceLabelOcrReports::seal(
-                $result,
-                $prepared['contents'],
-                (int) $request->user()->id
-            );
-        }
 
         return response()->json($result)->header('Cache-Control', 'private, no-store');
     }
 
-    public function report(Request $request, SafeRasterImageService $images): JsonResponse
+    public function share(Request $request, SafeRasterImageService $images): JsonResponse
     {
-        abort_unless(DeviceLabelOcrReports::enabled(), 404);
+        abort_unless(DeviceLabelOcrPhotos::enabled(), 404);
         Gate::authorize('create', Asset::class);
-        $input = $request->validate([
-            'image' => ['required', 'file', 'max:5120'],
-            'scan' => ['required', 'string', 'max:2097152'],
-            'serial' => ['nullable', 'string', 'max:255'],
-            'product' => ['nullable', 'string', 'max:255'],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ]);
-        $image = $images->prepare($input['image'], 'image');
-        $report = DeviceLabelOcrReports::save(
-            $input['scan'],
-            $image,
-            (int) $request->user()->id,
-            [
-                'serial' => $input['serial'] ?? null,
-                'product' => $input['product'] ?? null,
-                'note' => $input['note'] ?? null,
-            ]
-        );
+        try {
+            $input = $request->validate(['image' => ['required', 'file', 'max:5120']]);
+            $image = $images->prepare($input['image'], 'image');
+        } catch (ValidationException $exception) {
+            return response()->json(['errors' => $exception->errors()], 422);
+        }
+        DeviceLabelOcrPhotos::share($image, (int) $request->user()->id);
 
-        return response()->json(['reference' => $report], 201)->header('Cache-Control', 'private, no-store');
+        return response()->json(['shared' => true])->header('Cache-Control', 'private, no-store');
     }
 }
