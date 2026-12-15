@@ -7938,3 +7938,8 @@ there are multiple duplicate functions that still need to be removed, sku will b
   The separate [phone review](docs/agents/agents-addendum-2026-12-15-session-init.md#phone-access-on-the-development-laptop)
   served the current OCR and search build over temporary HTTPS. Verified
   authenticated upload and lookup from Chrome. Physical phone review pending.
+- Switched the [regular dev site](docs/agents/agents-addendum-2026-12-15-session-init.md#current-dev-site)
+  to the OCR and serial search build and closed the temporary phone port.
+  Verified HTTPS login, label upload, partial and exact serial lookup and
+  printer settings. Dev retains 19 assets and 21 users after the nullable
+  printer migration. Real camera testing and production rollout remain open.

@@ -177,10 +177,33 @@ both point to `5425442fc9`, which adds the deployment record.
   the same SQLite demo and app volume as loopback port 8012. The temporary
   proxy required separate browser authentication, used the existing dev
   certificate and a distinct secure session cookie, and was limited to a
-  six-hour session on the Wi-Fi address. The regular site on 443 still
-  serves its own build. These listeners are local runtime configuration.
+  six-hour session on the Wi-Fi address. This temporary listener was
+  retired early when the owner requested the regular dev hostname.
 - Checked the 24 changed application source files against Git at
   `90a39811b4`. Chrome at phone width reached Add Asset via HTTPS,
   uploaded a synthetic label for live OCR, applied the values without
   saving, and passed navigation and manual Scan lookups. The physical
   phone's network, camera and real labels still need a user check.
+
+## Current dev site
+
+- Use the normal HTTPS dev hostname on port 443 and the existing dev login.
+  The app and web containers now mount the label-printer-settings checkout
+  on `codex/ocr-serial-search`. The app uses the existing local MariaDB
+  service, uploads, application key and storage. The separate 8012 sandbox
+  still has its own SQLite data. The 8443 listener has been removed.
+- Local Compose overrides select the tested frontend bundle and connect
+  the app to the existing `serial-review-ocr` container on its private
+  network. Both local checkouts select the same Compose files. Keep those
+  overrides and service credentials private. If Docker restarts, check
+  `docker ps -a` and start `serial-review-ocr` if stopped. A new frontend
+  build must also refresh the mounted JS, CSS and Mix manifest together.
+- Ran only `2026_10_06_120000_add_label_printers_to_settings` on local
+  `snipeit`. Migration count went from 486 to 487 with none pending.
+  The nullable setting retained its default and the counts remained
+  19 assets and 21 users. No data reset, seeding or production access.
+- Chrome at 390 px verified the Dutch Add Asset form, live OCR with a
+  synthetic label, a partial serial, exact lookup and the printer panel
+  on the regular site. No asset was saved or label printed. Existing
+  missing logo and avatar files still return 404. Physical phone testing
+  remains open. This runtime change did not require a new PHP test run.
