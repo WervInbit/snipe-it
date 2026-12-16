@@ -235,3 +235,26 @@ git push origin \
 - Not done: SSH access to production (needs a PX13 key and the
   administrator's approval of the account; the kit's config names an account
   with elevated rights).
+
+## PX13 check of `codex/ocr-serial-search` (2026-12-16)
+
+- PX13 now tracks `origin/codex/ocr-serial-search` at `0ba16f5f9`; the
+  private bundle copy was dropped after confirming GitHub has its commits.
+- Backed up the local dev database (private, outside the repo), then ran
+  only `2026_10_06_120000_add_label_printers_to_settings`: 486 to 487
+  migrations, counts unchanged. Rebuilt the OCR image and the production
+  front end (no dependency changes; rebuilt CSS that differed only in line
+  endings was restored).
+- Focused PHP tests on in-memory SQLite: 93 passed (OCR, identifier lookup,
+  duplicates, scan, printer settings, CUPS discovery, QR labels). Printer
+  settings tests need a writable `public/uploads/labels`; on a fresh checkout
+  create it for the app user. OCR service tests: 5 passed.
+- End to end through the local site with synthetic labels: serial and
+  product stay separate on one line in either order, the trailing MAC is not
+  a serial, a 90° rotated label reads the same, a 4032×3024 photo took about
+  0.7 s in the service, and a known serial is flagged as existing. Product
+  `2E9F8EA#ABH` matched the local HP ProBook 450 G8. Navigation suggestions
+  found tags and serials from partial text. OCR service memory: 2 GiB of 4.
+- Not checked here: the review dialog's behaviour in a browser (default
+  skip, explicit choices) because the built-in browser rejects the dev
+  certificate; physical phone and real labels remain with the user.
