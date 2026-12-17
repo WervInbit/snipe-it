@@ -84,6 +84,14 @@ active release path and service status. A successful development login says
 nothing about SSH access. A successful SSH login alone leaves deployment
 permissions and backup access unverified.
 
+The separate `px13-agent` Linux account was created on 2026-12-17 with the
+owner-approved full non-interactive sudo policy. Its password is locked and the
+dedicated PX13 ED25519 public key is enrolled with fingerprint
+`SHA256:Zw9gSrlVFiZVXI9mEParW36KJ7SswiE60gTiaj2v9lM`. Do not copy the existing
+`codex-agent` private key. The verified production ED25519 host-key fingerprint
+is recorded in the dated agent addendum; compare it before accepting the host
+on PX13.
+
 | Task | Read first |
 | --- | --- |
 | Build and qualify app and web targets | `docs/production-deployment.md`, `docker/production/Dockerfile`, `scripts/ci/verify-production-image.sh` |

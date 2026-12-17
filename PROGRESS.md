@@ -1,3 +1,26 @@
+# Session Progress (2026-12-17)
+
+## PX13 Production Account Enrollment
+
+- Created the separate production Linux account `px13-agent` on the verified
+  `inbit-snipeit-nuc12` host. It has its own home, Bash shell and `sudo` group;
+  it does not reuse the primary workstation's account or private key.
+- Granted the owner's requested full non-interactive administrative authority
+  through the validated root-owned `/etc/sudoers.d/90-px13-agent` policy. The
+  account is not in the `docker` group because full Docker access is available
+  through audited `sudo` commands.
+- Enrolled the single PX13-generated ED25519 public key after validating its
+  syntax and fingerprint against the private handoff record. The password stays
+  locked; `authorized_keys` is owned by `px13-agent`, mode 0600, and contains
+  only fingerprint `SHA256:Zw9gSrlVFiZVXI9mEParW36KJ7SswiE60gTiaj2v9lM`.
+- Verified effective root sudo, account/home ownership, SSH file modes and the
+  complete sudoers configuration. Snipe-IT, Frigate and Docker remained active;
+  the production health body returned `{"status":"ok"}` and login returned
+  HTTP 200. No application, database, container or release change was made.
+- Recorded the production ED25519 host-key fingerprint, enrolled client-key
+  fingerprint, pending PX13 login/CA checks and revocation steps in
+  `docs/agents/agents-addendum-2026-12-17-session-init.md`.
+
 # Session Progress (2026-12-10)
 
 ## Asset Intake Ordering And QR Roll Alignment
