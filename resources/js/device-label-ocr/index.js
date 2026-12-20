@@ -84,7 +84,7 @@
         var html = '';
         candidates.forEach(function (candidate, index) {
             var invalid = validateImei && candidate.valid === false;
-            var note = candidate.separate_line ? labels.separateLine : '';
+            var note = candidate.unlabelled ? labels.possibleSerial : (candidate.separate_line ? labels.separateLine : '');
             html += radio(name, index, '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, invalid,
                 invalid ? labels.invalidImei : note);
             if (candidate.existing_url) {
@@ -105,7 +105,7 @@
             $('<label>', { class: 'device-label-ocr-candidate text-muted' }).append($skip, ' ' + labels.skip)
         );
         var serial = name === 'device-label-ocr-serial' && latest.serial_candidates[0];
-        var needsReview = serial && (serial.existing_url || serial.separate_line);
+        var needsReview = serial && (serial.existing_url || serial.separate_line || serial.unlabelled);
         ($choices.length === 1 && !needsReview ? $choices : $skip).prop('checked', true);
     }
 
@@ -263,11 +263,40 @@
         }
     }
 
+    function addProductLink(code) {
+        if (!labels.addProductUrl) {
+            return '<p class="text-muted">' + escapeHtml(labels.askSupervisor) + '</p>';
+        }
+        var href = labels.addProductUrl + (labels.addProductUrl.indexOf('?') === -1 ? '?' : '&') +
+            'code=' + encodeURIComponent(code);
+        return '<p><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(href) + '">' +
+            '<i class="fas fa-plus" aria-hidden="true"></i> ' + escapeHtml(labels.addProduct) + '</a></p>' +
+            '<p class="help-block">' + escapeHtml(labels.addProductHelp) + '</p>';
+    }
+
+    // Say plainly when the photo can't be used as it is, and what to do next.
+    function summary(data) {
+        var products = data.product_candidates || [];
+        var nothing = !(data.serial_candidates || []).length && !products.length &&
+            !(data.imei_candidates || []).length && !(data.eid_candidates || []).length;
+        if (nothing) {
+            return '<div class="alert alert-warning device-label-ocr-summary" role="status">' +
+                escapeHtml(labels.nothingRecognised) + '</div>';
+        }
+        if (products.length && products.every(function (candidate) { return !candidate.matches.length; })) {
+            var code = products[0].value;
+            return '<div class="alert alert-warning device-label-ocr-summary" role="status"><p>' +
+                escapeHtml(labels.productUnknown.replace(':code', code)) + '</p>' + addProductLink(code) + '</div>';
+        }
+        return '';
+    }
+
     function render(data) {
         latest = data;
         $('#device-label-ocr-text').prop('open', false);
         renderLines(data);
         $candidates.html(
+            summary(data) +
             renderSimple(labels.serial, 'device-label-ocr-serial', data.serial_candidates || [], false) +
             renderProducts(data.product_candidates || []) +
             (data.imei_candidates && data.imei_candidates.length ? renderSimple(labels.imei, 'device-label-ocr-imei', data.imei_candidates, true) : '') +

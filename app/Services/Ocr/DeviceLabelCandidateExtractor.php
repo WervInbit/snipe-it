@@ -22,19 +22,26 @@ class DeviceLabelCandidateExtractor
         . '|service\s+tag'
         . ')';
 
-    private const PRODUCT_LABEL = '(?:product(?:\s*(?:id|code|number|no\.?))?|p\s*\/\s*n|pid|mtm|'
+    // "ProdID" is common on etched HP labels.
+    private const PRODUCT_LABEL = '(?:product(?:\s*(?:id|code|number|no\.?))?|prod\.?\s*id|p\s*\/\s*n|pid|mtm|'
         . 'type(?=\s*[:=])|model(?:\s*(?:number|no\.?))?)';
 
     // Capture the wording separately so that the next field always closes the current value.
     // A translated heading can end in "/Regulatory Model" or "/Product Code".
-    // Keep the slash guard for short tokens embedded in part numbers.
+    // Keep the slash guard for short tokens embedded in part numbers. A wording ending in "ID" may be
+    // followed by a hyphen: OCR often reads the gap on etched labels as one ("ProdID-2E9F9EA#ABH").
     private const FIELD = '/(?:(?<![\pL\pN._\/#-])|(?<=\/)(?=(?:regulatory\s+model|product\s+code)\b))(?:'
         . '(?<serial>' . self::SERIAL_LABEL . ')'
         . '|regulatory\s+model(?:\s*(?:number|no\.?))?'
         . '|(?<product>' . self::PRODUCT_LABEL . ')'
         . '|(?<imei>imei(?:\s*[12])?)|(?<eid>eid)'
         . '|(?:mac(?:\s+address)?|uuid|iccid|ssid|sku|date|vid|fcc\s*id)(?=\s*[:=])'
-        . ')(?![\pL\pN._\/#-])(?:\s*\([^()]{1,60}\))?\s*[:=]?\s*/iu';
+        . ')(?:(?![\pL\pN._\/#-])|(?<=id)(?=-))(?:\s*\([^()]{1,60}\))?\s*[:=]?\s*/iu';
+
+    // A line that is nothing but a serial-shaped code: upper-case letters and digits, both present.
+    private const UNLABELLED_SERIAL = '/^(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,16}$/';
+    private const MAC_WITHOUT_SEPARATORS = '/^[0-9A-F]{12}$/';
+    private const UNLABELLED_MIN_CONFIDENCE = 0.8;
 
     /**
      * @param  array<int, array{text: string, confidence: float, box?: array}>  $lines
@@ -100,12 +107,38 @@ class DeviceLabelCandidateExtractor
             }
         }
 
+        if (! $serials) {
+            $this->addUnlabelledSerials($serials, $lines, $products);
+        }
+
         return [
             'serial_candidates' => array_values($serials),
             'product_label_candidates' => array_values($products),
             'imei_candidates' => array_values($imeis),
             'eid_candidates' => array_values($eids),
         ];
+    }
+
+    /**
+     * When no serial wording was read (faint or etched "S N #"), offer lines that look like a serial on their
+     * own. They are marked unlabelled so the review never selects one without the operator's choice.
+     */
+    private function addUnlabelledSerials(array &$serials, array $lines, array $products): void
+    {
+        foreach ($lines as $index => $line) {
+            $text = trim($line['text']);
+            if (
+                $line['confidence'] < self::UNLABELLED_MIN_CONFIDENCE
+                || ! preg_match(self::UNLABELLED_SERIAL, $text)
+                || preg_match(self::MAC_WITHOUT_SEPARATORS, $text)
+                || isset($products[mb_strtoupper($text)])
+            ) {
+                continue;
+            }
+            $candidate = $this->candidate($text, $line['confidence'], $index, $line['text']);
+            $candidate['unlabelled'] = true;
+            $this->addUnique($serials, $candidate);
+        }
     }
 
     // OCR reading order can jump to an unrelated sticker. Use line height

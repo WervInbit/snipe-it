@@ -24,10 +24,20 @@ the review.
 
 For example, `SN: TEST123 Product ID: DEMO8EA#ABH` yields separate values
 in either order. The extractor stops at the next field, including a MAC
-address. It recognizes `Product Code` as a product identifier. If the
+address. It recognizes `Product Code` and the etched-label form `ProdID`
+(also `Prod ID`, `Prod. ID`) as product identifiers; a hyphen straight after
+a wording ending in "ID" is accepted, because OCR often reads the gap on an
+etched label as one (`ProdID-DEMO9EA#ABH`). If the
 value follows a heading on a separate line, bounding boxes must be near
 each other when provided. The operator must explicitly select a serial
 read on a separate line. A distant sticker remains visible in the text list.
+
+When no serial wording is read at all (a faint or etched `S N #`), lines that
+look like a serial on their own (8 to 16 capital letters and digits, both
+present, OCR confidence of at least 80%) are offered as a **possible serial**.
+They are never preselected; the operator compares them with the photo. They
+are not offered when a labelled serial was found, and plain numbers, MAC-like
+codes and catalogue codes are excluded.
 
 ### Reviewing the suggestions
 
@@ -36,6 +46,13 @@ ambiguous catalogue choices require a selection. Skip any field to leave it
 alone. If a serial already belongs to a visible record, review offers a
 link to that record or a chooser and leaves the serial unselected. Normal
 duplicate checks still apply at save time.
+
+The review says plainly when a photo can't be used as it is. With nothing
+recognised it asks the operator to type the values or tap text in the photo.
+When a product code was read but isn't in the catalogue, it names the code;
+users who may edit products get **Add this product**, which opens the
+model-number form in a new tab with the code filled in (the half-filled asset
+form stays open). Others are asked to have a supervisor add it.
 
 Applying a model waits for its custom fields before filling mobile identifiers.
 If the fields fail to arrive, review the warning and fill missing values

@@ -152,4 +152,77 @@ class DeviceLabelCandidateExtractorTest extends TestCase
 
         $this->assertSame([], $result['serial_candidates']);
     }
+
+    /**
+     * @dataProvider productIdWordings
+     */
+    public function test_recognises_short_product_id_wordings(string $line): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([['text' => $line, 'confidence' => 0.9]]);
+        $this->assertSame(['DEMO9EA#ABH'], array_column($result['product_label_candidates'], 'value'), $line);
+    }
+
+    public static function productIdWordings(): array
+    {
+        return [
+            'etched, hyphen read for the gap' => ['ProdID-DEMO9EA#ABH'],
+            'no space' => ['ProdID DEMO9EA#ABH'],
+            'spaced' => ['Prod ID: DEMO9EA#ABH'],
+            'abbreviated' => ['Prod. ID DEMO9EA#ABH'],
+            'product id with hyphen' => ['Product ID-DEMO9EA#ABH'],
+        ];
+    }
+
+    public function test_a_hyphen_after_short_serial_wordings_still_does_not_count(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => 'SN-8100 HSN-Q27C', 'confidence' => 0.9],
+        ]);
+        $this->assertSame([], $result['serial_candidates']);
+        $this->assertSame([], $result['product_label_candidates']);
+    }
+
+    public function test_offers_an_unlabelled_serial_when_the_wording_was_not_read(): void
+    {
+        // An etched label where "S N #" was too faint to read: only the value survives.
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => 'HP ProBook 450 G8', 'confidence' => 0.97],
+            ['text' => 'NGW Made in China', 'confidence' => 0.97],
+            ['text' => 'ProdID-DEMO9EA#ABH', 'confidence' => 0.98],
+            ['text' => 'JL', 'confidence' => 0.77],
+            ['text' => '9XY123A45B', 'confidence' => 0.97],
+            ['text' => 'VVOy', 'confidence' => 0.57],
+            ['text' => '35G7', 'confidence' => 0.99],
+            ['text' => 'Model', 'confidence' => 1.0],
+        ]);
+
+        $this->assertSame(['DEMO9EA#ABH'], array_column($result['product_label_candidates'], 'value'));
+        $this->assertSame(['9XY123A45B'], array_column($result['serial_candidates'], 'value'));
+        $this->assertTrue($result['serial_candidates'][0]['unlabelled']);
+    }
+
+    public function test_unlabelled_lines_are_not_offered_when_a_labelled_serial_exists(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => 'Serial Number: TEST123', 'confidence' => 0.9],
+            ['text' => '9XY123A45B', 'confidence' => 0.9],
+        ]);
+        $this->assertSame(['TEST123'], array_column($result['serial_candidates'], 'value'));
+        $this->assertArrayNotHasKey('unlabelled', $result['serial_candidates'][0]);
+    }
+
+    public function test_unlabelled_serial_ignores_words_codes_and_plain_numbers(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => 'WARRANTY', 'confidence' => 0.9],
+            ['text' => 'Windows11', 'confidence' => 0.9],
+            ['text' => '1234567890', 'confidence' => 0.9],
+            ['text' => 'SM-A520F', 'confidence' => 0.9],
+            ['text' => 'DEMO8EA#ABH', 'confidence' => 0.9],
+            ['text' => 'AB12', 'confidence' => 0.9],
+            ['text' => '3C528211AB2C3D4E5F60', 'confidence' => 0.9],
+            ['text' => 'Product ID: 9XY123A45B', 'confidence' => 0.9],
+        ]);
+        $this->assertSame([], $result['serial_candidates']);
+    }
 }
