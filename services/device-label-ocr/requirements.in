@@ -1,0 +1,15 @@
+# Direct dependencies of the device-label OCR image. Versions come from
+# requirements.lock, which the Dockerfile applies as constraints.
+fastapi
+numpy
+paddleocr
+paddlepaddle
+paddlex
+pillow
+python-multipart
+uvicorn
+# Used at build time, when PaddleX converts the models to ONNX. Installed here
+# so the converter's own auto-installer (Polygraphy) finds them and installs
+# nothing unpinned.
+onnx-graphsurgeon
+onnxruntime

@@ -187,11 +187,17 @@ loaded and completed a representative warm-up scan.
 - **Least privilege.** Non-root user (UID 10001), read-only root filesystem
   with a small `/tmp` tmpfs, all Linux capabilities dropped,
   `no-new-privileges`, and CPU/memory limits.
-- **Supply chain.** Python packages come from `requirements.lock`. The CPU
+- **Supply chain.** The base image is pinned by digest. `requirements.in`
+  names the direct packages; `requirements.lock` holds the complete, exact
+  package set of the qualified image and is applied as constraints to every
+  pip run in the build. That includes the runs PaddleX and the model converter
+  start on their own: the converter (Polygraphy) switches on auto-install and
+  used to pull the newest onnxruntime and numpy. The build fails when the
+  finished image differs from the lock in any package or version, and it
+  records the set in `/opt/device-label-ocr-pip-freeze.txt`. The CPU
   high-performance plugin (`ultra-infer-python`) and the models are fetched
-  from Baidu's PaddleX download hosts during the build, not from PyPI. The
-  build records the resolved package set in
-  `/opt/device-label-ocr-pip-freeze.txt` inside the image.
+  from Baidu's PaddleX download hosts during the build, not from PyPI. Change
+  the lock only together with a new label qualification run.
 - **Public repository.** The Dockerfile holds no secrets or site details. The
   token comes from the environment; site-specific overrides belong in an
   uncommitted Compose override file.

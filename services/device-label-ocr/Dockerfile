@@ -9,7 +9,8 @@
 # first-start download. A given image therefore always runs the same models,
 # which keeps label qualification results reproducible.
 
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+# Pinned to the base the qualified image was built from.
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 FROM ${PYTHON_IMAGE}
 
 ARG OCR_DETECTION_MODEL=PP-OCRv6_small_det
@@ -42,21 +43,31 @@ RUN apt-get update \
 
 WORKDIR /srv/device-label-ocr
 
-COPY requirements.lock ./
+COPY requirements.in requirements.lock ./
+# Every pip run in this build, including the ones PaddleX and the model
+# converter start on their own, may install only the versions in
+# requirements.lock.
+ENV PIP_CONSTRAINT=/srv/device-label-ocr/requirements.lock
 # Paddle2ONNX must be installed before the CPU high-performance plugin
 # (OpenVINO / ONNX Runtime backends); both come through the PaddleX CLI.
-RUN pip install -r requirements.lock \
+RUN pip install -r requirements.in \
     && yes | paddlex --install paddle2onnx \
     && yes | paddlex --install hpi-cpu \
-    && (command -v opt_in_out >/dev/null 2>&1 && opt_in_out --opt_out || true) \
-    && pip freeze > /opt/device-label-ocr-pip-freeze.txt
+    && (command -v opt_in_out >/dev/null 2>&1 && opt_in_out --opt_out || true)
 
 COPY app ./app
 
 # Download, convert and warm the models once, at build time.
+# Then prove the image holds exactly the locked package set: the conversion
+# step is where unpinned packages used to slip in.
 RUN mkdir -p /opt/device-label-ocr \
     && python -c "from app.engine import PaddleOcrEngine; PaddleOcrEngine().warm_up()" \
-    && chmod -R a+rX /opt/device-label-ocr
+    && chmod -R a+rX /opt/device-label-ocr \
+    && pip check \
+    && pip freeze | LC_ALL=C sort -f > /opt/device-label-ocr-pip-freeze.txt \
+    && grep -v -e '^#' -e '^$' requirements.lock | LC_ALL=C sort -f > /tmp/locked.txt \
+    && diff -u /tmp/locked.txt /opt/device-label-ocr-pip-freeze.txt \
+    && rm /tmp/locked.txt
 
 # Runtime: no downloads, no hub access.
 ENV HF_HUB_OFFLINE=1

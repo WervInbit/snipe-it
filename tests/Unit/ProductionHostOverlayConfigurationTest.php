@@ -217,4 +217,44 @@ class ProductionHostOverlayConfigurationTest extends TestCase
         $this->assertMatchesRegularExpression('/^DEVICE_LABEL_OCR_ENABLED=false$/m', $example);
         $this->assertMatchesRegularExpression('/^DEVICE_LABEL_OCR_TOKEN_FILE=\/srv\/snipeit\/secrets\/device_label_ocr_token$/m', $example);
     }
+
+    public function test_ocr_image_build_holds_exactly_the_locked_package_set(): void
+    {
+        $directory = $this->basePath.'/services/device-label-ocr';
+        $dockerfile = str_replace("\r\n", "\n", file_get_contents($directory.'/Dockerfile'));
+        $lock = str_replace("\r\n", "\n", file_get_contents($directory.'/requirements.lock'));
+
+        $this->assertMatchesRegularExpression('/^ARG PYTHON_IMAGE=python:[^@\s]+@sha256:[0-9a-f]{64}$/m', $dockerfile);
+        $this->assertStringContainsString('ENV PIP_CONSTRAINT=/srv/device-label-ocr/requirements.lock', $dockerfile);
+        $this->assertStringContainsString('pip install -r requirements.in', $dockerfile);
+        $this->assertStringContainsString('pip check', $dockerfile);
+        $this->assertStringContainsString('diff -u /tmp/locked.txt /opt/device-label-ocr-pip-freeze.txt', $dockerfile);
+
+        // Every line of the lock is an exact pin, and the packages the model
+        // converter would otherwise install unpinned are among them.
+        $pins = array_values(array_filter(
+            explode("\n", $lock),
+            fn (string $line) => $line !== '' && ! str_starts_with($line, '#'),
+        ));
+        $this->assertGreaterThan(50, count($pins));
+        foreach ($pins as $pin) {
+            $this->assertMatchesRegularExpression('/^[A-Za-z0-9._-]+==[A-Za-z0-9.+!-]+$/', $pin);
+        }
+        foreach (['numpy==', 'onnxruntime==', 'onnx_graphsurgeon==', 'ml_dtypes=='] as $package) {
+            $this->assertStringContainsString("\n".$package, $lock);
+        }
+    }
+
+    public function test_data_snapshot_only_reads(): void
+    {
+        $script = file_get_contents($this->basePath.'/scripts/production/data-snapshot.sh');
+
+        $this->assertStringContainsString('SELECT COUNT(*)', $script);
+        $this->assertStringContainsString('CHECKSUM TABLE', $script);
+        $this->assertStringContainsString('/run/secrets/db_root_password', $script);
+        $this->assertDoesNotMatchRegularExpression(
+            '/\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|TRUNCATE|CREATE|GRANT|RENAME|OPTIMIZE|REPAIR|ANALYZE)\b/i',
+            $script,
+        );
+    }
 }
