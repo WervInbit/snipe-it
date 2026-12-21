@@ -64,11 +64,17 @@ extend those foundations rather than add a second permission or warning system.
   to the main dashboard. Recommended: `Klaar` returns to the device workflow
   overview; when all workflows are complete that overview offers a prominent
   next-action/dashboard button. Do not auto-navigate while a save is pending.
-- [ ] **D-06 Paper order:** supply the current paper Standard Diagnostics list
+- [x] **D-06 Paper order:** supply the current paper Standard Diagnostics list
   and exact order. It is not present in the repository, so the seed/configured
-  order must not be guessed.
+  order must not be guessed. *Owner, 2026-12-21: the order of the production
+  Standard Diagnostics workflow is the standard order of tests. Take it from
+  production, not from the development seed.*
 - [ ] **D-07 Diagnostic meanings:** define `Programmeerbare toets`, its device
-  categories, instructions, and pass criteria. Confirm that `Geschiedenis
+  categories, instructions, and pass criteria. *Owner, 2026-12-21: it is the
+  programmable key on HP laptops; it needs its drivers installed, so it belongs
+  as a step in Standard Diagnostics or in the Windows install and driver update
+  workflow, whichever production uses. Instructions and pass criteria remain
+  open.* Confirm that `Geschiedenis
   wissen` means clearing history on the physical device and not deleting Snipe-IT
   workflow audit history.
 - [ ] **D-08 CPU naming:** clarify the request to rename `iGPU` to `CPU-test`.
