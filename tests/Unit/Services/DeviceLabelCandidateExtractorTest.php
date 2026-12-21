@@ -225,4 +225,77 @@ class DeviceLabelCandidateExtractorTest extends TestCase
         ]);
         $this->assertSame([], $result['serial_candidates']);
     }
+
+    public function test_a_tilted_photo_does_not_pair_a_heading_with_the_next_rows_value(): void
+    {
+        // Boxes from an HP label photographed about 9 degrees off level: "Model", and next in reading
+        // order the value of the row below, which the tilt lifts beside the heading.
+        $lines = [
+            ['text' => 'Model', 'confidence' => 1, 'box' => [[682, 3099], [1163, 3024], [1190, 3199], [709, 3274]]],
+            ['text' => 'DEMO-4500', 'confidence' => 1, 'box' => [[1290, 3200], [2378, 3062], [2411, 3332], [1323, 3469]]],
+        ];
+        $extractor = new DeviceLabelCandidateExtractor();
+        $this->assertSame([], $extractor->extract($lines)['product_label_candidates']);
+
+        // A value on the heading's own tilted row still counts.
+        $lines[1]['box'] = [[1635, 2916], [2760, 2785], [2788, 3027], [1662, 3158]];
+        $this->assertSame(['DEMO-4500'], array_column($extractor->extract($lines)['product_label_candidates'], 'value'));
+    }
+
+    public function test_a_value_on_the_next_line_must_start_under_its_heading(): void
+    {
+        $lines = [
+            ['text' => 'S/N:', 'confidence' => 1, 'box' => [[10, 20], [40, 20], [40, 30], [10, 30]]],
+            ['text' => 'ABC123', 'confidence' => 1, 'box' => [[45, 36], [130, 36], [130, 46], [45, 46]]],
+        ];
+        $extractor = new DeviceLabelCandidateExtractor();
+        // It starts in the column to the right: the next row's value, not this heading's.
+        $this->assertSame([], $extractor->extract($lines)['serial_candidates']);
+
+        $lines[1]['box'] = [[30, 36], [130, 36], [130, 46], [30, 46]];
+        $this->assertSame(['ABC123'], array_column($extractor->extract($lines)['serial_candidates'], 'value'));
+    }
+
+    public function test_cpu_names_beside_model_are_not_products(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => 'Model: i5-1135G7', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Model 15-1135G7', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Model: i7-10610U', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Model: DEMO-450G8', 'confidence' => 0.98, 'box' => []],
+        ]);
+        $this->assertSame(['DEMO-450G8'], array_column($result['product_label_candidates'], 'value'));
+    }
+
+    public function test_an_hp_product_number_counts_without_its_wording(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            // "ProdID-" cut off by the text detector.
+            ['text' => 'ID 2X8A5EA#ABH', 'confidence' => 0.96, 'box' => []],
+            // Too faint to offer as a product to add.
+            ['text' => 'DEMO7EA#ABH', 'confidence' => 0.6, 'box' => []],
+            ['text' => 'REV#A01', 'confidence' => 0.96, 'box' => []],
+            ['text' => 'ABCDEFG#ABH', 'confidence' => 0.96, 'box' => []],
+        ]);
+        $this->assertSame(['2X8A5EA#ABH'], array_column($result['product_label_candidates'], 'value'));
+    }
+
+    public function test_a_hash_after_the_serial_wording_is_its_separator(): void
+    {
+        $extractor = new DeviceLabelCandidateExtractor();
+        foreach (['SN#9XY123A45B', 'S N #9XY123A45B', 'S/N# 9XY123A45B', 'Serial#9XY123A45B'] as $text) {
+            $result = $extractor->extract([['text' => $text, 'confidence' => 0.95]]);
+            $this->assertSame(['9XY123A45B'], array_column($result['serial_candidates'], 'value'), $text);
+            $this->assertArrayNotHasKey('unlabelled', $result['serial_candidates'][0], $text);
+        }
+    }
+
+    public function test_a_possible_serial_loses_the_hash_of_a_faint_wording(): void
+    {
+        $result = (new DeviceLabelCandidateExtractor())->extract([
+            ['text' => '#9XY123A45B', 'confidence' => 0.95],
+        ]);
+        $this->assertSame(['9XY123A45B'], array_column($result['serial_candidates'], 'value'));
+        $this->assertTrue($result['serial_candidates'][0]['unlabelled']);
+    }
 }

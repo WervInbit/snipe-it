@@ -30,6 +30,7 @@ services:
       OCR_LANGUAGE: ${DEVICE_LABEL_OCR_LANGUAGE:-en}
       OCR_CPU_THREADS: ${DEVICE_LABEL_OCR_CPU_THREADS:-4}
       OCR_CONCURRENCY: ${DEVICE_LABEL_OCR_CONCURRENCY:-2}
+      OCR_DETECTION_PASSES: ${DEVICE_LABEL_OCR_DETECTION_PASSES:-3}
       OCR_PRELOAD: "true"
     # Compose mounts file secrets with their host owner and mode, and the service
     # runs as UID 10001: the host file must be owned by 10001 with mode 0400.

@@ -15,6 +15,14 @@
   restart the nginx proxies after their upstream containers change.
 - PX13 has no buildx plugin; production images were built with buildx from the
   official Docker CLI image. Nothing is pushed; production is unchanged.
+- Fixed OCR on turned and tilted label photos found in the rehearsal: the
+  service merges three detection passes and levels tilted photos (which also
+  stops the orientation step from turning them by a quarter); the extractor
+  measures rows along the tilt, rejects Intel Core names as products, accepts
+  a bare HP product number and reads `SN#`-style serials. On 38 copies of the
+  reference label as the app sends them: product 38/38, serial 30/38, no
+  wrong-only result (one pass: product 15/26, serial 5/26). One pass stays
+  byte-identical to the qualified image.
 
 ## Repository Branch Reconciliation
 

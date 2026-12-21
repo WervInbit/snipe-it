@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import io
 
+import cv2
+import numpy as np
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from app import main
 
@@ -54,25 +56,102 @@ def test_boxes_map_back_onto_the_uploaded_photo() -> None:
     assert to_upload([[1], "x", [500, -3]], 0, 100, 40) == [[100, 0]]
 
 
-def test_phone_photo_limits_detection_and_preserves_original_coordinates() -> None:
-    class Detector:
-        def predict(self, *, input, text_det_limit_type, text_det_limit_side_len):
-            assert input.shape == (2048, 1536, 3)
-            assert text_det_limit_type == "max"
-            assert text_det_limit_side_len == 1536
-            return [{
-                "rec_texts": ["SN: TEST123"],
-                "rec_scores": [0.98],
-                "rec_polys": [[[100, 1800], [600, 1800], [600, 1900], [100, 1900]]],
-            }]
-
+def photo(width: int = 1536, height: int = 2048) -> bytes:
     image = io.BytesIO()
-    Image.new("RGB", (1536, 2048), "white").save(image, format="JPEG")
+    Image.new("RGB", (width, height), "white").save(image, format="JPEG")
+    return image.getvalue()
+
+
+class Detector:
+    """Stands in for PaddleOCR: one prepared result per detection pass."""
+
+    def __init__(self, *results):
+        self.results = list(results)
+        self.calls = []
+
+    def predict(self, *, input, text_det_limit_type, **settings):
+        assert text_det_limit_type == "max"
+        self.calls.append({"shape": input.shape, **settings})
+        return [self.results[min(len(self.calls), len(self.results)) - 1]]
+
+
+def line(text, confidence, left, top, right, bottom):
+    return text, confidence, [[left, top], [right, top], [right, bottom], [left, bottom]]
+
+
+def result(*lines, angle=0):
+    return {
+        "rec_texts": [text for text, _, _ in lines],
+        "rec_scores": [confidence for _, confidence, _ in lines],
+        "rec_polys": [box for _, _, box in lines],
+        "doc_preprocessor_res": {"angle": angle},
+    }
+
+
+def test_phone_photo_limits_detection_and_preserves_original_coordinates(monkeypatch) -> None:
+    monkeypatch.delenv("OCR_DETECTION_PASSES", raising=False)
+    detector = Detector(result(line("SN: TEST123", 0.98, 100, 1800, 600, 1900)))
     engine = main.PaddleOcrEngine()
-    engine._ocr = Detector()
-    result = engine.recognize(image.getvalue())
-    assert result["image"] == {"width": 1536, "height": 2048, "rotation": 0}
-    assert result["lines"][0]["box"][2] == [600, 1900]
+    engine._ocr = detector
+    result_ = engine.recognize(photo())
+
+    assert [call["shape"] for call in detector.calls] == [(2048, 1536, 3)] * 3
+    assert [{k: v for k, v in call.items() if k != "shape"} for call in detector.calls] == [
+        {"text_det_limit_side_len": 1536},
+        {"text_det_limit_side_len": 2048},
+        {"text_det_limit_side_len": 1536, "text_det_thresh": 0.2, "text_det_box_thresh": 0.5},
+    ]
+    assert result_["image"] == {"width": 1536, "height": 2048, "rotation": 0}
+    # Every pass read the same line: it is returned once.
+    assert len(result_["lines"]) == 1
+    assert result_["lines"][0]["box"][2] == [600, 1900]
+
+
+def test_passes_add_what_others_missed_and_keep_differing_readings(monkeypatch) -> None:
+    monkeypatch.delenv("OCR_DETECTION_PASSES", raising=False)
+    engine = main.PaddleOcrEngine()
+    engine._ocr = Detector(
+        result(line("Model", 0.97, 100, 900, 400, 980)),
+        result(
+            line("Model", 0.99, 102, 902, 398, 978),
+            line("ProdID-2E9F9EA#ABH", 0.96, 100, 300, 900, 380),
+        ),
+        result(line("ProdID-2E9E9EA#ABH", 0.98, 104, 298, 902, 382)),
+    )
+    lines = engine.recognize(photo())["lines"]
+
+    # Reading order: both readings of the top line (left to right within the
+    # row), then "Model" once, with the better confidence.
+    assert [entry["text"] for entry in lines] == [
+        "ProdID-2E9F9EA#ABH",
+        "ProdID-2E9E9EA#ABH",
+        "Model",
+    ]
+    assert lines[2]["confidence"] == 0.99
+
+
+def test_a_pass_that_turned_the_photo_differently_is_left_out(monkeypatch) -> None:
+    monkeypatch.delenv("OCR_DETECTION_PASSES", raising=False)
+    engine = main.PaddleOcrEngine()
+    engine._ocr = Detector(
+        result(line("SN: TEST123", 0.98, 100, 1800, 600, 1900)),
+        result(line("Upside down", 0.90, 10, 10, 200, 60), angle=180),
+        result(line("SN: TEST123", 0.97, 100, 1800, 600, 1900)),
+    )
+    output = engine.recognize(photo())
+
+    assert [entry["text"] for entry in output["lines"]] == ["SN: TEST123"]
+    assert output["image"]["rotation"] == 0
+
+
+def test_one_detection_pass_when_configured(monkeypatch) -> None:
+    monkeypatch.setenv("OCR_DETECTION_PASSES", "1")
+    detector = Detector(result(line("SN: TEST123", 0.98, 100, 1800, 600, 1900)))
+    engine = main.PaddleOcrEngine()
+    engine._ocr = detector
+    engine.recognize(photo())
+
+    assert len(detector.calls) == 1
 
 
 def test_rejects_non_image(monkeypatch) -> None:
@@ -141,3 +220,121 @@ def test_refuses_to_start_with_two_token_sources(monkeypatch, tmp_path) -> None:
         assert "not both" in str(error)
     else:
         raise AssertionError("the service started with two token sources")
+
+
+def tilted_label(angle: float):
+    """A photo of level text rows turned by `angle` degrees counter-clockwise.
+
+    Returns the encoded photo and each row's box on it.
+    """
+    canvas = Image.new("RGB", (1600, 1000), "white")
+    drawing = ImageDraw.Draw(canvas)
+    font = ImageFont.load_default(size=44)
+    rows = []
+    for index, text in enumerate(["SERIAL NUMBER 5CD1234567", "PRODUCT 2X8A5EA#ABH", "MODEL PROBOOK 450 G8", "MADE IN TESTLAND 2026"]):
+        top = 150 + index * 180
+        drawing.text((200, top), text, fill="black", font=font)
+        left, upper, right, lower = drawing.textbbox((200, top), text, font=font)
+        rows.append([[left, upper], [right, upper], [right, lower], [left, lower]])
+    pixels = np.asarray(canvas)[:, :, ::-1]
+    height, width = pixels.shape[:2]
+    matrix = cv2.getRotationMatrix2D((width / 2, height / 2), angle, 1.0)
+    cos, sin = abs(matrix[0, 0]), abs(matrix[0, 1])
+    size = (int(height * sin + width * cos + 0.5), int(height * cos + width * sin + 0.5))
+    matrix[0, 2] += size[0] / 2 - width / 2
+    matrix[1, 2] += size[1] / 2 - height / 2
+    turned = cv2.warpAffine(pixels, matrix, size, borderValue=(255, 255, 255))
+    boxes = [main.PaddleOcrEngine._affine(row, matrix) for row in rows]
+    encoded = io.BytesIO()
+    Image.fromarray(turned[:, :, ::-1]).save(encoded, format="PNG")
+    return encoded.getvalue(), boxes, size
+
+
+def test_tilt_is_measured_to_a_fraction_of_a_degree() -> None:
+    for angle in (-6.0, 2.5, 7.0):
+        photo_bytes, boxes, _ = tilted_label(angle)
+        gray = np.asarray(Image.open(io.BytesIO(photo_bytes)).convert("L"))
+        assert abs(main.PaddleOcrEngine.tilt(gray, boxes) + angle) <= 0.3
+
+
+def test_tilt_needs_text() -> None:
+    blank = np.full((400, 600), 255, dtype=np.uint8)
+    assert main.PaddleOcrEngine.tilt(blank, [[[10, 10], [300, 10], [300, 40], [10, 40]]]) is None
+    assert main.PaddleOcrEngine.tilt(blank, [[[10, 10], [300, 10], [300, 40], [10, 40]], [[10, 80], [300, 80], [300, 110], [10, 110]]]) is None
+
+
+def boxed(text, confidence, box, angle=0):
+    return {"rec_texts": [text], "rec_scores": [confidence], "rec_polys": [box], "doc_preprocessor_res": {"angle": angle}}
+
+
+def test_a_tilted_photo_is_levelled_and_read_again(monkeypatch) -> None:
+    monkeypatch.delenv("OCR_DETECTION_PASSES", raising=False)
+    photo_bytes, boxes, (width, height) = tilted_label(6.0)
+    first = {
+        "rec_texts": ["PRODUCT 2X8A5EA#ABH", "MODEL PROBOOK 450 G8"],
+        "rec_scores": [0.97, 0.96],
+        "rec_polys": [boxes[1], boxes[2]],
+        "doc_preprocessor_res": {"angle": 0},
+    }
+    # The levelled photo: the serial row is found there only.
+    levelled = boxed("SERIAL NUMBER 5CD1234567", 0.95, [[200, 300], [900, 300], [900, 350], [200, 350]])
+    detector = Detector(first, first, first, levelled, levelled, levelled)
+    engine = main.PaddleOcrEngine()
+    engine._ocr = detector
+    output = engine.recognize(photo_bytes)
+
+    assert len(detector.calls) == 6
+    # The second reading ran on a larger, levelled photo.
+    assert detector.calls[3]["shape"][:2] != detector.calls[0]["shape"][:2]
+    assert output["image"] == {"width": width, "height": height, "rotation": 0}
+    texts = [line["text"] for line in output["lines"]]
+    assert sorted(texts) == ["MODEL PROBOOK 450 G8", "PRODUCT 2X8A5EA#ABH", "SERIAL NUMBER 5CD1234567"]
+    # Lines of the first reading keep their place on the upload.
+    product = next(line for line in output["lines"] if line["text"].startswith("PRODUCT"))
+    assert np.allclose(product["box"], boxes[1], atol=1.0)
+    # The levelled line lands on the upload, turned with the photo.
+    serial = next(line for line in output["lines"] if line["text"].startswith("SERIAL"))
+    assert all(0 <= x <= width and 0 <= y <= height for x, y in serial["box"])
+    (x0, y0), (x1, y1) = serial["box"][0], serial["box"][1]
+    assert abs(np.degrees(np.arctan2(y1 - y0, x1 - x0)) + 6.0) <= 0.5
+
+
+def test_levelling_drops_a_first_reading_that_had_the_photo_the_wrong_way_round(monkeypatch) -> None:
+    monkeypatch.delenv("OCR_DETECTION_PASSES", raising=False)
+    photo_bytes, boxes, _ = tilted_label(6.0)
+    # The orientation step took the tilted photo for a quarter turn; boxes
+    # come back in that turned image, so map them there.
+    width, height = Image.open(io.BytesIO(photo_bytes)).size
+    turned = [main.PaddleOcrEngine.from_upload_coordinates(box, 270, width, height) for box in boxes]
+    wrong = {
+        "rec_texts": ["garbage one", "garbage two"],
+        "rec_scores": [0.6, 0.6],
+        "rec_polys": [turned[1], turned[2]],
+        "doc_preprocessor_res": {"angle": 270},
+    }
+    levelled = boxed("PRODUCT 2X8A5EA#ABH", 0.97, [[200, 300], [900, 300], [900, 350], [200, 350]])
+    engine = main.PaddleOcrEngine()
+    engine._ocr = Detector(wrong, wrong, wrong, levelled, levelled, levelled)
+    output = engine.recognize(photo_bytes)
+
+    assert [line["text"] for line in output["lines"]] == ["PRODUCT 2X8A5EA#ABH"]
+    assert output["image"]["rotation"] == 0
+
+
+def test_one_pass_never_levels(monkeypatch) -> None:
+    monkeypatch.setenv("OCR_DETECTION_PASSES", "1")
+    photo_bytes, boxes, _ = tilted_label(6.0)
+    first = {"rec_texts": ["A ROW", "B ROW"], "rec_scores": [0.9, 0.9], "rec_polys": [boxes[1], boxes[2]], "doc_preprocessor_res": {"angle": 0}}
+    detector = Detector(first)
+    engine = main.PaddleOcrEngine()
+    engine._ocr = detector
+    engine.recognize(photo_bytes)
+
+    assert len(detector.calls) == 1
+
+
+def test_upload_coordinates_round_trip() -> None:
+    box = [[120.0, 40.0], [520.0, 60.0], [510.0, 140.0], [110.0, 120.0]]
+    for rotation in (0, 90, 180, 270):
+        straightened = main.PaddleOcrEngine.from_upload_coordinates(box, rotation, 800, 600)
+        assert main.PaddleOcrEngine.to_upload_coordinates(straightened, rotation, 800, 600) == box

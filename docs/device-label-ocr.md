@@ -18,7 +18,9 @@ A serial can follow a recognized wording anywhere on a label line, including
 `Serial`, `Serial Number/No./Nr/#`, `S/N`, `SN`, `S.N.`, `Ser. No.`,
 `Serienummer`, `Serie nr`, `Seriennummer`, `Serien-Nr.`, `N° de série` or
 `Service Tag` (in `DeviceLabelCandidateExtractor`). Short forms must stand
-alone, so `HSN-Q27C` or `SN850X` don't count. A wording the extractor misses
+alone, so `HSN-Q27C` or `SN850X` don't count. A `#` after the wording separates
+it from the value, also without a space, as etched HP labels print it
+(`SN#…`, `S N #…`, `S/N#…`). A wording the extractor misses
 is a small code change with a unit test; the OCR text itself is visible in
 the review.
 
@@ -27,15 +29,22 @@ in either order. The extractor stops at the next field, including a MAC
 address. It recognizes `Product Code` and the etched-label form `ProdID`
 (also `Prod ID`, `Prod. ID`) as product identifiers; a hyphen straight after
 a wording ending in "ID" is accepted, because OCR often reads the gap on an
-etched label as one (`ProdID-DEMO9EA#ABH`). If the
-value follows a heading on a separate line, bounding boxes must be near
-each other when provided. The operator must explicitly select a serial
-read on a separate line. A distant sticker remains visible in the text list.
+etched label as one (`ProdID-DEMO9EA#ABH`). An HP product number with its
+localisation option (`DEMO9EA#ABH`) also counts without any wording, when read
+with at least 80% confidence: the text detector sometimes cuts "ProdID" off.
+Intel Core names (`i5-1135G7`, also misread as `15-1135G7`) beside "Model" are
+never product identifiers. If the value follows a heading on a separate line,
+bounding boxes must be near each other when provided: on the same row
+(measured along the heading's own slant, so a tilted photo works), or on the
+next line starting under the heading, not in the column to its right. The
+operator must explicitly select a serial read on a separate line. A distant
+sticker remains visible in the text list.
 
 When no serial wording is read at all (a faint or etched `S N #`), lines that
 look like a serial on their own (8 to 16 capital letters and digits, both
-present, OCR confidence of at least 80%) are offered as a **possible serial**.
-They are never preselected; the operator compares them with the photo. They
+present, OCR confidence of at least 80%) are offered as a **possible serial**;
+a leading `#`, the end of a faint `S N #`, is dropped. They are never
+preselected; the operator compares them with the photo. They
 are not offered when a labelled serial was found, and plain numbers, MAC-like
 codes and catalogue codes are excluded.
 
@@ -177,6 +186,32 @@ loaded and completed a representative warm-up scan.
   leave a classifier out. A wrong orientation decision can produce a plausible
   value, so the operator still confirms every field; include rotated photos in
   label qualification.
+- **Detection passes and levelling.** Etched labels sit close to the text
+  detector's limits: each detector setting misses different lines, and even a
+  slight tilt loses the faint serial. A tilted photo can also make the
+  orientation step mistake it for a quarter turn, so nothing is read. The
+  service therefore:
+  - runs three passes over the photo (the default, a larger working size, and
+    a lower threshold for faint text) and merges their lines;
+  - measures the text's tilt (from the line boxes, refined by the rows'
+    projection profile to about 0.1 degree), and when the photo is 1 to 30
+    degrees off level, levels it and runs the three passes again. The first
+    reading is merged in, unless levelling changed the quarter turn, in which
+    case the first reading had the photo the wrong way round and is dropped;
+  - returns every box on the photo as it was uploaded.
+
+  A line read identically twice is kept once; differing readings of the same
+  spot are all kept for the catalogue and the operator to decide. Measured on
+  26 turned, tilted (2 to 12 degrees) and scaled copies of the reference
+  ProBook label, re-encoded as the application sends them, plus 12 control
+  copies: the right catalogue product on 38 of 38 (one pass: 15 of 26), the
+  serial on 30 of 38 (one pass: 5 of 26), and no copy offered only a wrong
+  serial or only a misread product. On PX13 a photo takes about 1.5 s when
+  level and 2.5 to 3 s when tilted (one pass: 0.4 s). With two workers, two
+  tilted photos at once take about 7 s each on 4 CPUs and the service peaks at
+  about 3.1 GB, within the 4 GB limit. `DEVICE_LABEL_OCR_DETECTION_PASSES=1`
+  returns to the qualified single pass without levelling, with byte-identical
+  output, for a host that is too slow.
 - **No network route out.** The service sits only on the internal `ocr`
   Compose network, which the app also joins. It has no published port and no
   route to the internet or the host network.
@@ -220,6 +255,7 @@ DEVICE_LABEL_OCR_DOC_ORIENTATION_MODEL=PP-LCNet_x1_0_doc_ori
 DEVICE_LABEL_OCR_TEXTLINE_ORIENTATION_MODEL=PP-LCNet_x1_0_textline_ori
 DEVICE_LABEL_OCR_CPU_THREADS=4
 DEVICE_LABEL_OCR_CONCURRENCY=2
+DEVICE_LABEL_OCR_DETECTION_PASSES=3
 DEVICE_LABEL_OCR_PRELOAD=true
 ```
 

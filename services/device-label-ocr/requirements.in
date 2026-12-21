@@ -2,6 +2,8 @@
 # requirements.lock, which the Dockerfile applies as constraints.
 fastapi
 numpy
+# Levelling tilted photos. PaddleX requires the same package.
+opencv-contrib-python
 paddleocr
 paddlepaddle
 paddlex

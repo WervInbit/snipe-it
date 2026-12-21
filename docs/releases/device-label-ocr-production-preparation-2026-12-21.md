@@ -13,6 +13,13 @@ commit that only changes documentation still changes the app and web digests:
 build the release from the final pushed commit and repeat the image checks
 below for it. Never build production from a worktree.
 
+One code change followed the rehearsal: the OCR service now merges three
+detection passes and levels tilted photos, and the extractor reads more
+serial and product forms (see "Changes made during preparation"). It changes
+no migration and no upgrade or rollback step; it adds
+`DEVICE_LABEL_OCR_DETECTION_PASSES`, which defaults to 3. Rebuild the OCR image
+from the final commit and repeat the OCR checks for it.
+
 The release adds:
 
 - device-label OCR on the new-asset page: product and serial candidates from a
@@ -107,6 +114,31 @@ scanner; `true` brought it back.
   After the web container was recreated, the edge answered 502 until it was
   restarted. The upgrade steps now force-recreate `web` with `app`, and the edge
   in step 7.
+- OCR reads turned and tilted labels. The rehearsal showed that an
+  upside-down label gave the product only, a label turned 90° or 270° gave
+  nothing, and a label tilted 8° gave a misread CPU name as an unknown product.
+  Causes found:
+  - the etched top block (product number and serial) is detected only at the
+    margin, each detector setting misses different lines, and even a 2° tilt
+    loses the serial;
+  - a tilted photo made the orientation step turn it by a quarter;
+  - "Model" took the next row's value, which a tilt lifts beside it;
+  - the serial was often read with the end of its "S N #" wording (`SN#…`,
+    `#…`), which the extractor rejected.
+
+  The service now merges three detection passes, levels a tilted photo and
+  reads it again. The extractor compares rows along the heading's slant, takes
+  a next-line value only when it starts under the heading, rejects Intel Core
+  names as products, accepts a bare HP product number (`…#ABH`), and reads
+  `SN#`, `S N #`, `S/N#` and a leading `#`. Measured on 38 copies of the
+  reference label, re-encoded as the application sends them: the right
+  product on 38 (one pass: 15 of 26), the serial on 30 (one pass: 5 of 26),
+  and no copy offered only a wrong serial or only a misread product. All 11
+  rehearsal copies give product and serial through the dev site. One pass
+  (`DEVICE_LABEL_OCR_DETECTION_PASSES=1`) returns byte-identical output to the
+  qualified image. A photo takes 1.5 to 3 s on PX13 instead of 0.4 s; two
+  workers peak at about 3.1 GB, within the 4 GB limit; the model files are
+  byte-identical to the rehearsed image.
 
 ## Release runbook (deploy from PX13)
 
@@ -139,11 +171,15 @@ and the edge.
 
 ## Known limitations and open items
 
-- OCR on hard photos, measured through the rehearsal app: an upside-down label
-  gave the product only; a label turned 90° or 270° gave nothing; a label
-  tilted 8° gave a misread CPU text as an unknown product. The engine is the
-  same as the qualified image, so this is not new in this release, but staff
-  should photograph labels upright for now.
+- OCR on hard photos: on 8 of 38 test copies the serial is not read at all
+  (the operator types it). A tilted photo can add a second, misread reading
+  of the same code next to the right one, shown as an unknown product or an
+  extra possible serial; nothing is preselected among several, and the
+  operator compares them with the photo. The copies are synthetic turns and
+  tilts of one real photo of one label model (an HP ProBook); photograph real
+  labels of the fleet's makes at work, also tilted, before relying on it.
+- The OCR service now needs more time and memory per photo (see above). Check
+  the production host's headroom with its other services before the release.
 - At work: CPU and memory headroom on the production host with its other
   services (to size the OCR limits), production `migrate:status`, the CI build
   step, and phone acceptance.

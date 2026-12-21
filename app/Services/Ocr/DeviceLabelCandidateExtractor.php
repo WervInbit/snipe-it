@@ -17,7 +17,8 @@ class DeviceLabelCandidateExtractor
         . '|serien?[\s-]*nr\.?'                        // Serie nr, Serien-Nr.
         . '|n[°ºo]\.?\s*de\s*s[ée]rie|num[ée]ro\s*de\s*s[ée]rie' // French
         . '|(?<![\pL\pN])ser\.?\s*(?:no|nr)\.?(?![\pL\pN])'      // Ser. No.
-        . '|s\s*\/\s*n'
+        . '|s\s*\/\s*n(?:\s*\#)?'
+        . '|(?<![\pL\pN])s\s?n\s*\#'                          // SN#, "S N #" on etched HP labels
         . '|(?<![\pL\pN])s\.?n\.?(?![\pL\pN])'                   // SN, S.N.
         . '|service\s+tag'
         . ')';
@@ -36,12 +37,23 @@ class DeviceLabelCandidateExtractor
         . '|(?<product>' . self::PRODUCT_LABEL . ')'
         . '|(?<imei>imei(?:\s*[12])?)|(?<eid>eid)'
         . '|(?:mac(?:\s+address)?|uuid|iccid|ssid|sku|date|vid|fcc\s*id)(?=\s*[:=])'
-        . ')(?:(?![\pL\pN._\/#-])|(?<=id)(?=-))(?:\s*\([^()]{1,60}\))?\s*[:=]?\s*/iu';
+        . ')(?:(?![\pL\pN._\/#-])|(?<=id)(?=-)|(?<=\#))(?:\s*\([^()]{1,60}\))?\s*[:=]?\s*/iu';
 
     // A line that is nothing but a serial-shaped code: upper-case letters and digits, both present.
     private const UNLABELLED_SERIAL = '/^(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,16}$/';
     private const MAC_WITHOUT_SEPARATORS = '/^[0-9A-F]{12}$/';
     private const UNLABELLED_MIN_CONFIDENCE = 0.8;
+
+    // Intel Core names ("i5-1135G7"; OCR may read the i as 1 or l). They sit beside "Model" in the
+    // tables on HP labels and are never a product number.
+    private const CPU_NAME = '/^[il1|][3579]-\d{4,5}[A-Z]{0,2}\d?$/i';
+
+    // HP product numbers end in a localisation option after "#" ("2E9F9EA#ABH"). The shape is
+    // distinctive enough to offer when the "ProdID" wording was cut off or not read.
+    private const HP_PRODUCT_NUMBER = '/(?<![\pL\pN#])((?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,8}#[A-Z0-9]{3})(?![\pL\pN#])/u';
+
+    // Tilts beyond this are not a hand-held photo of a level label; compare them unturned.
+    private const MAX_SLANT_DEGREES = 30;
 
     /**
      * @param  array<int, array{text: string, confidence: float, box?: array}>  $lines
@@ -101,11 +113,15 @@ class DeviceLabelCandidateExtractor
                         }
                         $this->addUnique($serials, $candidate);
                     } elseif (isset($field['product']) && $field['product'][1] >= 0) {
-                        $this->addUnique($products, $candidate);
+                        if (! preg_match(self::CPU_NAME, $token[1])) {
+                            $this->addUnique($products, $candidate);
+                        }
                     }
                 }
             }
         }
+
+        $this->addHpProductNumbers($products, $lines);
 
         if (! $serials) {
             $this->addUnlabelledSerials($serials, $lines, $products);
@@ -126,7 +142,8 @@ class DeviceLabelCandidateExtractor
     private function addUnlabelledSerials(array &$serials, array $lines, array $products): void
     {
         foreach ($lines as $index => $line) {
-            $text = trim($line['text']);
+            // A leading "#" is the end of a faint "S N #" wording.
+            $text = ltrim(trim($line['text']), '#');
             if (
                 $line['confidence'] < self::UNLABELLED_MIN_CONFIDENCE
                 || ! preg_match(self::UNLABELLED_SERIAL, $text)
@@ -141,8 +158,27 @@ class DeviceLabelCandidateExtractor
         }
     }
 
+    /**
+     * HP product numbers anywhere on the label, also without the "ProdID" wording. Faint reads are left
+     * out: a misread number would be offered as a product to add.
+     */
+    private function addHpProductNumbers(array &$products, array $lines): void
+    {
+        foreach ($lines as $index => $line) {
+            if ($line['confidence'] < self::UNLABELLED_MIN_CONFIDENCE
+                || ! preg_match_all(self::HP_PRODUCT_NUMBER, $line['text'], $matches)) {
+                continue;
+            }
+            foreach ($matches[1] as $value) {
+                $this->addUnique($products, $this->candidate($value, $line['confidence'], $index, $line['text']));
+            }
+        }
+    }
+
     // OCR reading order can jump to an unrelated sticker. Use line height
     // as the distance unit so the check is independent of photo resolution.
+    // Rows are measured along the heading's own slant, so a hand-held, tilted
+    // photo does not put the next row's value beside the heading.
     private function isAdjacent(array $heading, array $value, int $rotation): bool
     {
         if (!$heading || !$value) {
@@ -150,28 +186,61 @@ class DeviceLabelCandidateExtractor
             return true;
         }
 
-        [$left, $top, $right, $bottom] = $this->bounds($heading, $rotation);
-        [$x1, $y1, $x2, $y2] = $this->bounds($value, $rotation);
+        $slant = $this->slant($heading, $rotation);
+        [$left, $top, $right, $bottom] = $this->bounds($heading, $rotation, $slant);
+        [$x1, $y1, $x2, $y2] = $this->bounds($value, $rotation, $slant);
         $height = max(1, $bottom - $top);
         $sameRow = min($bottom, $y2) - max($top, $y1) >= 0.4 * $height;
         if ($sameRow) {
             return $x1 >= $right - $height && $x1 <= $right + 5 * $height;
         }
 
+        // A value on the next line starts under the heading, not in the column to its right.
         return $y1 >= $bottom - 0.4 * $height && $y1 <= $bottom + 2 * $height
-            && $x1 <= $right + $height && $x2 >= $left - $height;
+            && $x1 <= $right && $x2 >= $left - $height;
     }
 
-    /** @return array{float, float, float, float} */
-    private function bounds(array $box, int $rotation): array
+    /** @return array<int, array{float, float}> */
+    private function readingPoints(array $box, int $rotation): array
     {
         // Compare in reading orientation. Both boxes share the same origin.
-        $points = array_map(static fn (array $point): array => match ($rotation) {
+        return array_map(static fn (array $point): array => match ($rotation) {
             90 => [-$point[1], $point[0]],
             180 => [-$point[0], -$point[1]],
             270 => [$point[1], -$point[0]],
-            default => $point,
-        }, $box);
+            default => [$point[0], $point[1]],
+        }, array_values($box));
+    }
+
+    /** Angle of a line's top edge in reading orientation, in radians; 0 for steep or odd boxes. */
+    private function slant(array $box, int $rotation): float
+    {
+        $points = $this->readingPoints($box, $rotation);
+        if (count($points) < 2) {
+            return 0.0;
+        }
+        $angle = atan2($points[1][1] - $points[0][1], $points[1][0] - $points[0][0]);
+        if ($angle > M_PI / 2) {
+            $angle -= M_PI;
+        } elseif ($angle < -M_PI / 2) {
+            $angle += M_PI;
+        }
+
+        return abs($angle) <= deg2rad(self::MAX_SLANT_DEGREES) ? $angle : 0.0;
+    }
+
+    /** @return array{float, float, float, float} */
+    private function bounds(array $box, int $rotation, float $slant = 0.0): array
+    {
+        $cos = cos($slant);
+        $sin = sin($slant);
+        $points = array_map(
+            static fn (array $point): array => [
+                $point[0] * $cos + $point[1] * $sin,
+                $point[1] * $cos - $point[0] * $sin,
+            ],
+            $this->readingPoints($box, $rotation),
+        );
         $x = array_column($points, 0);
         $y = array_column($points, 1);
 

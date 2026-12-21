@@ -204,6 +204,7 @@ class ProductionHostOverlayConfigurationTest extends TestCase
         $this->assertStringNotContainsString('DEVICE_LABEL_OCR_TOKEN:', $compose);
         $this->assertStringNotContainsString('OCR_SERVICE_TOKEN:', $compose);
         $this->assertStringContainsString('DEVICE_LABEL_OCR_SHARE_PHOTOS: "false"', $compose);
+        $this->assertStringContainsString('OCR_DETECTION_PASSES: ${DEVICE_LABEL_OCR_DETECTION_PASSES:-3}', $compose);
         $this->assertStringContainsString('DEVICE_LABEL_OCR_ENABLED: ${DEVICE_LABEL_OCR_ENABLED:-false}', $compose);
         $this->assertStringContainsString('file: ${DEVICE_LABEL_OCR_TOKEN_FILE:?', $compose);
 

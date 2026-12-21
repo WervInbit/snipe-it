@@ -290,7 +290,12 @@ minutes). Set `DEVICE_LABEL_OCR_ENABLED=true` only after that:
 `DEVICE_LABEL_OCR_CPUS`, `DEVICE_LABEL_OCR_MEMORY`,
 `DEVICE_LABEL_OCR_CPU_THREADS` and `DEVICE_LABEL_OCR_CONCURRENCY` size the
 service for the host; keep threads × concurrency within the CPU limit and leave
-room for the other services on the host.
+room for the other services on the host. Each photo gets three detection
+passes, and three more when it is tilted; with two workers the service peaks
+at about 3.1 GB, so keep `DEVICE_LABEL_OCR_MEMORY` at 4g or more.
+`DEVICE_LABEL_OCR_DETECTION_PASSES=1` trades reading turned and tilted labels
+for speed on a slow host (see
+[detection passes and levelling](device-label-ocr.md#image-and-hardening)).
 
 To switch OCR off, set `DEVICE_LABEL_OCR_ENABLED=false`, recreate `app`, then
 force-recreate `web` and `edge` (step 6 and 7 below explain why); the service may
