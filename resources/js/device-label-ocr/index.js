@@ -66,15 +66,19 @@
             '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + escapeHtml(message) + '</div>';
     }
 
-    // A code read with low confidence gets a notice under it.
+    // A value read with low confidence gets a notice under it.
     function doubt(candidate) {
         return candidate.uncertain === 'low_confidence' ? doubtNotice(labels.lowConfidence) : '';
     }
 
-    function renderProducts(candidates) {
-        // One code read two ways is said once, above both readings.
-        var html = candidates.some(function (candidate) { return candidate.uncertain === 'similar_reading'; }) ?
+    // One value read two ways is said once, above both readings.
+    function readTwoWays(candidates) {
+        return candidates.some(function (candidate) { return candidate.uncertain === 'similar_reading'; }) ?
             doubtNotice(labels.similarReading) : '';
+    }
+
+    function renderProducts(candidates) {
+        var html = readTwoWays(candidates);
         candidates.forEach(function (candidate, candidateIndex) {
             if (!candidate.matches.length) {
                 html += radio('device-label-ocr-product', candidateIndex + ':-1',
@@ -95,7 +99,7 @@
     }
 
     function renderSimple(title, name, candidates, validateImei) {
-        var html = '';
+        var html = readTwoWays(candidates);
         candidates.forEach(function (candidate, index) {
             var invalid = validateImei && candidate.valid === false;
             var note = candidate.unlabelled ? labels.possibleSerial : (candidate.separate_line ? labels.separateLine : '');
@@ -107,6 +111,7 @@
                     class: 'btn btn-warning btn-sm', text: labels.existing
                 })[0].outerHTML;
             }
+            html += doubt(candidate);
         });
         return section(title, html);
     }
@@ -119,7 +124,7 @@
             $('<label>', { class: 'device-label-ocr-candidate text-muted' }).append($skip, ' ' + labels.skip)
         );
         var serial = name === 'device-label-ocr-serial' && latest.serial_candidates[0];
-        var needsReview = serial && (serial.existing_url || serial.separate_line || serial.unlabelled);
+        var needsReview = serial && (serial.existing_url || serial.separate_line || serial.unlabelled || serial.uncertain);
         ($choices.length === 1 && !needsReview ? $choices : $skip).prop('checked', true);
     }
 

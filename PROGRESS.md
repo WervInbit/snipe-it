@@ -27,11 +27,13 @@
   says a code is not in the catalogue. Removed the "Add this product" link,
   the "ask a supervisor" hint and the model-number form's code prefill; no
   manufacturer or model-family suggestions, aliases or serial barcodes.
-- The review marks a product code as hard to read when it was read below
-  `DEVICE_LABEL_OCR_LOW_CONFIDENCE` (0.95) or in two forms one or two
-  characters apart. On degraded copies of the reference label, confidence
-  alone missed most one-character misreads (0.94-0.99); with both rules 5 of 6
-  were marked and no clean control was.
+- The review marks a serial or product code as hard to read when it was read
+  below `DEVICE_LABEL_OCR_LOW_CONFIDENCE` (0.95) or in two forms one or two
+  characters apart; a marked serial is not preselected. On 72 copies of the
+  reference label, confidence alone missed most one-character misreads
+  (0.94-0.99); with both rules 5 of 6 misread product codes and 7 of 11
+  misread serials were marked, and 3 right serials on tilted copies were
+  marked for low confidence.
 
 ## Repository Branch Reconciliation
 

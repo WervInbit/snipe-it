@@ -9,6 +9,7 @@ use App\Services\IdentifierDuplicateService;
 use App\Services\Identifiers\IdentifierResolver;
 use App\Services\Ocr\DeviceLabelCandidateExtractor;
 use App\Services\Ocr\DeviceLabelCatalogueMatcher;
+use App\Services\Ocr\DeviceLabelDoubtMarker;
 use App\Services\Ocr\DeviceLabelOcrClient;
 use App\Services\Ocr\DeviceLabelOcrPhotos;
 use App\Services\SafeRasterImageService;
@@ -25,7 +26,8 @@ class DeviceLabelOcrController extends Controller
         DeviceLabelOcrClient $ocr,
         DeviceLabelCandidateExtractor $extractor,
         DeviceLabelCatalogueMatcher $catalogue,
-        IdentifierResolver $resolver
+        IdentifierResolver $resolver,
+        DeviceLabelDoubtMarker $doubt
     ): JsonResponse {
         abort_unless(config('device_label_ocr.enabled'), 404);
         Gate::authorize('create', Asset::class);
@@ -67,6 +69,9 @@ class DeviceLabelOcrController extends Controller
             $candidates['product_label_candidates']
         );
         unset($candidates['product_label_candidates']);
+        // Say which serials and product codes were hard to read.
+        $candidates['serial_candidates'] = $doubt->mark($candidates['serial_candidates']);
+        $candidates['product_candidates'] = $doubt->mark($candidates['product_candidates']);
 
         $result = [
             ...$candidates,

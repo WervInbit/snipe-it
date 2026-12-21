@@ -62,18 +62,27 @@ When a product code was read but isn't in the catalogue, it names the code and
 chooses no product. The scan only finds products that are already in the
 catalogue; adding a product is its own flow and isn't offered from the scan.
 
-A product code the photo didn't show clearly is marked **hard to read**, with
-the advice to compare it with the photo or take a sharper one. This happens in
-two cases. The code was read with less than `DEVICE_LABEL_OCR_LOW_CONFIDENCE`
-(default 0.95), or it was read in two forms one or two characters apart, which
-is the same code read two ways (one notice above both readings).
+A serial or product code the photo didn't show clearly is marked **hard to
+read**, with the advice to compare it with the photo or take a sharper one.
+This happens in two cases. The value was read with less than
+`DEVICE_LABEL_OCR_LOW_CONFIDENCE` (default 0.95), or it was read in two forms
+one or two characters apart, which is the same value read two ways (one notice
+above both readings). A marked serial is never preselected.
+
 Recognition confidence alone is a weak signal: on blurred, dark, compressed
-and smudged copies of the reference label, one-character misreads still
-scored 0.94-0.99. The second rule catches most of them, because the right
-reading usually turns up as well. On those copies and the turned and tilted
-set, 5 of 6 misread codes were marked and none of 12 clean controls were; the
-miss was a smudge over the code, which shows in the photo. Tune the threshold
-on real photos.
+and smudged copies of the reference label, readings with one character wrong
+or missing still scored 0.94-0.99. The second rule catches most of them,
+because the right reading usually turns up as well. Measured on 72 copies of
+the reference label (turned, tilted, scaled and degraded):
+
+- product codes: 5 of 6 misreads marked; a right code was marked only next to
+  its misread or on a blurred copy. The miss was a smudge over the code.
+- serials: 7 of 11 misreads marked, all those that came with the right
+  reading. The other 4 came alone at 0.99; they had no "Serial" wording, so
+  review already asks to check them. 3 right serials on tilted copies were
+  marked for low confidence (0.90-0.95).
+
+Tune the threshold on real photos.
 
 Applying a model waits for its custom fields before filling mobile identifiers.
 If the fields fail to arrive, review the warning and fill missing values
@@ -306,7 +315,7 @@ Use the development environment first and confirm all of the following:
 - "Show last label" reopens the last review;
 - a known product code selects the exact model-number variant;
 - an unknown product remains visible but cannot select a catalogue item;
-- a blurred or badly lit product code is marked hard to read;
+- a blurred or badly lit serial or product code is marked hard to read;
 - a duplicate catalogue code requires an explicit model choice;
 - serial, IMEI and EID values match the photograph character for character;
 - an IMEI that fails its checksum is shown but cannot be applied;

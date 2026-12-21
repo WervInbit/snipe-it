@@ -175,6 +175,42 @@ class DeviceLabelOcrTest extends TestCase
         $this->assertSame([], array_filter(array_column($response->json('product_candidates'), 'uncertain')));
     }
 
+    public function test_a_serial_read_with_low_confidence_is_marked_hard_to_read(): void
+    {
+        $this->fakeOcr([
+            ['text' => 'Serial: DEMO1234XY', 'confidence' => 0.91, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('serial_candidates.0.value', 'DEMO1234XY')
+            ->assertJsonPath('serial_candidates.0.uncertain', 'low_confidence');
+    }
+
+    public function test_one_serial_read_two_ways_marks_both_readings(): void
+    {
+        $this->fakeOcr([
+            ['text' => 'Serial: DEMO1234XY', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Serial: DEMO1234X', 'confidence' => 0.99, 'box' => []],
+        ]);
+
+        $response = $this->scan()->assertOk()->assertJsonCount(2, 'serial_candidates');
+
+        $this->assertSame(['similar_reading', 'similar_reading'], array_column($response->json('serial_candidates'), 'uncertain'));
+    }
+
+    public function test_a_clearly_read_serial_is_not_marked(): void
+    {
+        $this->fakeOcr([
+            ['text' => 'Serial: DEMO1234XY', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('serial_candidates.0.value', 'DEMO1234XY')
+            ->assertJsonMissingPath('serial_candidates.0.uncertain');
+    }
+
     public function test_etched_label_without_serial_wording_offers_a_possible_serial_and_the_product(): void
     {
         ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);
