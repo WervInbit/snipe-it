@@ -1,5 +1,21 @@
 # Session Progress (2026-12-12)
 
+## PX13 Release Rehearsal Of The OCR Branch (2026-12-21)
+
+- Rehearsed the full upgrade from production commit `e614545d1b` to
+  `b89087006` on PX13 with production images, a production-schema copy of the
+  catalogue data, and the OCR overlay switched on. One migration ran; 100 of 101
+  tables stayed identical; rollback to the current images on the migrated
+  database worked; a real label photo matched its product and offered its
+  serial through the upgraded app. Record:
+  `docs/releases/device-label-ocr-production-preparation-2026-12-21.md`.
+- Pinned the OCR image's complete package set (numpy had drifted to 2.5.5 via
+  the model converter's auto-install), refreshed retired Alpine pins of the web
+  image, added `scripts/production/data-snapshot.sh`, and made the upgrade steps
+  restart the nginx proxies after their upstream containers change.
+- PX13 has no buildx plugin; production images were built with buildx from the
+  official Docker CLI image. Nothing is pushed; production is unchanged.
+
 ## Repository Branch Reconciliation
 
 - Audited every local and `origin` branch against `master` and the production

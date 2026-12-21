@@ -292,8 +292,9 @@ minutes). Set `DEVICE_LABEL_OCR_ENABLED=true` only after that:
 service for the host; keep threads × concurrency within the CPU limit and leave
 room for the other services on the host.
 
-To switch OCR off, set `DEVICE_LABEL_OCR_ENABLED=false` and recreate `app`;
-the service may keep running or be stopped. OCR stores nothing in the database,
+To switch OCR off, set `DEVICE_LABEL_OCR_ENABLED=false`, recreate `app`, then
+force-recreate `web` and `edge` (step 6 and 7 below explain why); the service may
+keep running or be stopped. OCR stores nothing in the database,
 so turning it on or off never touches existing data. To move it to another
 host, load the same image digest there, copy the token file with its owner and
 mode, and use the same overlay.
@@ -318,6 +319,24 @@ docker buildx build --load --target web \
   --file docker/production/Dockerfile \
   --tag "local/inbit-web:${candidate}" .
 ```
+
+`RUN --mount` in the Dockerfile needs BuildKit. On a host whose Docker CLI has
+no buildx plugin, run the same build from the official Docker CLI image, which
+carries buildx and uses the host engine's BuildKit. Pin it by digest and match
+the host's Docker version: the container controls the host's Docker engine.
+Build from a clean `git archive` export of the candidate commit:
+
+```sh
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "${export_dir}:/src:ro" \
+  docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d \
+  docker buildx build --load --target app \
+  --file /src/docker/production/Dockerfile \
+  --tag "local/inbit-app:${candidate}" /src
+```
+
+Without BuildKit, Compose and `docker build` fall back to the legacy builder
+and stop at the first `RUN --mount`.
 
 Do not deploy those local tags. Release CI must publish the accepted artifacts,
 then populate `SNIPEIT_APP_IMAGE`, `SNIPEIT_APP_IMAGE_DIGEST`,
@@ -510,9 +529,16 @@ installations retain their settings and administrators.
    maintenance marker remains active:
 
    ```sh
-   "${production_compose[@]}" up -d --no-build app web
+   "${production_compose[@]}" up -d --no-build --force-recreate app web
    "${production_compose[@]}" ps app
    ```
+
+   The nginx proxies look up the address of the container behind them only when
+   they start: `web` forwards to `app`, and the edge forwards to `web`. A
+   recreated container can get a new address, so a proxy left running answers
+   `502` until it is restarted. Always recreate `web` together with `app`, and
+   the edge in step 7, even when an image did not change. Between steps 6 and 7
+   the edge may answer `502` instead of the maintenance page.
 
    Wait for `app` and `web` to report healthy. The HTTP `/health` endpoint is
    deliberately exempt from maintenance mode so container and reverse-proxy
@@ -527,7 +553,7 @@ installations retain their settings and administrators.
    "${production_compose[@]}" exec app php artisan up
    "${production_compose[@]}" up -d --no-build queue scheduler
    # Run this line only when docker-compose.production.edge.yml is selected:
-   "${production_compose[@]}" up -d --no-build edge_tls_init edge
+   "${production_compose[@]}" up -d --no-build --force-recreate edge_tls_init edge
    "${production_compose[@]}" ps
    curl --fail --silent http://127.0.0.1:18081/health
    ```
