@@ -131,11 +131,6 @@
     'possibleSerial' => trans('device_label_ocr.possible_serial'),
     'nothingRecognised' => trans('device_label_ocr.nothing_recognised'),
     'productUnknown' => trans('device_label_ocr.product_unknown'),
-    'addProduct' => trans('device_label_ocr.add_product'),
-    'addProductHelp' => trans('device_label_ocr.add_product_help'),
-    'askSupervisor' => trans('device_label_ocr.ask_supervisor'),
-    // Only users who may edit products get the link; the form itself checks again.
-    'addProductUrl' => auth()->user()?->can('update', \App\Models\AssetModel::class) ? route('settings.model_numbers.create') : null,
     'source' => trans('device_label_ocr.source'),
     'confidence' => trans('device_label_ocr.confidence'),
     'noLines' => trans('device_label_ocr.no_lines'),

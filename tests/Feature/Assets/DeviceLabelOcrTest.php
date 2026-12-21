@@ -102,30 +102,6 @@ class DeviceLabelOcrTest extends TestCase
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-token'));
     }
 
-    public function test_add_product_link_is_offered_only_to_users_who_may_edit_products(): void
-    {
-        $labels = function (User $user): array {
-            $html = $this->actingAs($user)->get(route('hardware.create'))->assertOk()->getContent();
-            preg_match('/<script type="application\/json" id="device-label-ocr-labels"[^>]*>(.*?)<\/script>/s', $html, $match);
-
-            return json_decode($match[1], true);
-        };
-
-        $catalogueEditor = User::factory()->createAssets()->create([
-            'permissions' => json_encode(['assets.create' => '1', 'assets.view' => '1', 'models.view' => '1', 'models.edit' => '1']),
-        ]);
-        $this->assertSame(route('settings.model_numbers.create'), $labels($catalogueEditor)['addProductUrl']);
-        $this->assertNull($labels(User::factory()->createAssets()->create())['addProductUrl']);
-    }
-
-    public function test_add_product_form_starts_with_the_scanned_code(): void
-    {
-        $this->actingAs(User::factory()->superuser()->create())
-            ->get(route('settings.model_numbers.create', ['code' => 'DEMO9EA#ABH']))
-            ->assertOk()
-            ->assertSee('value="DEMO9EA#ABH"', false);
-    }
-
     public function test_etched_label_without_serial_wording_offers_a_possible_serial_and_the_product(): void
     {
         ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);

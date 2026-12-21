@@ -69,9 +69,11 @@
 - [ ] Try real phone photos, rotated and large images, existing devices,
   ambiguous products, LTE fields and manual fallback. Check service capacity
   and agree on production configuration before enabling OCR. It defaults off.
-- [ ] Later, assess manufacturer and model-family suggestions (e.g. `NUC12`
-  and `HP 450`) for labels without an exact catalogue code. Keep browser-only
-  recognition as a separate option if local photo processing is required.
+- [x] Decided 2026-12-21 (owner): no manufacturer or model-family
+  suggestions. The label scan finds an existing catalogue product, says the
+  code is not in the catalogue, or says the photo could not be read. Adding a
+  product is its own flow and is not offered from the scan. OCR stays its own
+  server-side service.
 - [ ] Validate the current intake usability repair on a physical phone: the
   duplicate-serial warning stays inside the viewport, asset create has one
   searchable model/product-ID field instead of a separate category selector,

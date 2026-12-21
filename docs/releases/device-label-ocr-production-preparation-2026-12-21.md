@@ -162,8 +162,7 @@ In the window, follow the documented upgrade steps with these choices:
 - steps 6 and 7: recreate `web` with `app`, and the edge, as documented.
 
 Right after cutover, test OCR on a phone with real labels: product match,
-serial offer, the add-product link for a user who may edit products, and the
-"ask a supervisor" hint for one who may not.
+serial offer, and the "not in the catalogue" message for a code that isn't.
 
 Rollback: keep the database, select the previous app and web digests, start
 them with the previous Compose files, stop `device-label-ocr`, recreate `web`

@@ -3,9 +3,22 @@
 Date: 2026-12-12
 Status as of 2026-12-15. The local `codex/ocr-serial-search` branch combines
 the [web lookup](../sequential-identifiers.md) and [OCR review](../device-label-ocr.md).
-The following proposal records the original design. The Lilly API, wider
-catalogue suggestions and production rollout remain separate follow-ups.
+The following proposal records the original design. The Lilly API and
+production rollout remain separate follow-ups.
 Base: `master` at `5425442fc` (production release `e614545d1b`).
+
+Owner decisions of 2026-12-21, which replace parts of the proposal below:
+
+- A product is matched exactly against the catalogue or not at all. Each
+  product code is its own model number; a new code is added as a new product.
+- The label scan on the add page has three outcomes: it finds an existing
+  catalogue product, it says the code is not in the catalogue, or it says the
+  photo could not be read. Adding a product is its own flow; the scan offers
+  no link to it. No manufacturer or model-family suggestions.
+- Not built: extra codes (aliases) per model number, "remember this code for
+  this model number", and the wordings list's "try it" box (part F1).
+- Not built: serial barcode reading. The etched labels in use carry no serial
+  barcode.
 
 ## 1. Goal
 

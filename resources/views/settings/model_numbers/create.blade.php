@@ -24,7 +24,7 @@
     <div class="form-group{{ $errors->has('code') ? ' has-error' : '' }}">
         <label class="col-md-3 control-label" for="code">{{ __('Code') }}</label>
         <div class="col-md-7">
-            <input type="text" name="code" id="code" class="form-control" value="{{ old('code', request()->query('code')) }}" required>
+            <input type="text" name="code" id="code" class="form-control" value="{{ old('code') }}" required>
             <span class="help-block">{{ __('Unique identifier for this preset (e.g., internal SKU or hardware variant code).') }}</span>
             {!! $errors->first('code', '<span class="alert-msg">:message</span>') !!}
         </div>

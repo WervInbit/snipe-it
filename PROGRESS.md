@@ -23,6 +23,10 @@
   reference label as the app sends them: product 38/38, serial 30/38, no
   wrong-only result (one pass: product 15/26, serial 5/26). One pass stays
   byte-identical to the qualified image.
+- Owner decision: the label scan only finds existing catalogue products or
+  says a code is not in the catalogue. Removed the "Add this product" link,
+  the "ask a supervisor" hint and the model-number form's code prefill; no
+  manufacturer or model-family suggestions, aliases or serial barcodes.
 
 ## Repository Branch Reconciliation
 

@@ -58,10 +58,9 @@ duplicate checks still apply at save time.
 
 The review says plainly when a photo can't be used as it is. With nothing
 recognised it asks the operator to type the values or tap text in the photo.
-When a product code was read but isn't in the catalogue, it names the code;
-users who may edit products get **Add this product**, which opens the
-model-number form in a new tab with the code filled in (the half-filled asset
-form stays open). Others are asked to have a supervisor add it.
+When a product code was read but isn't in the catalogue, it names the code and
+chooses no product. The scan only finds products that are already in the
+catalogue; adding a product is its own flow and isn't offered from the scan.
 
 Applying a model waits for its custom fields before filling mobile identifiers.
 If the fields fail to arrive, review the warning and fill missing values

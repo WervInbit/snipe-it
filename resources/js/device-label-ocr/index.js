@@ -263,17 +263,6 @@
         }
     }
 
-    function addProductLink(code) {
-        if (!labels.addProductUrl) {
-            return '<p class="text-muted">' + escapeHtml(labels.askSupervisor) + '</p>';
-        }
-        var href = labels.addProductUrl + (labels.addProductUrl.indexOf('?') === -1 ? '?' : '&') +
-            'code=' + encodeURIComponent(code);
-        return '<p><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(href) + '">' +
-            '<i class="fas fa-plus" aria-hidden="true"></i> ' + escapeHtml(labels.addProduct) + '</a></p>' +
-            '<p class="help-block">' + escapeHtml(labels.addProductHelp) + '</p>';
-    }
-
     // Say plainly when the photo can't be used as it is, and what to do next.
     function summary(data) {
         var products = data.product_candidates || [];
@@ -286,7 +275,7 @@
         if (products.length && products.every(function (candidate) { return !candidate.matches.length; })) {
             var code = products[0].value;
             return '<div class="alert alert-warning device-label-ocr-summary" role="status"><p>' +
-                escapeHtml(labels.productUnknown.replace(':code', code)) + '</p>' + addProductLink(code) + '</div>';
+                escapeHtml(labels.productUnknown.replace(':code', code)) + '</p></div>';
         }
         return '';
     }
