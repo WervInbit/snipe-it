@@ -143,7 +143,8 @@ scanner; `true` brought it back.
   catalogue, or reads nothing; it no longer links to adding a product (owner
   decision). A serial or product code read below
   `DEVICE_LABEL_OCR_LOW_CONFIDENCE` (0.95), or in two forms one or two
-  characters apart, is marked hard to read.
+  characters apart, is marked hard to read. A serial of another length than
+  the matched model's known serials is flagged.
 
 ## Release runbook (deploy from PX13)
 

@@ -66,8 +66,14 @@
             '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + escapeHtml(message) + '</div>';
     }
 
-    // A value read with low confidence gets a notice under it.
+    // A serial of an unusual length for the model, or a value read with low
+    // confidence, gets a notice under it. The length says more, so it wins.
     function doubt(candidate) {
+        if (candidate.expected_length) {
+            return doubtNotice(labels.serialLength
+                .replace(':expected', candidate.expected_length)
+                .replace(':count', String(candidate.value).trim().length));
+        }
         return candidate.uncertain === 'low_confidence' ? doubtNotice(labels.lowConfidence) : '';
     }
 
@@ -124,7 +130,8 @@
             $('<label>', { class: 'device-label-ocr-candidate text-muted' }).append($skip, ' ' + labels.skip)
         );
         var serial = name === 'device-label-ocr-serial' && latest.serial_candidates[0];
-        var needsReview = serial && (serial.existing_url || serial.separate_line || serial.unlabelled || serial.uncertain);
+        var needsReview = serial && (serial.existing_url || serial.separate_line || serial.unlabelled ||
+            serial.uncertain || serial.expected_length);
         ($choices.length === 1 && !needsReview ? $choices : $skip).prop('checked', true);
     }
 

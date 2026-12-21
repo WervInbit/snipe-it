@@ -34,6 +34,11 @@
   (0.94-0.99); with both rules 5 of 6 misread product codes and 7 of 11
   misread serials were marked, and 3 right serials on tilted copies were
   marked for low confidence.
+- A read serial whose length differs from the serials of the matched model's
+  devices (at least five, nine in ten of one length) is flagged and not
+  preselected. With it, 10 of 11 misread serials on those copies are flagged;
+  no right serial is. It does nothing in dev, which has four devices; the
+  production copy will exercise it.
 
 ## Repository Branch Reconciliation
 

@@ -50,7 +50,8 @@ class DeviceLabelOcrTest extends TestCase
             ->get(route('hardware.create'))
             ->assertOk()
             ->assertSee(trans('device_label_ocr.low_confidence'), false)
-            ->assertSee(trans('device_label_ocr.similar_reading'), false);
+            ->assertSee(trans('device_label_ocr.similar_reading'), false)
+            ->assertSee('serialLength', false);
     }
 
     public function test_endpoint_requires_asset_create_permission(): void
@@ -209,6 +210,43 @@ class DeviceLabelOcrTest extends TestCase
             ->assertOk()
             ->assertJsonPath('serial_candidates.0.value', 'DEMO1234XY')
             ->assertJsonMissingPath('serial_candidates.0.uncertain');
+    }
+
+    public function test_a_serial_shorter_than_the_models_serials_is_flagged(): void
+    {
+        $model = AssetModel::factory()->withoutModelNumber()->create();
+        ModelNumber::factory()->create(['model_id' => $model->id, 'code' => 'DEMO9EA#ABH']);
+        foreach (['DEMO000001', 'DEMO000002', 'DEMO000003', 'DEMO000004', 'DEMO000005'] as $serial) {
+            Asset::factory()->create(['model_id' => $model->id, 'serial' => $serial]);
+        }
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Serial: EMO000006', 'confidence' => 0.99, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('product_candidates.0.matches.0.model_id', $model->id)
+            ->assertJsonPath('serial_candidates.0.value', 'EMO000006')
+            ->assertJsonPath('serial_candidates.0.expected_length', 10);
+    }
+
+    public function test_a_serial_of_the_models_usual_length_is_not_flagged(): void
+    {
+        $model = AssetModel::factory()->withoutModelNumber()->create();
+        ModelNumber::factory()->create(['model_id' => $model->id, 'code' => 'DEMO9EA#ABH']);
+        foreach (['DEMO000001', 'DEMO000002', 'DEMO000003', 'DEMO000004', 'DEMO000005'] as $serial) {
+            Asset::factory()->create(['model_id' => $model->id, 'serial' => $serial]);
+        }
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'Serial: DEMO000006', 'confidence' => 0.99, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('serial_candidates.0.value', 'DEMO000006')
+            ->assertJsonMissingPath('serial_candidates.0.expected_length');
     }
 
     public function test_etched_label_without_serial_wording_offers_a_possible_serial_and_the_product(): void

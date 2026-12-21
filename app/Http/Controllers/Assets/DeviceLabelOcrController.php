@@ -12,6 +12,7 @@ use App\Services\Ocr\DeviceLabelCatalogueMatcher;
 use App\Services\Ocr\DeviceLabelDoubtMarker;
 use App\Services\Ocr\DeviceLabelOcrClient;
 use App\Services\Ocr\DeviceLabelOcrPhotos;
+use App\Services\Ocr\DeviceLabelSerialLengthCheck;
 use App\Services\SafeRasterImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,8 @@ class DeviceLabelOcrController extends Controller
         DeviceLabelCandidateExtractor $extractor,
         DeviceLabelCatalogueMatcher $catalogue,
         IdentifierResolver $resolver,
-        DeviceLabelDoubtMarker $doubt
+        DeviceLabelDoubtMarker $doubt,
+        DeviceLabelSerialLengthCheck $serialLength
     ): JsonResponse {
         abort_unless(config('device_label_ocr.enabled'), 404);
         Gate::authorize('create', Asset::class);
@@ -69,9 +71,14 @@ class DeviceLabelOcrController extends Controller
             $candidates['product_label_candidates']
         );
         unset($candidates['product_label_candidates']);
-        // Say which serials and product codes were hard to read.
-        $candidates['serial_candidates'] = $doubt->mark($candidates['serial_candidates']);
+        // Say which serials and product codes were hard to read, and which
+        // serials differ in length from those of the matched model's devices.
         $candidates['product_candidates'] = $doubt->mark($candidates['product_candidates']);
+        $modelIds = array_column(array_merge(...array_column($candidates['product_candidates'], 'matches')), 'model_id');
+        $candidates['serial_candidates'] = $serialLength->mark(
+            $doubt->mark($candidates['serial_candidates']),
+            $serialLength->usualLength($modelIds)
+        );
 
         $result = [
             ...$candidates,

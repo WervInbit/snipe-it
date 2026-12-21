@@ -67,7 +67,14 @@ read**, with the advice to compare it with the photo or take a sharper one.
 This happens in two cases. The value was read with less than
 `DEVICE_LABEL_OCR_LOW_CONFIDENCE` (default 0.95), or it was read in two forms
 one or two characters apart, which is the same value read two ways (one notice
-above both readings). A marked serial is never preselected.
+above both readings).
+
+A serial is also flagged when its length differs from the serials of the
+matched model's devices already in the system: "devices of this model have
+10-character serials; this one has 9". This needs at least five known serials
+of the model, nine in ten of them of one length (the newest 500 count); with
+fewer, or with varying lengths, there is no check. A marked or flagged serial
+is never preselected.
 
 Recognition confidence alone is a weak signal: on blurred, dark, compressed
 and smudged copies of the reference label, readings with one character wrong
@@ -77,9 +84,13 @@ the reference label (turned, tilted, scaled and degraded):
 
 - product codes: 5 of 6 misreads marked; a right code was marked only next to
   its misread or on a blurred copy. The miss was a smudge over the code.
-- serials: 7 of 11 misreads marked, all those that came with the right
-  reading. The other 4 came alone at 0.99; they had no "Serial" wording, so
-  review already asks to check them. 3 right serials on tilted copies were
+- serials: every misread was one character wrong or missing (8 of 11 one
+  short), cut by OCR itself. The two hard-to-read rules marked 7 of 11, all
+  those that came with the right reading; the other 4 came alone at 0.99.
+  With the length check (assuming the model's devices have the reference
+  serial's length) 10 of 11 are flagged, and in five read-two-ways pairs it
+  shows which reading is short. The one left is a single misread of the right
+  length. No right serial was flagged for length; 3 on tilted copies were
   marked for low confidence (0.90-0.95).
 
 Tune the threshold on real photos.
@@ -316,6 +327,8 @@ Use the development environment first and confirm all of the following:
 - a known product code selects the exact model-number variant;
 - an unknown product remains visible but cannot select a catalogue item;
 - a blurred or badly lit serial or product code is marked hard to read;
+- a serial one character short for its model is flagged (needs five devices
+  of that model with serials);
 - a duplicate catalogue code requires an explicit model choice;
 - serial, IMEI and EID values match the photograph character for character;
 - an IMEI that fails its checksum is shown but cannot be applied;

@@ -26,6 +26,7 @@ return [
     'nothing_recognised' => 'Er is geen serienummer of productcode herkend. Vul ze zelf in, of tik op een tekstregel in de foto om die te gebruiken.',
     'product_unknown' => 'Productcode :code staat niet in de catalogus, dus er kan geen product gekozen worden.',
     'low_confidence' => 'Slecht leesbaar. Vergelijk het met de foto, of maak een scherpere foto.',
+    'serial_length' => 'Apparaten van dit model in het systeem hebben serienummers van :expected tekens; dit heeft er :count. Vergelijk het met de foto.',
     'similar_reading' => 'Op twee net verschillende manieren gelezen. Vergelijk beide met de foto, of maak een scherpere foto.',
     'ambiguous' => 'Meer dan een catalogusitem gebruikt deze code. Kies het juiste product.',
     'invalid_imei' => 'De 15 cijfers voldoen niet aan de IMEI-controle; vergelijk de foto en voer de waarde handmatig in.',

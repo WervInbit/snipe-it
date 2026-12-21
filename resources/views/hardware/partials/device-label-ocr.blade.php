@@ -133,6 +133,7 @@
     'productUnknown' => trans('device_label_ocr.product_unknown'),
     'lowConfidence' => trans('device_label_ocr.low_confidence'),
     'similarReading' => trans('device_label_ocr.similar_reading'),
+    'serialLength' => trans('device_label_ocr.serial_length'),
     'source' => trans('device_label_ocr.source'),
     'confidence' => trans('device_label_ocr.confidence'),
     'noLines' => trans('device_label_ocr.no_lines'),

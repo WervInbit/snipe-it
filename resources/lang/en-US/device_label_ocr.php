@@ -26,6 +26,7 @@ return [
     'nothing_recognised' => 'No serial number or product code was recognised. Enter them yourself, or tap a line of text in the photo to use it.',
     'product_unknown' => 'Product code :code is not in the catalogue, so no product can be chosen.',
     'low_confidence' => 'Hard to read. Compare it with the photo, or take a sharper photo.',
+    'serial_length' => 'Devices of this model in the system have :expected-character serials; this one has :count. Compare it with the photo.',
     'similar_reading' => 'Read in two slightly different ways. Compare both with the photo, or take a sharper photo.',
     'ambiguous' => 'More than one catalogue item uses this code. Choose the correct product.',
     'invalid_imei' => 'The 15 digits failed the IMEI checksum; compare the photo and enter it manually.',
