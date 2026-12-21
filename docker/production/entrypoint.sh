@@ -88,6 +88,7 @@ file_env DB_PASSWORD true
 file_env REDIS_PASSWORD true
 file_env MAIL_PASSWORD false
 file_env AGENT_API_TOKEN false
+file_env DEVICE_LABEL_OCR_TOKEN false
 file_env PRIVATE_AWS_SECRET_ACCESS_KEY false
 file_env PUBLIC_AWS_SECRET_ACCESS_KEY false
 
@@ -125,6 +126,18 @@ case "${MAIL_ENABLED:-false}" in
         ;;
     *)
         fail "MAIL_ENABLED must be a boolean value."
+        ;;
+esac
+
+case "${DEVICE_LABEL_OCR_ENABLED:-false}" in
+    0|false|FALSE|no|NO|off|OFF)
+        ;;
+    1|true|TRUE|yes|YES|on|ON)
+        require_env DEVICE_LABEL_OCR_URL
+        require_env DEVICE_LABEL_OCR_TOKEN
+        ;;
+    *)
+        fail "DEVICE_LABEL_OCR_ENABLED must be a boolean value."
         ;;
 esac
 

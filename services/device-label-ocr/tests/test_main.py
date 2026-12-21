@@ -98,3 +98,46 @@ def test_requires_bearer_token(monkeypatch) -> None:
         )
 
     assert response.status_code == 401
+
+
+def test_reads_the_token_from_a_secret_file(monkeypatch, tmp_path) -> None:
+    secret = tmp_path / "ocr_token"
+    secret.write_text("file-token\n", encoding="utf-8")
+    monkeypatch.setenv("OCR_PRELOAD", "false")
+    monkeypatch.delenv("OCR_SERVICE_TOKEN", raising=False)
+    monkeypatch.setenv("OCR_SERVICE_TOKEN_FILE", str(secret))
+    monkeypatch.setattr(
+        main.engines[0],
+        "recognize",
+        lambda contents: {"lines": [], "image": {"width": 10, "height": 10, "rotation": 0}},
+    )
+    with TestClient(main.app) as client:
+        wrong = client.post(
+            "/v1/ocr",
+            headers={"Authorization": "Bearer test-token"},
+            files={"image": ("label.png", image_bytes(), "image/png")},
+        )
+        right = client.post(
+            "/v1/ocr",
+            headers={"Authorization": "Bearer file-token"},
+            files={"image": ("label.png", image_bytes(), "image/png")},
+        )
+
+    assert wrong.status_code == 401
+    assert right.status_code == 200
+
+
+def test_refuses_to_start_with_two_token_sources(monkeypatch, tmp_path) -> None:
+    secret = tmp_path / "ocr_token"
+    secret.write_text("file-token", encoding="utf-8")
+    monkeypatch.setenv("OCR_PRELOAD", "false")
+    monkeypatch.setenv("OCR_SERVICE_TOKEN", "test-token")
+    monkeypatch.setenv("OCR_SERVICE_TOKEN_FILE", str(secret))
+
+    try:
+        with TestClient(main.app):
+            pass
+    except RuntimeError as error:
+        assert "not both" in str(error)
+    else:
+        raise AssertionError("the service started with two token sources")

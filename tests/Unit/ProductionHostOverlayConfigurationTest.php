@@ -173,4 +173,48 @@ class ProductionHostOverlayConfigurationTest extends TestCase
             $runbook,
         );
     }
+
+    public function test_ocr_overlay_is_self_contained_isolated_and_secret_backed(): void
+    {
+        $compose = str_replace("\r\n", "\n", file_get_contents($this->basePath.'/docker-compose.production.ocr.yml'));
+        $entrypoint = file_get_contents($this->basePath.'/docker/production/entrypoint.sh');
+        $validator = file_get_contents($this->basePath.'/scripts/production/validate-config.sh');
+        $example = str_replace("\r\n", "\n", file_get_contents($this->basePath.'/docker/production.env.example'));
+
+        // One digest-pinned image with its models; nothing built or published on the host.
+        $this->assertStringContainsString(
+            'image: ${SNIPEIT_OCR_IMAGE:?Set the OCR image repository}@${SNIPEIT_OCR_IMAGE_DIGEST:?Set the immutable OCR image sha256 digest}',
+            $compose,
+        );
+        $this->assertStringNotContainsString('build:', $compose);
+        $this->assertStringNotContainsString('ports:', $compose);
+        $this->assertStringNotContainsString('volumes:', $compose);
+
+        // Internal network shared only with the app; hardened like the dev service.
+        $this->assertMatchesRegularExpression('/^  ocr:\n    internal: true$/m', $compose);
+        $this->assertMatchesRegularExpression('/^  device-label-ocr:\n(?:    .*\n|      .*\n|        .*\n)*?    networks:\n      - ocr\n    profiles:/m', $compose);
+        $this->assertStringContainsString("      - production\n      - ocr\n", $compose);
+        foreach (['read_only: true', 'cap_drop:', '- ALL', 'no-new-privileges:true', 'restart: unless-stopped', 'healthcheck:', 'mem_limit:', 'cpus:'] as $setting) {
+            $this->assertStringContainsString($setting, $compose);
+        }
+
+        // The token travels only as a secret file; photo sharing stays off; OCR defaults off.
+        $this->assertStringContainsString('DEVICE_LABEL_OCR_TOKEN_FILE: /run/secrets/device_label_ocr_token', $compose);
+        $this->assertStringContainsString('OCR_SERVICE_TOKEN_FILE: /run/secrets/device_label_ocr_token', $compose);
+        $this->assertStringNotContainsString('DEVICE_LABEL_OCR_TOKEN:', $compose);
+        $this->assertStringNotContainsString('OCR_SERVICE_TOKEN:', $compose);
+        $this->assertStringContainsString('DEVICE_LABEL_OCR_SHARE_PHOTOS: "false"', $compose);
+        $this->assertStringContainsString('DEVICE_LABEL_OCR_ENABLED: ${DEVICE_LABEL_OCR_ENABLED:-false}', $compose);
+        $this->assertStringContainsString('file: ${DEVICE_LABEL_OCR_TOKEN_FILE:?', $compose);
+
+        $this->assertStringContainsString('file_env DEVICE_LABEL_OCR_TOKEN false', $entrypoint);
+        $this->assertStringContainsString('require_env DEVICE_LABEL_OCR_TOKEN', $entrypoint);
+        $this->assertStringContainsString('--ocr', $validator);
+        $this->assertStringContainsString('docker-compose.production.ocr.yml', $validator);
+        $this->assertStringContainsString("stat -c '%u'", $validator);
+        $this->assertStringContainsString('SNIPEIT_OCR_IMAGE_DIGEST', $validator);
+        $this->assertMatchesRegularExpression('/^SNIPEIT_OCR_IMAGE_DIGEST=sha256:0{64}$/m', $example);
+        $this->assertMatchesRegularExpression('/^DEVICE_LABEL_OCR_ENABLED=false$/m', $example);
+        $this->assertMatchesRegularExpression('/^DEVICE_LABEL_OCR_TOKEN_FILE=\/srv\/snipeit\/secrets\/device_label_ocr_token$/m', $example);
+    }
 }

@@ -18,10 +18,22 @@ engines = [PaddleOcrEngine() for _ in range(CONCURRENCY)]
 available_engines: asyncio.Queue[PaddleOcrEngine] = asyncio.Queue()
 
 
+def service_token() -> str:
+    """The bearer token: OCR_SERVICE_TOKEN, or the file OCR_SERVICE_TOKEN_FILE names (a Docker secret)."""
+    value = os.getenv("OCR_SERVICE_TOKEN", "").strip()
+    path = os.getenv("OCR_SERVICE_TOKEN_FILE", "").strip()
+    if value and path:
+        raise RuntimeError("Set only OCR_SERVICE_TOKEN or OCR_SERVICE_TOKEN_FILE, not both")
+    if path:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().strip()
+    return value
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    if not os.getenv("OCR_SERVICE_TOKEN", "").strip():
-        raise RuntimeError("OCR_SERVICE_TOKEN is required")
+    if not service_token():
+        raise RuntimeError("OCR_SERVICE_TOKEN or OCR_SERVICE_TOKEN_FILE is required")
 
     should_preload = os.getenv("OCR_PRELOAD", "true").lower() in {
         "1",
@@ -49,7 +61,10 @@ app = FastAPI(
 
 
 def authorize(authorization: str | None = Header(default=None)) -> None:
-    expected = os.getenv("OCR_SERVICE_TOKEN", "").strip()
+    try:
+        expected = service_token()
+    except (OSError, RuntimeError):
+        expected = ""
     if not expected:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

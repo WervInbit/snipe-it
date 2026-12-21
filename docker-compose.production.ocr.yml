@@ -1,0 +1,70 @@
+# Optional device-label OCR for the production profile. Add it after the other
+# files: -f docker-compose.production.yml ... -f docker-compose.production.ocr.yml
+#
+# Self-contained so it can move to another host unchanged: the image carries its
+# models, the service has no published port and no route out (internal network
+# shared only with the app), and the only host input is the token secret file.
+# Turning OCR off is DEVICE_LABEL_OCR_ENABLED=false and recreating app; no
+# database change is involved.
+
+services:
+  app:
+    environment:
+      DEVICE_LABEL_OCR_ENABLED: ${DEVICE_LABEL_OCR_ENABLED:-false}
+      DEVICE_LABEL_OCR_SHARE_PHOTOS: "false"
+      DEVICE_LABEL_OCR_URL: http://device-label-ocr:8000
+      DEVICE_LABEL_OCR_TOKEN_FILE: /run/secrets/device_label_ocr_token
+      DEVICE_LABEL_OCR_TIMEOUT: ${DEVICE_LABEL_OCR_TIMEOUT:-45}
+      DEVICE_LABEL_OCR_CONNECT_TIMEOUT: ${DEVICE_LABEL_OCR_CONNECT_TIMEOUT:-2}
+      DEVICE_LABEL_OCR_RATE_LIMIT: ${DEVICE_LABEL_OCR_RATE_LIMIT:-10}
+    secrets:
+      - device_label_ocr_token
+    networks:
+      - production
+      - ocr
+
+  device-label-ocr:
+    image: ${SNIPEIT_OCR_IMAGE:?Set the OCR image repository}@${SNIPEIT_OCR_IMAGE_DIGEST:?Set the immutable OCR image sha256 digest}
+    environment:
+      OCR_SERVICE_TOKEN_FILE: /run/secrets/device_label_ocr_token
+      OCR_LANGUAGE: ${DEVICE_LABEL_OCR_LANGUAGE:-en}
+      OCR_CPU_THREADS: ${DEVICE_LABEL_OCR_CPU_THREADS:-4}
+      OCR_CONCURRENCY: ${DEVICE_LABEL_OCR_CONCURRENCY:-2}
+      OCR_PRELOAD: "true"
+    # Compose mounts file secrets with their host owner and mode, and the service
+    # runs as UID 10001: the host file must be owned by 10001 with mode 0400.
+    # The app reads it as root during startup, so both services share one file.
+    secrets:
+      - device_label_ocr_token
+    cpus: ${DEVICE_LABEL_OCR_CPUS:-4}
+    mem_limit: ${DEVICE_LABEL_OCR_MEMORY:-4g}
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    pids_limit: 256
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks:
+      - ocr
+    profiles:
+      - production
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,sys,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)); sys.exit(0 if d.get('model_loaded') else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+
+networks:
+  # No external route: only the app and the OCR service are attached.
+  ocr:
+    internal: true
+
+secrets:
+  device_label_ocr_token:
+    file: ${DEVICE_LABEL_OCR_TOKEN_FILE:?Set DEVICE_LABEL_OCR_TOKEN_FILE to a host secret file}

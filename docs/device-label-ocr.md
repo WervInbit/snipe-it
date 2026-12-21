@@ -262,6 +262,9 @@ Use the development environment first and confirm all of the following:
 - two operators can scan at the same time without errors;
 - ordinary scans leave no photo or OCR text in persistent storage or logs.
 
+For production, use the self-contained overlay described in
+[Production container deployment](production-deployment.md#device-label-ocr-service).
+
 Production should remain disabled until this checklist passes and the active
 production release has completed. Enabling later is a configuration and
 service deployment change; this feature requires no database migration.

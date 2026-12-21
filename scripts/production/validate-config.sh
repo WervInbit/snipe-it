@@ -10,6 +10,7 @@ Options:
   --managed-dependencies  Include the repository-managed MariaDB/Redis overlay.
   --edge                 Include the repository-managed public TLS edge overlay.
   --local-registry       Include the loopback-only offline-transfer registry.
+  --ocr                  Include the self-contained device-label OCR service.
   --help                 Show this help text.
 
 The command is read-only. It validates references and resolves the selected
@@ -30,6 +31,7 @@ shift
 managed_dependencies=false
 managed_edge=false
 local_registry=false
+ocr=false
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -41,6 +43,9 @@ while [ "$#" -gt 0 ]; do
             ;;
         --local-registry)
             local_registry=true
+            ;;
+        --ocr)
+            ocr=true
             ;;
         --help)
             usage
@@ -195,14 +200,13 @@ else
 fi
 
 compose_version="$("${compose_command[@]}" version --short 2>/dev/null || true)"
-case "$compose_version" in
-    2.*|v2.*)
-        ;;
-    *)
-        echo 'Docker Compose v2 is required.' >&2
-        exit 1
-        ;;
-esac
+compose_major="${compose_version#v}"
+compose_major="${compose_major%%.*}"
+# Version 2 is the Go rewrite this profile needs; later majors (5.x on newer hosts) keep it.
+if [[ ! "$compose_major" =~ ^[0-9]+$ ]] || [ "$compose_major" -lt 2 ]; then
+    echo 'Docker Compose v2 is required.' >&2
+    exit 1
+fi
 
 compose=(
     "${compose_command[@]}"
@@ -221,6 +225,28 @@ if [ "$managed_edge" = true ]; then
     compose+=( -f "$repo_root/docker-compose.production.edge.yml" )
 fi
 
+if [ "$ocr" = true ]; then
+    require_env_reference SNIPEIT_OCR_IMAGE
+    require_env_reference SNIPEIT_OCR_IMAGE_DIGEST
+    ocr_digest="$(read_env_value SNIPEIT_OCR_IMAGE_DIGEST)"
+    if [[ ! "$ocr_digest" =~ ^sha256:[0-9a-f]{64}$ ]] || [[ "$ocr_digest" =~ ^sha256:0{64}$ ]]; then
+        echo 'Invalid or placeholder image digest: SNIPEIT_OCR_IMAGE_DIGEST' >&2
+        exit 1
+    fi
+    require_file_reference DEVICE_LABEL_OCR_TOKEN_FILE
+    ocr_token_file="$(read_env_value DEVICE_LABEL_OCR_TOKEN_FILE)"
+    # Compose keeps the host owner on file secrets; the OCR service runs as UID 10001.
+    if [ "$(stat -c '%u' "$ocr_token_file" 2>/dev/null || true)" != "10001" ]; then
+        echo 'DEVICE_LABEL_OCR_TOKEN_FILE must be owned by UID 10001 (the OCR service user), mode 0400.' >&2
+        exit 1
+    fi
+    if [ "$(stat -c '%s' "$ocr_token_file" 2>/dev/null || echo 0)" -lt 32 ]; then
+        echo 'DEVICE_LABEL_OCR_TOKEN_FILE must hold a long random token (at least 32 characters).' >&2
+        exit 1
+    fi
+    compose+=( -f "$repo_root/docker-compose.production.ocr.yml" )
+fi
+
 profiles=( --profile production )
 if [ "$local_registry" = true ]; then
     compose+=( -f "$repo_root/docker-compose.production.registry.yml" )
@@ -233,5 +259,6 @@ echo 'Production configuration is valid.'
 echo "Managed dependencies: $managed_dependencies"
 echo "Managed TLS edge: $managed_edge"
 echo "Loopback registry: $local_registry"
+echo "Device-label OCR: $ocr"
 echo 'Resolved services:'
 "${compose[@]}" "${profiles[@]}" config --services

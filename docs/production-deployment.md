@@ -246,6 +246,58 @@ physical output, orientation, QR scan, and job completion. A successful HTTP
 response proves only that CUPS accepted the job; it does not prove that the
 printer produced a usable label.
 
+## Device-label OCR service
+
+[Device-label OCR](device-label-ocr.md) runs as its own container from
+`docker-compose.production.ocr.yml`, added after the other Compose files. It is
+self-contained so it can move to another host unchanged:
+
+- the image carries its models and downloads nothing at runtime;
+- it has no published port and sits only on an internal `ocr` network that the
+  `app` service also joins, so it has no route to the LAN or the internet;
+- its only host input is the token secret file. Queue and scheduler don't use it.
+
+Build the image in release CI next to `app` and `web` (the build needs
+internet access for the models) and record its digest in
+`SNIPEIT_OCR_IMAGE` / `SNIPEIT_OCR_IMAGE_DIGEST`:
+
+```sh
+docker buildx build --load \
+  --file services/device-label-ocr/Dockerfile \
+  --tag "local/inbit-device-label-ocr:${candidate}" services/device-label-ocr
+```
+
+Create the token once per host. The app and the OCR service read the same
+file. The service runs as UID 10001 and Compose mounts file secrets with their
+host owner, so the file must belong to that UID with mode `0400`:
+
+```sh
+sudo sh -c 'umask 077; openssl rand -hex 32 > /srv/snipeit/secrets/device_label_ocr_token'
+sudo chown 10001:10001 /srv/snipeit/secrets/device_label_ocr_token
+sudo chmod 0400 /srv/snipeit/secrets/device_label_ocr_token
+```
+
+Validate with `--ocr`; it checks the image digest, the file owner and the
+token length. Start `device-label-ocr` before `app` and wait until it is
+healthy; the first start loads and warms the models (allow about three
+minutes). Set `DEVICE_LABEL_OCR_ENABLED=true` only after that:
+
+```sh
+"${production_compose[@]}" up -d --no-build device-label-ocr
+"${production_compose[@]}" ps device-label-ocr
+```
+
+`DEVICE_LABEL_OCR_CPUS`, `DEVICE_LABEL_OCR_MEMORY`,
+`DEVICE_LABEL_OCR_CPU_THREADS` and `DEVICE_LABEL_OCR_CONCURRENCY` size the
+service for the host; keep threads × concurrency within the CPU limit and leave
+room for the other services on the host.
+
+To switch OCR off, set `DEVICE_LABEL_OCR_ENABLED=false` and recreate `app`;
+the service may keep running or be stopped. OCR stores nothing in the database,
+so turning it on or off never touches existing data. To move it to another
+host, load the same image digest there, copy the token file with its owner and
+mode, and use the same overlay.
+
 ## Build, publish, and validate
 
 Build each target once in release CI from the reviewed commit, scan the images
