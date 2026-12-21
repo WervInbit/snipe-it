@@ -8,4 +8,6 @@ return [
     'timeout' => max(1, (int) env('DEVICE_LABEL_OCR_TIMEOUT', 45)),
     'connect_timeout' => max(1, (int) env('DEVICE_LABEL_OCR_CONNECT_TIMEOUT', 2)),
     'rate_limit' => max(1, (int) env('DEVICE_LABEL_OCR_RATE_LIMIT', 10)),
+    // Product codes read with less confidence are marked "hard to read".
+    'low_confidence' => min(1.0, max(0.0, (float) env('DEVICE_LABEL_OCR_LOW_CONFIDENCE', 0.95))),
 ];

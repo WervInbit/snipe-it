@@ -44,6 +44,15 @@ class DeviceLabelOcrTest extends TestCase
             ->assertSee('device-label-ocr.js');
     }
 
+    public function test_review_can_say_a_code_was_hard_to_read(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.create'))
+            ->assertOk()
+            ->assertSee(trans('device_label_ocr.low_confidence'), false)
+            ->assertSee(trans('device_label_ocr.similar_reading'), false);
+    }
+
     public function test_endpoint_requires_asset_create_permission(): void
     {
         Http::fake();
@@ -100,6 +109,70 @@ class DeviceLabelOcrTest extends TestCase
             ->assertJsonPath('serial_candidates.0.value', 'DEMO1234XY');
         $this->assertNotSame($primary->id, $response->json('product_candidates.0.matches.0.model_number_id'));
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-token'));
+    }
+
+    public function test_a_product_code_read_with_low_confidence_is_marked_hard_to_read(): void
+    {
+        ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.91, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('product_candidates.0.matches.0.code', 'DEMO9EA#ABH')
+            ->assertJsonPath('product_candidates.0.uncertain', 'low_confidence');
+    }
+
+    public function test_a_clearly_read_product_code_is_not_marked(): void
+    {
+        ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('product_candidates.0.value', 'DEMO9EA#ABH')
+            ->assertJsonMissingPath('product_candidates.0.uncertain');
+    }
+
+    public function test_the_hard_to_read_threshold_is_a_setting(): void
+    {
+        config()->set('device_label_ocr.low_confidence', 0.99);
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $this->scan()
+            ->assertOk()
+            ->assertJsonPath('product_candidates.0.uncertain', 'low_confidence');
+    }
+
+    public function test_one_code_read_two_ways_marks_both_readings(): void
+    {
+        ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.97, 'box' => []],
+            ['text' => 'Product ID: DEM09EA#ABH', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $response = $this->scan()->assertOk()->assertJsonCount(2, 'product_candidates');
+
+        $this->assertSame(['similar_reading', 'similar_reading'], array_column($response->json('product_candidates'), 'uncertain'));
+        $this->assertSame(['DEM09EA#ABH', 'DEMO9EA#ABH'], array_column($response->json('product_candidates'), 'value'));
+    }
+
+    public function test_different_codes_on_one_label_are_not_read_alike(): void
+    {
+        $this->fakeOcr([
+            ['text' => 'Product ID: DEMO9EA#ABH', 'confidence' => 0.98, 'box' => []],
+            ['text' => 'P/N: L12345-001', 'confidence' => 0.98, 'box' => []],
+        ]);
+
+        $response = $this->scan()->assertOk()->assertJsonCount(2, 'product_candidates');
+
+        $this->assertSame([], array_filter(array_column($response->json('product_candidates'), 'uncertain')));
     }
 
     public function test_etched_label_without_serial_wording_offers_a_possible_serial_and_the_product(): void

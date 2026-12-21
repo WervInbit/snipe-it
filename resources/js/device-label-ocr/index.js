@@ -61,12 +61,25 @@
             source(candidate) + '</label>';
     }
 
+    function doubtNotice(message) {
+        return '<div class="alert alert-warning device-label-ocr-doubt">' +
+            '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + escapeHtml(message) + '</div>';
+    }
+
+    // A code read with low confidence gets a notice under it.
+    function doubt(candidate) {
+        return candidate.uncertain === 'low_confidence' ? doubtNotice(labels.lowConfidence) : '';
+    }
+
     function renderProducts(candidates) {
-        var html = '';
+        // One code read two ways is said once, above both readings.
+        var html = candidates.some(function (candidate) { return candidate.uncertain === 'similar_reading'; }) ?
+            doubtNotice(labels.similarReading) : '';
         candidates.forEach(function (candidate, candidateIndex) {
             if (!candidate.matches.length) {
                 html += radio('device-label-ocr-product', candidateIndex + ':-1',
-                    '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, true, labels.notInCatalogue);
+                    '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, true, labels.notInCatalogue) +
+                    doubt(candidate);
                 return;
             }
 
@@ -76,6 +89,7 @@
                     '<strong>' + escapeHtml(match.display) + '</strong> <code>' + escapeHtml(candidate.value) + '</code> ',
                     candidate, false, note);
             });
+            html += doubt(candidate);
         });
         return section(labels.product, html);
     }

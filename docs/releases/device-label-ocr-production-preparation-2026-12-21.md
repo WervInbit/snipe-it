@@ -139,6 +139,10 @@ scanner; `true` brought it back.
   qualified image. A photo takes 1.5 to 3 s on PX13 instead of 0.4 s; two
   workers peak at about 3.1 GB, within the 4 GB limit; the model files are
   byte-identical to the rehearsed image.
+- The scan finds an existing catalogue product, says a code is not in the
+  catalogue, or reads nothing; it no longer links to adding a product (owner
+  decision). A product code read below `DEVICE_LABEL_OCR_LOW_CONFIDENCE`
+  (0.95), or in two forms one or two characters apart, is marked hard to read.
 
 ## Release runbook (deploy from PX13)
 
@@ -162,7 +166,8 @@ In the window, follow the documented upgrade steps with these choices:
 - steps 6 and 7: recreate `web` with `app`, and the edge, as documented.
 
 Right after cutover, test OCR on a phone with real labels: product match,
-serial offer, and the "not in the catalogue" message for a code that isn't.
+serial offer, the "not in the catalogue" message for a code that isn't, and
+the hard-to-read mark on a deliberately blurred photo.
 
 Rollback: keep the database, select the previous app and web digests, start
 them with the previous Compose files, stop `device-label-ocr`, recreate `web`

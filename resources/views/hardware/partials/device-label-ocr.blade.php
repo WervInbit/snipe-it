@@ -131,6 +131,8 @@
     'possibleSerial' => trans('device_label_ocr.possible_serial'),
     'nothingRecognised' => trans('device_label_ocr.nothing_recognised'),
     'productUnknown' => trans('device_label_ocr.product_unknown'),
+    'lowConfidence' => trans('device_label_ocr.low_confidence'),
+    'similarReading' => trans('device_label_ocr.similar_reading'),
     'source' => trans('device_label_ocr.source'),
     'confidence' => trans('device_label_ocr.confidence'),
     'noLines' => trans('device_label_ocr.no_lines'),
@@ -158,6 +160,7 @@
         .device-label-ocr-candidate input { margin-right: 8px; }
         .device-label-ocr-candidate .label { display: inline-block; white-space: normal; text-align: left; line-height: 1.4; }
         .device-label-ocr-source { display: block; margin: 4px 0 0 24px; overflow-wrap: anywhere; }
+        .device-label-ocr-doubt { margin: 6px 0; padding: 6px 10px; }
         .device-label-ocr-section { margin-bottom: 20px; }
         .device-label-ocr-section h5 { font-weight: 700; }
         #device-label-ocr-reopen { margin-left: 6px; }

@@ -62,10 +62,42 @@ class DeviceLabelCatalogueMatcher
             ];
         }
 
-        return collect($candidates)
+        return collect($this->markDoubtful(array_values($candidates)))
             ->sortByDesc('confidence')
             ->values()
             ->all();
+    }
+
+    /**
+     * Mark codes the operator should compare with the photo. Recognition
+     * confidence alone misses most misread characters, but a misread code
+     * usually turns up next to the right one: two readings one or two
+     * characters apart are the same code read two ways.
+     */
+    private function markDoubtful(array $candidates): array
+    {
+        $threshold = (float) config('device_label_ocr.low_confidence', 0.95);
+        $codes = array_map(fn (array $candidate): string => $this->normalize($candidate['value']), $candidates);
+
+        foreach ($candidates as $index => $candidate) {
+            foreach ($codes as $otherIndex => $other) {
+                if ($otherIndex !== $index && $this->readAlike($codes[$index], $other)) {
+                    $candidates[$index]['uncertain'] = 'similar_reading';
+
+                    continue 2;
+                }
+            }
+            if ($candidate['confidence'] < $threshold) {
+                $candidates[$index]['uncertain'] = 'low_confidence';
+            }
+        }
+
+        return $candidates;
+    }
+
+    private function readAlike(string $code, string $other): bool
+    {
+        return min(strlen($code), strlen($other)) >= 5 && levenshtein($code, $other) <= 2;
     }
 
     private function findEvidence(array $lines, string $normalizedCode): ?array

@@ -62,6 +62,19 @@ When a product code was read but isn't in the catalogue, it names the code and
 chooses no product. The scan only finds products that are already in the
 catalogue; adding a product is its own flow and isn't offered from the scan.
 
+A product code the photo didn't show clearly is marked **hard to read**, with
+the advice to compare it with the photo or take a sharper one. This happens in
+two cases. The code was read with less than `DEVICE_LABEL_OCR_LOW_CONFIDENCE`
+(default 0.95), or it was read in two forms one or two characters apart, which
+is the same code read two ways (one notice above both readings).
+Recognition confidence alone is a weak signal: on blurred, dark, compressed
+and smudged copies of the reference label, one-character misreads still
+scored 0.94-0.99. The second rule catches most of them, because the right
+reading usually turns up as well. On those copies and the turned and tilted
+set, 5 of 6 misread codes were marked and none of 12 clean controls were; the
+miss was a smudge over the code, which shows in the photo. Tune the threshold
+on real photos.
+
 Applying a model waits for its custom fields before filling mobile identifiers.
 If the fields fail to arrive, review the warning and fill missing values
 manually. A newer photo supersedes earlier OCR responses. Review the
@@ -248,6 +261,7 @@ DEVICE_LABEL_OCR_TOKEN=
 DEVICE_LABEL_OCR_TIMEOUT=45
 DEVICE_LABEL_OCR_CONNECT_TIMEOUT=2
 DEVICE_LABEL_OCR_RATE_LIMIT=10
+DEVICE_LABEL_OCR_LOW_CONFIDENCE=0.95
 DEVICE_LABEL_OCR_DETECTION_MODEL=PP-OCRv6_small_det
 DEVICE_LABEL_OCR_RECOGNITION_MODEL=PP-OCRv6_medium_rec
 DEVICE_LABEL_OCR_DOC_ORIENTATION_MODEL=PP-LCNet_x1_0_doc_ori
@@ -292,6 +306,7 @@ Use the development environment first and confirm all of the following:
 - "Show last label" reopens the last review;
 - a known product code selects the exact model-number variant;
 - an unknown product remains visible but cannot select a catalogue item;
+- a blurred or badly lit product code is marked hard to read;
 - a duplicate catalogue code requires an explicit model choice;
 - serial, IMEI and EID values match the photograph character for character;
 - an IMEI that fails its checksum is shown but cannot be applied;
