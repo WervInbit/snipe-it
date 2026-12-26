@@ -13,8 +13,10 @@ opens finished checks again after a part swap, and the owner rejected that.
 What was done stays done. A new part gets its own new step, at the point where the
 device is now, so nobody has to go back to an earlier workflow.
 
-The name is not chosen yet. The owner rejected "Nacontrole"; "Component Check" is
-proposed and used below.
+On screen the step is called "Post-Swap Component Check", followed by the part. The
+owner named this and "Post-Repair" on 2026-12-26; this one also fits an upgrade,
+where nothing was broken. "Nacontrole" and "Component Check" were rejected. When
+only a specification changed, the line under the name says what changed.
 
 ## The Flow
 
@@ -37,7 +39,7 @@ The list right after a battery was swapped:
 | 2 Windows installeren en updaten | done |
 | 3 Standard Diagnostics | done |
 | 4 Cleaning | done |
-| Component Check: Batterij | when it was replaced, and Start |
+| Post-Swap Component Check: Batterij | when it was replaced, and Start |
 | 5 Pre-Sale Check | waits for the follow-up check |
 | 6 Shipping Laptop | waits for Pre-Sale Check |
 
