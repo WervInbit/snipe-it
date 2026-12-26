@@ -56,8 +56,9 @@ Before V1 production release, repeat the populated upgrade and rollback rehearsa
 extension. It adds editable profile dependencies, a repeat policy, and run
 snapshots for prerequisites, authorized overrides, and legacy profile display
 order. Existing profiles receive the safe `override_required` repeat policy but
-no inferred dependencies. The display-order snapshot preserves validation of
-older readiness hashes after presentation-only profile reordering.
+no inferred dependencies. The display-order snapshot was kept to validate older
+readiness hashes; since 2026-12-26 those hashes no longer decide (see
+[Which Finished Checks Still Count](#which-finished-checks-still-count)).
 
 After applying it, review every active profile in Workflow Profiles and connect
 the intended graph deliberately. Every dependency requires all Required items
@@ -96,3 +97,41 @@ component change invalidates an already open dialog and returns a conflict so
 the operator must review the current state. A clean protected transition still
 requires confirmation, but only transitions with issues require the override
 ability and reason.
+
+## Which Finished Checks Still Count
+
+Until 2026-12-26 a run counted only while a hash of the whole workflow and every
+part of the device stayed the same, so one changed word or one swapped part
+cancelled all of its checks. Each check is now judged by itself
+(`WorkflowCheckValidity`). A finished check is open again only when:
+
+- a part that belongs to its step was taken out or put in since. Putting the
+  same part back makes the old answer count again. After a part was taken out and
+  not replaced, its check stays open, and what is then answered counts;
+- the specification it was checked against became another value. Filling in one
+  that was empty cancels nothing;
+- the asset got another model number. Then the workflow needs a new run.
+
+Wording, help text, step order, labels, catalogue edits and the condition of a
+part cancel nothing. A step added to the workflow is added as an open check to
+the current run, and only that step has to be done. An older run that was
+replaced by a newer one stays as it was recorded. Devices that left (sold,
+taken apart, destroyed) keep their finished work and are not asked for later
+steps, until they come back.
+
+Reopened checks are done again in the same run. That needs no new run and no
+supervisor; the run gets a new finish time when they are done, and the old answer
+stays in the audit trail.
+
+`2026_12_26_120000_remember_components_per_workflow_answer.php` is additive. It
+adds the nullable `component_snapshot` to `workflow_results`, and
+`component_snapshot` and `expected_value` to `workflow_legacy_attestations`. New
+answers store there which parts made the device differ from its original state.
+Answers from before the migration have no such list; for those the recorded part
+movements since the answer decide, so checks finished before the upgrade still
+count. The migration also clears `assets.workflow_readiness_checked_at`: run
+`php artisan workflow:refresh-readiness-cache` after it.
+
+Runs still store the old hash, so the previous release can run on the migrated
+database. It judges by its own, stricter rule and has no scheduled refresh: run
+the same command once after going back.

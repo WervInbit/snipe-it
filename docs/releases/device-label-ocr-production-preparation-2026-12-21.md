@@ -13,40 +13,68 @@ commit that only changes documentation still changes the app and web digests:
 build the release from the final pushed commit and repeat the image checks
 below for it. Never build production from a worktree.
 
-One code change followed the rehearsal: the OCR service now merges three
-detection passes and levels tilted photos, and the extractor reads more
-serial and product forms (see "Changes made during preparation"). It changes
-no migration and no upgrade or rollback step; it adds
-`DEVICE_LABEL_OCR_DETECTION_PASSES`, which defaults to 3. Rebuild the OCR image
-from the final commit and repeat the OCR checks for it.
+Two sets of code changes followed the rehearsal:
+
+- The OCR service now merges three detection passes and levels tilted photos,
+  and the extractor reads more serial and product forms (see "Changes made
+  during preparation"). This changes no migration and no upgrade or rollback
+  step; it adds `DEVICE_LABEL_OCR_DETECTION_PASSES`, which defaults to 3. Rebuild
+  the OCR image from the final commit and repeat the OCR checks for it.
+- Six fixes from the whole-project review (2026-12-26) add a second migration, a
+  scheduled command, a rebuild step after the migration and one step after a
+  rollback. Those parts were rehearsed separately; see
+  [Second rehearsal](#second-rehearsal-the-workflow-fixes-2026-12-26).
 
 The release adds:
 
 - device-label OCR on the new-asset page: product and serial candidates from a
-  label photo, an unlabelled "possible serial", and a "not recognised / add
-  this product" banner with a link for users who may edit products;
+  label photo, an unlabelled "possible serial", and a message when a code is not
+  in the catalogue;
 - serial and asset-tag search;
 - label-printer settings in Admin, stored in the new nullable
   `settings.label_printers` column. Until someone saves that page, printers
   keep coming from the environment as they do now;
 - the OCR service as its own container
   (`docker-compose.production.ocr.yml`); see
-  [Device-label OCR service](../production-deployment.md#device-label-ocr-service).
+  [Device-label OCR service](../production-deployment.md#device-label-ocr-service);
+- the workflow fixes: finished checks stay finished when a step is edited or
+  another part is swapped, and a check only shows as done when it is stored; see
+  [Which Finished Checks Still Count](../workflow-migration-upgrade.md#which-finished-checks-still-count).
 
 ## Data retention
 
-- Exactly one migration: `2026_10_06_120000_add_label_printers_to_settings`
-  adds one nullable column. Its `down` only drops that column.
+- Exactly two migrations, both additive:
+  - `2026_10_06_120000_add_label_printers_to_settings` adds one nullable column.
+  - `2026_12_26_120000_remember_components_per_workflow_answer` adds three
+    nullable columns to `workflow_results` and `workflow_legacy_attestations`, and
+    empties `assets.workflow_readiness_checked_at`, the time the stored list state
+    was last worked out. The rebuild after the migration fills it again. No check,
+    run, note, photo or other device data is touched.
+
+  Their `down` only drops the added columns.
 - No seeder runs in this release. Never run a plain `db:seed` (it runs
   `ProductionFoundationSeeder`). Skip `ProductionPermissionGroupSeeder` this
   time: the release adds no permissions, and the seeder can restore a grant
   that was deliberately denied on a foundation group.
-- Fingerprint the database before and after the migration with
-  `scripts/production/data-snapshot.sh` (row count and `CHECKSUM TABLE` per
-  table, read-only). The only expected difference is one new row in
-  `migrations`.
+- Fingerprint the database before and after the migrations with
+  `scripts/production/data-snapshot.sh` (row count and checksum per table,
+  read-only). Give it the columns the release adds or empties, both times, so
+  every other column is still compared:
+
+  ```sh
+  columns="assets.workflow_readiness_checked_at settings.label_printers \
+    workflow_results.component_snapshot \
+    workflow_legacy_attestations.component_snapshot \
+    workflow_legacy_attestations.expected_value"
+  bash scripts/production/data-snapshot.sh DB_CONTAINER $columns > before.tsv
+  bash scripts/production/data-snapshot.sh DB_CONTAINER $columns > after.tsv
+  diff before.tsv after.tsv
+  ```
+
+  The only expected difference is two new rows in `migrations`. Take the after
+  fingerprint before the rebuild, which writes the stored list state.
 - Rollback keeps the migrated database: the current production code reads and
-  saves settings with the extra column present. Do not run
+  saves settings and checks with the extra columns present. Do not run
   `migrate:rollback`.
 
 ## PX13 rehearsal
@@ -99,6 +127,33 @@ forward again needed no database step and gave the same scan result.
 
 OCR switch: `DEVICE_LABEL_OCR_ENABLED=false` plus recreating `app` removed the
 scanner; `true` brought it back.
+
+## Second rehearsal: the workflow fixes (2026-12-26)
+
+Only the parts that changed: the migrations, working on in the same data, and
+the way back. The old version ran from the rebuilt production image of
+`e614545d1b`, the new one from the uncommitted working tree in the development
+image, both on a throwaway MariaDB 11.4.7 with a copy of the test data in
+production's schema. Images of the new version were not built.
+
+1. Old version: 486 migrations ran, none pending. One device was tested
+   completely and one halfway through the screens.
+2. `migrate --force`: both migrations in under 10 ms together on this small copy.
+   The fingerprint with the five columns left out differed in `migrations` only,
+   101 tables compared. It did notice one changed character in one note.
+3. After `workflow:refresh-readiness-cache` the device finished in the old
+   version was ready in the new one, and the halfway run could be finished. A
+   third device was tested completely in the new version.
+4. Rollback: the old version on the migrated database. After running its own
+   `workflow:refresh-readiness-cache`, all devices finished in either version were
+   ready. Pages opened, an answer could be changed, and a fourth device was tested
+   completely.
+5. Forward again: nothing to migrate. After the rebuild every finished device was
+   ready and the stored part lists were still there.
+
+The complete PHP suite passes on in-memory SQLite and on MariaDB 11.4.7 (2,477
+tests; on SQLite the 2 MariaDB-only tests are skipped). The three browser tests
+pass when `APP_URL=http://127.0.0.1:8000` is set for the command.
 
 ## Changes made during preparation
 
@@ -156,24 +211,27 @@ Before the maintenance window:
    `0400`), add the OCR settings to the production environment with
    `DEVICE_LABEL_OCR_ENABLED=true`, and select the new digests.
 3. Run `validate-config.sh` with the deployment's options plus `--ocr`.
-4. Run `migrate:status` against production with the current release: only the
-   migration named above may be pending.
+4. Run `migrate:status` against production with the new image: only the two
+   migrations named above may be pending.
 
 In the window, follow the documented upgrade steps with these choices:
 
 - step 3: also take the before fingerprint with `data-snapshot.sh`;
 - step 5: `migrate --force` only, no seeder; take the after fingerprint and
-  compare;
+  compare; then run `workflow:refresh-readiness-cache` as documented there;
 - before step 6: start `device-label-ocr` and wait until it is healthy;
 - steps 6 and 7: recreate `web` with `app`, and the edge, as documented.
 
 Right after cutover, test OCR on a phone with real labels: product match,
 serial offer, the "not in the catalogue" message for a code that isn't, and
-the hard-to-read mark on a deliberately blurred photo.
+the hard-to-read mark on a deliberately blurred photo. Also answer one check of
+a real workflow on the phone, and look at the device list: finished devices show
+`OK`, and none stays on `Wordt bijgewerkt` for more than a few minutes.
 
 Rollback: keep the database, select the previous app and web digests, start
 them with the previous Compose files, stop `device-label-ocr`, recreate `web`
-and the edge.
+and the edge. Then run `workflow:refresh-readiness-cache` once with the previous
+image: that version has no scheduled refresh.
 
 ## Known limitations and open items
 
@@ -186,6 +244,10 @@ and the edge.
   labels of the fleet's makes at work, also tilted, before relying on it.
 - The OCR service now needs more time and memory per photo (see above). Check
   the production host's headroom with its other services before the release.
+- The browser check in GitHub (`tests-browser.yml`) will stop before its first
+  test: `php artisan dusk --env=example` reads `.env.example`, which has
+  `APP_URL=null`. The same command fails that way on PX13. Setting `APP_URL` in the
+  job's `env` solves it; the workflow file has not been changed.
 - At work: CPU and memory headroom on the production host with its other
   services (to size the OCR limits), production `migrate:status`, the CI build
   step, and phone acceptance.

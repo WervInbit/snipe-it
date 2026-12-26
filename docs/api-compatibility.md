@@ -62,14 +62,27 @@ Snipe-IT documentation.
   A missing verification timestamp fails closed even if an old boolean flag is
   true. Single-asset transformation computes current workflow state and labels
   its source `live`.
-- Workflow/catalogue/model/component edits invalidate affected cached
-  readiness. This keeps the paginated list fast without presenting a stale
-  green result as current evidence.
-- The cache-metadata migration deliberately invalidates pre-migration flags;
-  they are not labeled as newly verified. Deployment must run
-  `php artisan workflow:refresh-readiness-cache` during maintenance before
-  traffic returns. The command rebuilds active assets quietly, without adding
-  asset-history entries.
+- Edits that can change which checks count clear the cached readiness of the
+  affected assets: a required step added or removed, what a step or workflow
+  applies to, a part taken out or put in, another model number. Wording, step
+  order and the condition of a part do not. This keeps the paginated list fast
+  without presenting a stale green result as current evidence.
+- The scheduler rebuilds cleared assets every minute. Until then a row has
+  `test_workflow_status` `attention` with source `stale`; the list shows
+  `Updating` for it instead of a warning.
+- The cache-metadata migration and
+  `2026_12_26_120000_remember_components_per_workflow_answer` deliberately
+  invalidate pre-migration flags; they are not labeled as newly verified.
+  Deployment must run `php artisan workflow:refresh-readiness-cache` during
+  maintenance before traffic returns. The command rebuilds active assets
+  quietly, without adding asset-history entries. `--stale` limits it to cleared
+  assets and `--max-seconds` stops it in time; the scheduler uses both.
+- Saving one check (web route
+  `POST /hardware/{asset}/tests/{testRun}/results/{result}`, used by the
+  checklist) answers `saved: true` only when everything that was sent is stored.
+  A login that ran out answers `401` or `419` as JSON; an answer sent with
+  `entered_by` of someone else than the signed-in user answers `409`. A `200`
+  without `saved: true` is not a saved check.
 
 ## Imports, statuses, labels, and configuration
 

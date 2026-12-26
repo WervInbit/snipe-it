@@ -14,55 +14,29 @@ Work the owner has accepted. The sections below it are the older backlog.
 
 ### From the whole-project review (accepted 2026-12-26)
 
-The numbers are those of the review. Each problem was seen on a test copy, and
-release `e614545d1b` has the same code. Advice: number 3 first, because workflow
-steps are filled in on production.
+The numbers are those of the review. All six are fixed on this branch and tried
+through the screens on a test copy; release `e614545d1b` still has them until the
+next deployment. Still to do for all of them: try them on a real phone after that
+deployment.
 
-- [ ] **1. A check only turns green when it is really saved.** Once the login has
-  run out, a check still turns green and a note says "Opgeslagen", but nothing
-  is stored. When the connection drops, a check or photo disappears without a
-  message and a note still looks saved. Cause: `resources/js/tests-active.js`
-  accepts any page that comes back as a successful save, and
-  `app/Exceptions/Handler.php` answers an expired save with a redirect. Done
-  when a failed save says so, what was entered stays on the screen, and it can
-  be sent again after signing in. Two related cases from the same test: a
-  new-device form sent after the login ran out comes back empty, and two checks
-  tapped within a quarter of a second can leave a finished run on "In progress"
-  (`TestResultController::partialUpdate` has no lock).
-- [ ] **2. A part swap only reopens the checks of that part.** Now a swap cancels
-  every finished check of the device, and so does setting the new part to "Good"
-  afterwards. A refurbisher is then stuck, and a supervisor starts over with
-  every check empty. Cause: the fingerprint of a run in
-  `app/Services/WorkflowRunDefinitionService.php` holds every part and its
-  condition. Proposed rule, still to be confirmed by the owner: a battery swap
-  reopens only "Batterij", in the same run, so the refurbisher can finish it.
-  Most steps are already linked to a part. Another model number must keep asking
-  for new checks.
-- [ ] **3. Editing a step leaves finished checks alone.** Now one changed word
-  cancels the finished checks of every device tested with that workflow, sold
-  ones included, and the device list shows "Aandacht nodig" for every tested
-  device. Cause: the same fingerprint holds the name, help text, instructions
-  and order of each step, and `app/Services/WorkflowReadinessCacheInvalidator.php`
-  clears the stored state of all devices. A device gets it back only when a
-  check or run is saved on it, or when someone runs a command by hand. Done when
-  changing text or order cancels nothing, a new required step only asks for that
-  step, the list stays right by itself, and checks finished before the update
-  still count.
-- [ ] **4. The workflow list fits on narrow phones.** On screens up to 400 pixels
-  wide the list starts at the right edge, so the Start buttons are cut off or
-  not visible. Cause: the `.nav::after` rule in `resources/assets/less/app.less`
-  together with the list in
-  `resources/views/tests/partials/workflow-progression.blade.php`. Done when the
-  list and its buttons are fully visible at 360, 375, 390, 393 and 412 pixels.
-- [ ] **5. Each warning shows once.** `resources/views/notifications.blade.php`
-  has the warning block twice. Keep Snipe-IT's own block and remove the extra
-  one above it.
-- [ ] **6. The sale window closes after saving.** "Ready for Sale" and "Sold" are
-  saved, but the window stays open and the page shows the old status until it is
-  reloaded. Cause: `resources/views/hardware/view.blade.php` opens the address
-  the page is already on with `#details` added, and a browser does not reload
-  for that. Done when the window closes and the new status shows, with and
-  without a reason filled in.
+- [x] **1. A check only turns green when it is really saved.** When saving fails
+  the check says so, keeps what was entered, and sends it again after signing in
+  or when the connection is back. A new-device form sent after the login ran out
+  comes back filled in. Two quick taps no longer leave a finished run on "In
+  progress".
+- [x] **2. A part swap only reopens the checks of that part.** In the same run, so
+  a refurbisher finishes it without a supervisor. Setting a part to "Good" cancels
+  nothing. A part that is taken out and not replaced leaves its finished check
+  open. Another model number still asks for new checks.
+- [x] **3. Editing a step leaves finished checks alone.** Changing text or order
+  cancels nothing, a new required step only asks for that step, the device list
+  refreshes itself every minute, and checks finished before the update still
+  count.
+- [x] **4. The workflow list fits on narrow phones.** The list and its buttons are
+  fully visible at 360, 375, 390, 393 and 412 pixels.
+- [x] **5. Each warning shows once.**
+- [x] **6. The sale window closes after saving**, with and without a reason, and
+  the new status shows.
 
 ## Legacy Workflow Evidence - 2026-11-10
 

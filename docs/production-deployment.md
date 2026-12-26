@@ -517,7 +517,8 @@ installations retain their settings and administrators.
    use a separately named custom group when a deployment needs a narrower role.
 
    When the release includes
-   `2026_11_24_120000_add_workflow_readiness_cache_metadata`, rebuild the
+   `2026_11_24_120000_add_workflow_readiness_cache_metadata` or
+   `2026_12_26_120000_remember_components_per_workflow_answer`, rebuild the
    invalidated list cache before restoring traffic. This evaluates existing
    workflow evidence without adding asset-history entries:
 
@@ -651,6 +652,11 @@ driver with host/disk redundancy and monitoring. Named volumes on a single host
 are not a backup. The scheduler runs the application's weekly backup and daily
 cleanup commands, but operators must export backups off-host, encrypt them,
 monitor age/size/failure, and retain the APP key and Passport keys separately.
+
+Every minute the scheduler also refreshes the stored workflow state of devices
+that a workflow, catalogue or part change cleared, for at most 50 seconds at a
+time. Until then the device list shows `Updating` (`Wordt bijgewerkt`) for them.
+A list that stays on that means the scheduler is not running.
 
 The inherited uploaded-backup web restore is destructive and non-atomic. It is
 disabled by default through `ALLOW_BACKUP_RESTORE=false`, and the production

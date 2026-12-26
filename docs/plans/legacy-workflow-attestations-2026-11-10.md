@@ -24,8 +24,12 @@ results empty until a real workflow is run.
   acceptance time are always recorded automatically.
 - The visible state is `Legacy accepted - not executed in Snipe-IT`, never
   `passed`.
-- New/unselected/changed requirements stay pending. Per-item hashes prevent an
-  unrelated new item from invalidating prior evidence.
+- New and unselected requirements stay pending. Accepted evidence follows the
+  same rule as a finished check (2026-12-26): it stops counting only when a part
+  of its step was taken out or put in, the specification it was accepted for
+  became another one, or the model number changed. Wording and order cancel
+  nothing, and an unrelated new item never does. The per-item hash is still
+  stored as a record of the requirement, but no longer decides.
 - Real results are authoritative and permanently supersede matching evidence.
   A failure is never hidden, even if a run is later removed.
 - Revocation keeps actor, time, reason, original evidence, and audits.

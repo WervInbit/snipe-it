@@ -53,6 +53,7 @@ Reference: Laravel sessions are configured through `config/session.php` and supp
 - A client-side warning window should be added for usability, but it should not be the security boundary.
 - Do not disable or alter background AJAX/polling behavior without reporting it first and getting approval.
 - Any "stay signed in" action should be explicit user activity, not a silent recurring heartbeat.
+- Work that was not stored when the login ran out is kept and can be sent after signing in again (2026-12-26). Tapping or typing in a checklist does not extend the login; that would be a change to this plan.
 
 ### Device-label OCR
 

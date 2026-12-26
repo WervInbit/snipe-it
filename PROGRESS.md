@@ -1,5 +1,27 @@
 # Session Progress (2026-12-12)
 
+## Six Fixes From The Whole-Project Review (2026-12-26)
+
+- Fixed the six problems the owner picked; see the ticked items in `TODO.md` and
+  the 2026-12-26 section of `docs/fork-notes.md`. Local commits only, nothing is
+  pushed or deployed.
+- Rule used for a part swap: only the checks of that part open again, in the same
+  run. Announced to the owner before the work started, without an objection. A
+  part that was taken out and not replaced leaves its finished check open.
+- Tried through the screens on a throwaway copy with the browser at phone size:
+  part swap by a refurbisher, edited and added steps, a login that ran out in the
+  middle of a check, no connection, photos, quick taps, the sale window, and the
+  workflow list at 360 to 1920 pixels wide.
+- Tests: 2,477 on in-memory SQLite and on MariaDB 11.4.7, 21 Node tests and the
+  three browser tests. The browser test of the checklist failed before this work
+  as well: it waited for Bootstrap 5 class names, and the photo windows did not
+  close. Both are fixed.
+- Rehearsed the new migration, a rollback to production release `e614545d1b` and
+  going forward again on a copy; see the second rehearsal in
+  `docs/releases/device-label-ocr-production-preparation-2026-12-21.md`. The
+  release now has two migrations and a rebuild step.
+- Not tried: a real phone and production.
+
 ## Programmable Key Is Production Content (2026-12-26)
 
 - Owner: the programmable key is just a step that can be added to a workflow,

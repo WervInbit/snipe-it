@@ -4,6 +4,38 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-26
+
+Six fixes from the whole-project review. Not deployed yet.
+
+- Finished checks stay finished. Each check is judged by itself instead of by one
+  hash of the whole workflow: only a part of its own step that was taken out or
+  put in, a changed specification or another model number opens it again. A part
+  swap reopens the checks of that part in the same run, so a refurbisher finishes
+  them without a supervisor. A step added later is added to the current run as an
+  open check. See [Which Finished Checks Still Count](workflow-migration-upgrade.md#which-finished-checks-still-count).
+  This adds an additive migration.
+- The scheduler refreshes the stored workflow state that an edit cleared, every
+  minute. The device list shows `Updating` until then instead of a warning. Working
+  out one device takes about a quarter of the time it did.
+- The active checklist shows a check as done only when the server stored it. A
+  failed save says why, keeps the answer, note and photo on the screen, blocks
+  Done, and is sent again after signing in or when the connection is back. An
+  answer is not stored under the name of someone else who signed in meanwhile.
+  Answers and notes also survive a reload in the same tab. Two quick taps are
+  handled one after the other, so a finished run no longer stays In progress.
+- An enlarged photo on the checklist closes with its ×, and Cancel works in the
+  delete-photo window. Both buttons did nothing before.
+- A form that is sent after the login ran out comes back filled in after signing
+  in again, once, within 30 minutes. Files and passwords are not kept.
+- The workflow list and its buttons fit on phones from 360 pixels wide, the last
+  buttons are no longer covered by the floating one, and the Tests page is no
+  longer cut off on tablets and small laptops.
+- Each warning shows once.
+- The Ready for Sale and Sold window closes after saving and shows the new status.
+- `scripts/production/data-snapshot.sh` can leave out columns that a release
+  changes on purpose, so the rest of those tables is still compared.
+
 ### 2026-12-15
 
 - Added [direct development photo sharing](device-label-ocr.md#sharing-a-development-photo).
