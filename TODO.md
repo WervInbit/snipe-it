@@ -14,20 +14,24 @@ Work the owner has accepted. The sections below it are the older backlog.
 
 ### From the whole-project review (accepted 2026-12-26)
 
-The numbers are those of the review. All six are fixed on this branch and tried
-through the screens on a test copy; release `e614545d1b` still has them until the
-next deployment. Still to do for all of them: try them on a real phone after that
-deployment.
+The numbers are those of the review. All but number 2 are fixed on this branch and
+tried through the screens on a test copy; release `e614545d1b` still has them until
+the next deployment. Still to do for all of them: try them on a real phone after
+that deployment.
 
 - [x] **1. A check only turns green when it is really saved.** When saving fails
   the check says so, keeps what was entered, and sends it again after signing in
   or when the connection is back. A new-device form sent after the login ran out
   comes back filled in. Two quick taps no longer leave a finished run on "In
   progress".
-- [x] **2. A part swap only reopens the checks of that part.** In the same run, so
-  a refurbisher finishes it without a supervisor. Setting a part to "Good" cancels
-  nothing. A part that is taken out and not replaced leaves its finished check
-  open. Another model number still asks for new checks.
+- [ ] **2. A swapped part gets something new; finished checks stay done.** Built
+  first as "only the checks of that part open again, in the same run". The owner
+  rejected that on 2026-12-26: a finished check that is open again tells people the
+  device should never have moved on, and they have to go back. With six workflows
+  in a row one battery swap also takes the green from every later workflow. The
+  same happens when a required step is added or a specification changes. Agree on
+  the whole flow with the owner before building; do not release it as it is now.
+  What stays: setting a part to "Good" cancels nothing.
 - [x] **3. Editing a step leaves finished checks alone.** Changing text or order
   cancels nothing, a new required step only asks for that step, the device list
   refreshes itself every minute, and checks finished before the update still
