@@ -306,4 +306,92 @@ class PartialUpdateTestResultTest extends TestCase
         $result->refresh();
         $this->assertSame(TestResult::STATUS_PASS, $result->status);
     }
+
+    public function test_only_what_was_stored_is_called_saved(): void
+    {
+        [$asset, $run, $result, $user] = $this->makeRun();
+        $url = route('test-results.partial-update', [$asset, $run, $result]);
+
+        $this->actingAs($user)->postJson($url, ['status' => 'pass'])->assertOk()->assertJson(['saved' => true]);
+        $this->actingAs($user)->postJson($url, ['status' => 'maybe'])->assertOk()->assertJson(['saved' => false]);
+        $this->actingAs($user)->postJson($url)->assertOk()->assertJson(['saved' => false]);
+
+        $this->assertSame(TestResult::STATUS_PASS, $result->fresh()->status);
+    }
+
+    public function test_answers_of_someone_else_are_not_stored_under_my_name(): void
+    {
+        [$asset, $run, $result, $user] = $this->makeRun();
+        $url = route('test-results.partial-update', [$asset, $run, $result]);
+
+        $this->actingAs($user)
+            ->postJson($url, ['status' => 'pass', 'entered_by' => $user->id + 1])
+            ->assertStatus(409)
+            ->assertJson(['message' => trans('tests.entered_by_someone_else')]);
+        $this->assertSame(TestResult::STATUS_NVT, $result->fresh()->status);
+
+        $this->actingAs($user)
+            ->postJson($url, ['status' => 'pass', 'entered_by' => $user->id])
+            ->assertOk()
+            ->assertJson(['saved' => true]);
+    }
+
+    public function test_a_photo_that_is_sent_again_is_stored_once(): void
+    {
+        [$asset, $run, $result, $user] = $this->makeRun();
+        $url = route('test-results.partial-update', [$asset, $run, $result]);
+        $send = fn (string $key) => $this->actingAs($user)
+            ->post($url, ['photo' => UploadedFile::fake()->image('kras.jpg'), 'photo_key' => $key])
+            ->assertOk()
+            ->assertJson(['saved' => true])
+            ->json('photo.id');
+
+        $first = $send('first');
+        $this->assertSame($first, $send('first'));
+        $this->assertNotSame($first, $send('second'));
+
+        $this->assertSame(2, $result->photos()->count());
+        $this->assertCount(2, Storage::allFiles('private_uploads/workflow_evidence/results/'.$result->id));
+    }
+
+    public function test_removing_a_photo_that_is_already_gone_is_fine(): void
+    {
+        [$asset, $run, $result, $user] = $this->makeRun();
+
+        $this->actingAs($user)
+            ->postJson(route('test-results.partial-update', [$asset, $run, $result]), ['remove_photo_id' => 987])
+            ->assertOk()
+            ->assertJson(['saved' => true, 'removed_photo_id' => 987]);
+    }
+
+    public function test_a_photo_that_cannot_be_stored_comes_with_a_reason(): void
+    {
+        [$asset, $run, $result, $user] = $this->makeRun();
+        $url = route('test-results.partial-update', [$asset, $run, $result]);
+
+        $this->actingAs($user)
+            ->post($url, ['photo' => UploadedFile::fake()->create('kras.jpg', 10, 'image/jpeg')])
+            ->assertStatus(422)
+            ->assertJson(['message' => trans('tests.photo_refused')]);
+
+        foreach (range(1, 20) as $number) {
+            $result->photos()->create(['path' => 'private_uploads/workflow_evidence/results/'.$number.'.jpg']);
+        }
+
+        $this->actingAs($user)
+            ->post($url, ['photo' => UploadedFile::fake()->image('kras.jpg')])
+            ->assertStatus(422)
+            ->assertJson(['message' => trans('tests.photo_limit', ['count' => 20])]);
+        $this->assertSame(20, $result->photos()->count());
+    }
+
+    public function test_someone_who_is_signed_out_hears_so_and_nothing_is_stored(): void
+    {
+        [$asset, $run, $result] = $this->makeRun();
+
+        $this->postJson(route('test-results.partial-update', [$asset, $run, $result]), ['status' => 'pass'])
+            ->assertUnauthorized();
+
+        $this->assertSame(TestResult::STATUS_NVT, $result->fresh()->status);
+    }
 }

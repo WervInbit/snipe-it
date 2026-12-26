@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\SessionKeepaliveController;
+use App\Http\Controllers\Auth\SignedInAgainController;
 use App\Http\Controllers\CategoriesController;
 use App\Http\Controllers\CompaniesController;
 use App\Http\Controllers\DashboardController;
@@ -908,6 +909,11 @@ Route::group(['middleware' => 'web'], function () {
         'session/keepalive',
         [SessionKeepaliveController::class, 'store']
     )->name('session.keepalive')->middleware('auth');
+
+    Route::get(
+        'session/signed-in',
+        SignedInAgainController::class
+    )->name('session.signed-in')->middleware('auth');
 
     Route::get(
         'logout',

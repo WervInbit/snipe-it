@@ -19,9 +19,9 @@
          data-current-status="{{ $status }}"
          data-initial-status="{{ $status }}"
          data-is-required="{{ $isRequired ? '1' : '0' }}"
+         data-counts="{{ ($result['counts'] ?? $isRequired) ? '1' : '0' }}"
          data-status-pass-label="{{ $passLabel }}"
-         data-status-fail-label="{{ $failLabel }}"
-         data-status-nvt-label="{{ trans('tests.status_nvt') }}">
+         data-status-fail-label="{{ $failLabel }}">
     <div class="testing-card__body">
         <div class="testing-card__head">
             <div>
@@ -65,6 +65,7 @@
                 <i class="fas fa-xmark me-1" aria-hidden="true"></i>{{ $failLabel }}
             </button>
         </div>
+        <div class="testing-card__unsaved" data-unsaved role="status" hidden></div>
     </div>
 
     @if(!empty($result['instructions']))

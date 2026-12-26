@@ -1,5 +1,14 @@
 import * as bootstrap from 'bootstrap';
-import debounce from './utils/debounce';
+import createCheckSaver, {
+    CHANGED,
+    FAILED,
+    INVALID,
+    OFFLINE,
+    REFUSED,
+    SIGNED_OUT,
+} from './utils/check-saver.js';
+import { newKey, preparePhoto } from './utils/photos.js';
+import sendForm from './utils/send-form.js';
 
 if (!window.bootstrap) {
     window.bootstrap = bootstrap;
@@ -65,15 +74,6 @@ const bootTestsActiveUI = () => {
     window.TestsActiveUIBootstrapped = true;
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    const indicator = document.getElementById('saveIndicator');
-    const indicatorIcons = indicator
-        ? {
-              saving: indicator.querySelector('[data-state="saving"]'),
-              clean: indicator.querySelector('[data-state="clean"]'),
-              error: indicator.querySelector('[data-state="error"]'),
-          }
-        : {};
-    let pendingSaves = 0;
     let openDrawerId = null;
 
     const photoDeleteModalEl = document.getElementById('photoDeleteModal');
@@ -82,22 +82,9 @@ const bootTestsActiveUI = () => {
     const photoViewerModal = createModalController(photoViewerModalEl);
     const viewerImg = document.getElementById('viewerImg');
     const deleteConfirmBtn = document.getElementById('confirmPhotoDeleteBtn');
+    const deleteError = photoDeleteModalEl?.querySelector('[data-photo-delete-error]');
     let deleteContext = null;
 
-    const progressState = {
-        total: Number(config.progress?.total ?? 0),
-        completed: Number(config.progress?.completed ?? 0),
-        remaining: Number(config.progress?.remaining ?? 0),
-        failures: Number(config.progress?.failures ?? 0),
-        blockingFailures: Number(
-            config.progress?.blocking_failures ?? config.progress?.blockingFailures ?? config.progress?.failures ?? 0
-        ),
-    };
-
-    const progressBar = document.querySelector('[data-progress-bar]');
-    const progressCompletedEls = document.querySelectorAll('[data-progress-completed]');
-    const progressRemainingEls = document.querySelectorAll('[data-progress-remaining]');
-    const failuresSummaryEls = document.querySelectorAll('[data-progress-failures]');
     const completeBtn = document.getElementById('tests-complete-btn');
     const completeHelp = document.getElementById('tests-complete-help');
     const completeConfirmModalEl = document.getElementById('testsCompleteConfirmModal');
@@ -108,74 +95,76 @@ const bootTestsActiveUI = () => {
     const completeConfirmIncompleteBlock = completeConfirmModalEl?.querySelector('[data-tests-complete-incomplete-block]');
     const completeConfirmIncompleteList = completeConfirmModalEl?.querySelector('[data-tests-complete-incomplete]');
 
-    const noteMessageTemplate = config.messages?.noteSaved ?? '';
-    const photoEmptyTemplate = config.messages?.photoDrawerEmpty ?? '';
-    const removePhotoLabel = config.messages?.removePhoto ?? '';
-    const confirmPrompt = config.messages?.completeConfirmPrompt ?? '';
-    const confirmFailedLabel = config.messages?.completeConfirmFailed ?? '';
-    const confirmIncompleteLabel = config.messages?.completeConfirmIncomplete ?? '';
-    const completeRequiredFirst = config.messages?.completeRequiredFirst ?? '';
-    const completeWaitingForSaves = config.messages?.completeWaitingForSaves ?? '';
-    const completeReady = config.messages?.completeReady ?? '';
+    const messages = config.messages || {};
+    const confirmPrompt = messages.completeConfirmPrompt ?? '';
+    const confirmFailedLabel = messages.completeConfirmFailed ?? '';
+    const confirmIncompleteLabel = messages.completeConfirmIncomplete ?? '';
 
-    const noteDebouncers = new WeakMap();
+    const cards = Array.from(grid.querySelectorAll('[data-result-id]'));
+    const cardFor = (id) => cards.find((card) => card.dataset.resultId === id);
+    const noteFieldOf = (card) => card.querySelector('textarea[data-bind="note"]');
 
-    const buildUpdateUrl = (resultId) => {
-        if (!config.endpoints?.partialUpdate) return null;
-        return config.endpoints.partialUpdate.replace('RESULT_ID', resultId);
-    };
+    const sendUpdate = (resultId, fields, options = {}) => {
+        const formData = new FormData();
+        Object.entries(fields).forEach(([name, value]) => formData.set(name, value));
+        formData.set('entered_by', config.userId ?? '');
 
-    const setIndicator = (state) => {
-        if (!indicator) return;
-        Object.values(indicatorIcons).forEach((icon) => {
-            if (icon) icon.classList.add('d-none');
+        return sendForm(config.endpoints.partialUpdate.replace('RESULT_ID', resultId), formData, {
+            token: csrfToken,
+            ...options,
         });
-        if (!state) return;
-        const icon = indicatorIcons[state];
-        if (icon) {
-            icon.classList.remove('d-none');
-        }
     };
 
-    const beginSave = () => {
-        pendingSaves += 1;
-        setIndicator('saving');
-        refreshCompletionState();
-    };
-
-    const endSave = (ok = true) => {
-        pendingSaves = Math.max(0, pendingSaves - 1);
-        if (pendingSaves > 0) {
-            setIndicator('saving');
-            return;
-        }
-        setIndicator(ok ? 'clean' : 'error');
-        refreshCompletionState();
-    };
-
-    const submitFormData = async (resultId, formData) => {
-        const url = buildUpdateUrl(resultId);
-        if (!url) return { ok: false };
-
-        beginSave();
+    // Per person and per tab: a colleague on the same device must not send these.
+    const storeKey = `tests.unsaved.${config.userId}.${config.runId}`;
+    const readStore = () => {
         try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : undefined,
-                body: formData,
-                credentials: 'same-origin',
-            });
-
-            if (!response.ok) throw new Error('Request failed');
-            const data = await response.json().catch(() => ({}));
-            endSave(true);
-            return { ok: true, data };
-        } catch (error) {
-            console.error('Failed to update test result', error);
-            endSave(false);
-            return { ok: false, error };
+            return JSON.parse(window.sessionStorage.getItem(storeKey)) || {};
+        } catch {
+            return {};
         }
     };
+    const store = {
+        read: (id) => readStore()[id],
+        write: (id, value) => {
+            const all = readStore();
+            if (!value && !(id in all)) return;
+            if (value) {
+                all[id] = value;
+            } else {
+                delete all[id];
+            }
+            try {
+                window.sessionStorage.setItem(storeKey, JSON.stringify(all));
+            } catch {
+                // Without storage everything still stays on the page itself.
+            }
+        },
+    };
+
+    let preparingPhotos = 0;
+    const saver = createCheckSaver({
+        send: (id, job) => (job.photo
+            ? sendUpdate(id, { photo: job.photo.file, photo_key: job.photo.key }, { timeout: 120000 })
+            // Also goes through when the page is closed right after a tap.
+            : sendUpdate(id, job.fields, { keepalive: true })),
+        onChange: (id) => {
+            renderCard(cardFor(id));
+            renderUnsaved();
+            refreshCompletionState();
+        },
+        onSaved: (id, job, data) => {
+            const card = cardFor(id);
+            if (job.photo && data.photo) {
+                const gallery = card.querySelector('[data-photo-gallery]');
+                gallery?.appendChild(createPhotoThumb(data.photo));
+                setPhotoIndicator(card, ensurePhotoEmptyState(gallery));
+            } else if (job.fields && 'note' in job.fields) {
+                applyNoteSavedTimestamp(noteFieldOf(card));
+            }
+        },
+        store,
+    });
 
     const applyLayout = (enabled) => {
         if (!grid) return;
@@ -221,110 +210,164 @@ const bootTestsActiveUI = () => {
         writeLayoutPref(enabled);
     });
 
-    const updateFailureSummary = () => {
-        if (!failuresSummaryEls.length) return;
-        const template = failuresSummaryEls[0].dataset.template || ':failures';
-        const text = template.replace(':failures', progressState.failures);
-        failuresSummaryEls.forEach((el) => {
-            el.textContent = text;
-            el.classList.toggle('text-danger', progressState.failures > 0);
-        });
-    };
-
-    const refreshProgressUI = () => {
-        progressCompletedEls.forEach((el) => {
-            const template = el.dataset.template || ':completed / :total';
-            el.textContent = template
-                .replace(':completed', progressState.completed)
-                .replace(':total', progressState.total);
-        });
-        progressRemainingEls.forEach((el) => {
-            const template = el.dataset.template || ':remaining';
-            el.textContent = template.replace(':remaining', progressState.remaining);
-        });
-        if (progressBar) {
-            const width = progressState.total
-                ? Math.round((progressState.completed / Math.max(1, progressState.total)) * 100)
-                : 0;
-            progressBar.style.width = `${width}%`;
-            progressBar.setAttribute('aria-valuenow', progressState.completed);
-            progressBar.setAttribute('aria-valuemax', progressState.total);
-        }
-        refreshCompletionState();
-        updateFailureSummary();
-    };
-
     function refreshCompletionState() {
         if (!completeBtn) return;
-        const ready = progressState.remaining === 0 && pendingSaves === 0;
+        const states = cards.map((card) => saver.state(card.dataset.resultId));
+        const open = cards.some((card, index) => card.dataset.counts === '1' && states[index].saved.status === 'nvt');
+        let help = open ? messages.completeRequiredFirst : messages.completeReady;
+        if (states.some((state) => state.unsaved && state.reason !== null)) {
+            help = messages.completeUnsaved;
+        } else if (preparingPhotos > 0 || states.some((state) => state.unsaved)) {
+            help = messages.completeWaitingForSaves;
+        }
+        const ready = help === messages.completeReady;
         completeBtn.disabled = !ready;
         completeBtn.classList.toggle('disabled', !ready);
         if (completeHelp) {
-            completeHelp.textContent = pendingSaves > 0
-                ? completeWaitingForSaves
-                : (progressState.remaining > 0 ? completeRequiredFirst : completeReady);
+            completeHelp.textContent = help;
         }
     }
 
-    const updateProgressCounts = (oldStatus, newStatus, isRequired) => {
-        if (oldStatus === newStatus) return;
-        const isComplete = (status) => status === 'pass' || status === 'fail';
+    const renderCard = (card) => {
+        const state = saver.state(card.dataset.resultId);
+        const status = state.current.status;
+        const confirmed = state.isSaved('status');
 
-        if (isRequired) {
-            if (!isComplete(oldStatus) && isComplete(newStatus)) {
-                progressState.completed += 1;
-                progressState.remaining = Math.max(0, progressState.remaining - 1);
-            } else if (isComplete(oldStatus) && !isComplete(newStatus)) {
-                progressState.completed = Math.max(0, progressState.completed - 1);
-                progressState.remaining += 1;
-            }
+        // An answer only gets its colour once it is really saved.
+        [['pass', 'set-pass'], ['fail', 'set-fail']].forEach(([value, action]) => {
+            card.querySelector(`[data-action="${action}"]`)
+                ?.setAttribute('aria-pressed', status === value ? (confirmed ? 'true' : 'mixed') : 'false');
+        });
+        card.dataset.currentStatus = status;
+        card.classList.toggle('testing-card--completed', confirmed && status === 'pass');
+
+        const stuck = state.unsaved && state.reason !== null;
+        const problem = (stuck && messages.notSaved) || (state.lostPhotos > 0 && messages.photoLost) || '';
+        card.classList.toggle('testing-card--unsaved', problem !== '');
+        const line = card.querySelector('[data-unsaved]');
+        if (line) {
+            line.hidden = problem === '';
+            line.textContent = problem;
+            line.classList.toggle('testing-card__unsaved--edge', stuck);
         }
 
-        if (oldStatus === 'fail') {
-            progressState.failures = Math.max(0, progressState.failures - 1);
-            if (isRequired) {
-                progressState.blockingFailures = Math.max(0, progressState.blockingFailures - 1);
-            }
+        const noteStatus = card.querySelector('[data-note-saved]');
+        if (noteStatus) {
+            noteStatus.dataset.savedText ??= noteStatus.textContent.trim();
+            noteStatus.textContent = state.isSaved('note') ? noteStatus.dataset.savedText : messages.notSaved;
         }
-        if (newStatus === 'fail') {
-            progressState.failures += 1;
-            if (isRequired) {
-                progressState.blockingFailures += 1;
-            }
-        }
+
+        renderWaitingPhotos(card, state.photos, stuck);
     };
 
-    const setStatusPressedState = (card, status) => {
-        const passBtn = card.querySelector('[data-action="set-pass"]');
-        const failBtn = card.querySelector('[data-action="set-fail"]');
-        passBtn?.setAttribute('aria-pressed', status === 'pass' ? 'true' : 'false');
-        failBtn?.setAttribute('aria-pressed', status === 'fail' ? 'true' : 'false');
-        card.classList.toggle('testing-card--completed', status === 'pass');
-        const pill = card.querySelector('[data-status-pill]');
-        if (pill) {
-            pill.dataset.status = status;
-            const label = pill.querySelector('[data-status-label]');
-            if (label) {
-                if (status === 'pass') {
-                    label.textContent = card.dataset.statusPassLabel || 'Pass';
-                } else if (status === 'fail') {
-                    label.textContent = card.dataset.statusFailLabel || 'Fail';
-                } else {
-                    label.textContent = card.dataset.statusNvtLabel || 'N/A';
-                }
+    const renderWaitingPhotos = (card, photos, stuck) => {
+        const gallery = card.querySelector('[data-photo-gallery]');
+        if (!gallery) return;
+        gallery.querySelectorAll('[data-waiting-photo]').forEach((node) => {
+            if (!photos.some((photo) => photo.key === node.dataset.waitingPhoto)) {
+                node.remove();
             }
-        }
+        });
+        photos.forEach((photo) => {
+            let node = gallery.querySelector(`[data-waiting-photo="${photo.key}"]`);
+            if (!node) {
+                node = document.createElement('div');
+                node.className = 'testing-photos-thumb testing-photos-thumb--waiting';
+                node.dataset.waitingPhoto = photo.key;
+                node.dataset.photoNode = 'true';
+                const text = document.createElement('div');
+                text.className = 'small';
+                text.dataset.waitingPhotoText = 'true';
+                const drop = document.createElement('button');
+                drop.type = 'button';
+                drop.className = 'btn btn-link text-danger p-0 small';
+                drop.dataset.action = 'drop-photo';
+                drop.textContent = removePhotoLabel;
+                node.append(...(photo.thumbnail ? [photo.thumbnail] : []), text, drop);
+                gallery.appendChild(node);
+            }
+            node.querySelector('[data-waiting-photo-text]').textContent = photo.refused
+                ? photo.message || messages.photoRefused
+                : messages.notSaved;
+            // While it is on its way it can still arrive.
+            node.querySelector('[data-action="drop-photo"]').hidden = !stuck;
+        });
+        setPhotoIndicator(card, ensurePhotoEmptyState(gallery));
     };
+
+    const unsavedBar = document.getElementById('tests-unsaved');
+    const signInBtn = unsavedBar?.querySelector('[data-unsaved-sign-in]');
+    const retryBtn = unsavedBar?.querySelector('[data-unsaved-retry]');
+    const removePhotoLabel = messages.removePhoto ?? '';
+    const photoEmptyTemplate = messages.photoDrawerEmpty ?? '';
+
+    const renderUnsaved = () => {
+        if (!unsavedBar) return;
+        const stuck = cards
+            .map((card) => ({ label: card.dataset.testLabel, state: saver.state(card.dataset.resultId) }))
+            .filter(({ state }) => state.unsaved && state.reason !== null);
+        unsavedBar.hidden = stuck.length === 0;
+        document.body.classList.toggle('testing-has-unsaved', stuck.length > 0);
+        if (stuck.length === 0) return;
+
+        // What needs a person goes first.
+        const reason = [SIGNED_OUT, REFUSED, CHANGED, INVALID, FAILED, OFFLINE]
+            .find((candidate) => stuck.some(({ state }) => state.reason === candidate));
+        const affected = stuck.filter(({ state }) => state.reason === reason);
+        const names = affected.map(({ label }) => label);
+        const listed = names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
+        const text = {
+            [SIGNED_OUT]: messages.unsavedSignedOut,
+            [REFUSED]: affected.find(({ state }) => state.message)?.state.message || messages.unsavedRefused,
+            [CHANGED]: messages.unsavedChanged,
+            [INVALID]: messages.unsavedPhoto,
+            [FAILED]: messages.unsavedFailed,
+            [OFFLINE]: messages.unsavedOffline,
+        }[reason] ?? '';
+        unsavedBar.querySelector('[data-unsaved-text]').textContent = text.replace(':checks', listed);
+        signInBtn.hidden = reason !== SIGNED_OUT;
+        // Such a photo can only be taken away.
+        retryBtn.hidden = reason === INVALID;
+        retryBtn.disabled = affected.every(({ state }) => state.saving);
+    };
+
+    retryBtn?.addEventListener('click', () => saver.retry({ byHand: true }));
+    // In a new tab, so everything on this page stays as it is.
+    signInBtn?.addEventListener('click', () => window.open(config.actions?.signInUrl, 'snipeit-sign-in'));
+    if ('BroadcastChannel' in window) {
+        new BroadcastChannel('snipeit-session').addEventListener('message', () => saver.retry());
+    }
+    window.addEventListener('online', () => saver.retry());
+    window.addEventListener('focus', () => saver.retry());
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            saver.flush();
+        } else {
+            saver.retry();
+        }
+    });
+
+    let leavingOnPurpose = false;
+    window.addEventListener('session:idle-logout', () => {
+        leavingOnPurpose = true;
+    });
+    window.addEventListener('beforeunload', (event) => {
+        saver.flush();
+        const losing = preparingPhotos > 0 || cards.some((card) => {
+            const state = saver.state(card.dataset.resultId);
+            return state.unsaved && (state.reason !== null || state.photos.length > 0);
+        });
+        if (losing && !leavingOnPurpose) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    });
 
     const applyNoteSavedTimestamp = (textarea) => {
         if (!textarea) return;
         const target = textarea.closest('.collapse')?.querySelector('[data-note-saved]');
         if (!target) return;
-        if (!noteMessageTemplate) {
-            target.textContent = new Date().toLocaleString();
-            return;
-        }
-        target.textContent = noteMessageTemplate.replace(':time', new Date().toLocaleString());
+        target.dataset.savedText = (messages.noteSaved || ':time').replace(':time', new Date().toLocaleString());
     };
 
     const setNoteIndicator = (card, hasNote) => {
@@ -390,19 +433,24 @@ const bootTestsActiveUI = () => {
         return wrapper;
     };
 
-    const cards = grid.querySelectorAll('[data-result-id]');
     cards.forEach((card) => {
-        const initialStatus = card.dataset.initialStatus || 'nvt';
-        card.dataset.currentStatus = initialStatus;
-        setStatusPressedState(card, initialStatus);
-        const noteField = card.querySelector('textarea[data-bind="note"]');
-        setNoteIndicator(card, noteField?.value.trim().length > 0);
-        const hasPhoto = !!card.querySelector('[data-photo-node="true"]');
-        setPhotoIndicator(card, hasPhoto);
+        const noteField = noteFieldOf(card);
+        saver.add(card.dataset.resultId, {
+            status: card.dataset.initialStatus || 'nvt',
+            note: noteField?.value ?? '',
+        });
+        const state = saver.state(card.dataset.resultId);
+        if (noteField && !state.isSaved('note')) {
+            noteField.value = state.current.note;
+        }
+        setNoteIndicator(card, state.current.note.trim().length > 0);
+        setPhotoIndicator(card, !!card.querySelector('[data-photo-node="true"]'));
+        renderCard(card);
     });
-
-    refreshProgressUI();
-    setIndicator('clean');
+    renderUnsaved();
+    refreshCompletionState();
+    // Something from before a reload may still be waiting.
+    saver.retry();
 
     const getCompletionIssues = () => {
         const failed = [];
@@ -455,36 +503,6 @@ const bootTestsActiveUI = () => {
             lines.push(`${confirmIncompleteLabel || 'Not executed'}: ${issues.incomplete.join(', ')}`);
         }
         return lines.join('\n');
-    };
-
-    const buildStatusPayload = (status) => {
-        const formData = new FormData();
-        if (status === 'nvt') {
-            formData.set('status', '');
-        } else {
-            formData.set('status', status);
-        }
-        return formData;
-    };
-
-    const handleStatusChange = async (card, nextStatus) => {
-        const resultId = card.dataset.resultId;
-        if (!resultId) return;
-        const isRequired = card.dataset.isRequired !== '0';
-
-        const previousStatus = card.dataset.currentStatus || 'nvt';
-        card.dataset.currentStatus = nextStatus;
-        setStatusPressedState(card, nextStatus);
-        updateProgressCounts(previousStatus, nextStatus, isRequired);
-        refreshProgressUI();
-
-        const response = await submitFormData(resultId, buildStatusPayload(nextStatus));
-        if (!response.ok) {
-            card.dataset.currentStatus = previousStatus;
-            setStatusPressedState(card, previousStatus);
-            updateProgressCounts(nextStatus, previousStatus, isRequired);
-            refreshProgressUI();
-        }
     };
 
     const maybeCloseOtherDrawer = (targetId) => {
@@ -544,9 +562,13 @@ const bootTestsActiveUI = () => {
             case 'set-fail': {
                 if (!config.canUpdate) return;
                 const desired = action === 'set-pass' ? 'pass' : 'fail';
-                const current = card.dataset.currentStatus || 'nvt';
-                const nextStatus = current === desired ? 'nvt' : desired;
-                handleStatusChange(card, nextStatus);
+                const { current } = saver.state(card.dataset.resultId);
+                saver.set(card.dataset.resultId, 'status', current.status === desired ? 'nvt' : desired);
+                break;
+            }
+            case 'drop-photo': {
+                const key = trigger.closest('[data-waiting-photo]')?.dataset.waitingPhoto;
+                saver.dropPhoto(card.dataset.resultId, key);
                 break;
             }
             case 'open-photo': {
@@ -566,6 +588,7 @@ const bootTestsActiveUI = () => {
                     gallery: card?.querySelector('[data-photo-gallery]'),
                     photoId,
                 };
+                if (deleteError) deleteError.hidden = true;
                 photoDeleteModal.show();
                 break;
             }
@@ -577,78 +600,43 @@ const bootTestsActiveUI = () => {
     deleteConfirmBtn?.addEventListener('click', async () => {
         if (!deleteContext || !deleteContext.resultId) return;
 
-        const formData = new FormData();
-        if (deleteContext.photoId) {
-            formData.set('remove_photo_id', deleteContext.photoId);
-        } else {
-            formData.set('remove_photo', '1');
+        deleteConfirmBtn.disabled = true;
+        const response = await sendUpdate(deleteContext.resultId, { remove_photo_id: deleteContext.photoId });
+        deleteConfirmBtn.disabled = false;
+        if (!response.ok) {
+            if (deleteError) deleteError.hidden = false;
+            return;
         }
-        const response = await submitFormData(deleteContext.resultId, formData);
-        if (response.ok) {
-            const gallery = deleteContext.gallery;
-            let thumb = null;
-            if (deleteContext.photoId) {
-                thumb = gallery?.querySelector(`[data-photo-node="true"][data-photo-id="${deleteContext.photoId}"]`);
-            } else {
-                thumb = gallery?.querySelector('[data-photo-node="true"]');
-            }
-            thumb?.remove();
-            const hasPhotos = ensurePhotoEmptyState(gallery);
-            const card = gallery?.closest('[data-result-id]');
-            setPhotoIndicator(card, hasPhotos);
-        }
+
+        const { gallery, photoId } = deleteContext;
+        gallery?.querySelector(`[data-photo-node="true"][data-photo-id="${photoId}"]`)?.remove();
+        setPhotoIndicator(gallery?.closest('[data-result-id]'), ensurePhotoEmptyState(gallery));
         photoDeleteModal?.hide();
         deleteContext = null;
     });
 
     grid.addEventListener('change', async (event) => {
         const input = event.target.closest('input[type="file"][data-action="upload-photo"]');
-        if (!input || !input.files?.length) return;
-        const card = input.closest('[data-result-id]');
-        if (!card) return;
-        const resultId = card.dataset.resultId;
+        const card = input?.closest('[data-result-id]');
+        if (!card || !input.files?.length) return;
         const files = Array.from(input.files);
+        input.value = '';
+        preparingPhotos += files.length;
+        refreshCompletionState();
 
         for (const file of files) {
-            const formData = new FormData();
-            formData.set('photo', file);
-            const response = await submitFormData(resultId, formData);
-            if (response.ok && response.data?.photo) {
-                const gallery = card.querySelector('[data-photo-gallery]');
-                const photoData = response.data.photo || {
-                    id: response.data.photo_id,
-                    url: response.data.photo_url,
-                };
-                const thumb = createPhotoThumb(photoData);
-                gallery?.appendChild(thumb);
-                const hasPhotos = ensurePhotoEmptyState(gallery);
-                setPhotoIndicator(card, hasPhotos);
-            }
+            const photo = await preparePhoto(file).catch(() => ({ refused: true }));
+            preparingPhotos -= 1;
+            saver.addPhoto(card.dataset.resultId, { key: newKey(), ...photo });
         }
-        input.value = '';
     });
 
     grid.addEventListener('input', (event) => {
         const textarea = event.target.closest('textarea[data-bind="note"]');
-        if (!textarea || !config.canUpdate) return;
-        const card = textarea.closest('[data-result-id]');
-        if (!card) return;
-        const resultId = card.dataset.resultId;
+        const card = textarea?.closest('[data-result-id]');
+        if (!card || !config.canUpdate) return;
         setNoteIndicator(card, textarea.value.trim().length > 0);
-
-        let handler = noteDebouncers.get(textarea);
-        if (!handler) {
-            handler = debounce(async () => {
-                const formData = new FormData();
-                formData.set('note', textarea.value);
-                const response = await submitFormData(resultId, formData);
-                if (response.ok) {
-                    applyNoteSavedTimestamp(textarea);
-                }
-            }, 700);
-            noteDebouncers.set(textarea, handler);
-        }
-        handler();
+        saver.set(card.dataset.resultId, 'note', textarea.value, 700);
     });
 
     completeConfirmContinue?.addEventListener('click', () => {

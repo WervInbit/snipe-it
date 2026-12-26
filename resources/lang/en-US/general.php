@@ -397,6 +397,8 @@ return [
     'file_upload_success'   => 'File upload success!',
     'no_files_uploaded'     => 'File upload success!',
     'token_expired'         => 'Your form session has expired. Please try again.',
+    'signed_in_again'       => 'You are signed in again. You can close this tab and continue in the previous one.',
+    'back_to_page'          => 'Back to the page',
     'login_enabled'         => 'Login Enabled',
     'login_disabled'        => 'Login Disabled',
     'audit_due'             => 'Due for Audit',

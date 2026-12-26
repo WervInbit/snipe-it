@@ -40,6 +40,7 @@
     }
 
     .testing-card {
+        position: relative;
         background: var(--testing-card);
         border-radius: var(--testing-radius);
         border: 1px solid var(--testing-border);
@@ -107,6 +108,56 @@
         color: #92400e;
     }
 
+    .testing-card--unsaved {
+        border-color: #d97706;
+    }
+
+    .testing-card__unsaved {
+        color: #92400e;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    /* On the edge of the card, so the checks below don't move under a finger. */
+    .testing-card__unsaved--edge {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 0.1rem 1rem;
+        font-size: 1.15rem;
+        white-space: nowrap;
+        pointer-events: none;
+        background: #fef3c7;
+        border: 1px solid #d97706;
+        border-radius: 999px;
+    }
+
+    .testing-unsaved {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 1030;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 0.85rem 1rem;
+        color: #78350f;
+        background: #fef3c7;
+        border-top: 2px solid #d97706;
+    }
+
+    .testing-unsaved[hidden],
+    .testing-unsaved [hidden] {
+        display: none;
+    }
+
+    /* Room to scroll the last buttons above the bar. */
+    .testing-has-unsaved .testing-shell {
+        padding-bottom: 11rem;
+    }
+
     .testing-card__toggle {
         gap: 1rem;
         justify-content: center;
@@ -128,6 +179,20 @@
 
     .testing-card__toggle .btn[aria-pressed="true"] {
         color: #fff;
+    }
+
+    /* Chosen, but not confirmed by the server yet. */
+    .testing-card__toggle .btn[aria-pressed="mixed"] {
+        color: #334155;
+        background: #e2e8f0;
+        border-color: #94a3b8;
+    }
+
+    .testing-card--unsaved .testing-card__toggle .btn[aria-pressed="mixed"] {
+        color: #78350f;
+        background: #fef3c7;
+        border: 2px dashed #d97706;
+        padding: calc(1rem - 1px) calc(1.25rem - 1px); /* The wider border adds no height. */
     }
 
     .testing-card__toggle .btn[data-action="set-pass"][aria-pressed="true"] {
@@ -204,7 +269,38 @@
         padding: 1rem;
     }
 
-    .testing-photos-thumb img {
+    .testing-viewer__close {
+        position: absolute;
+        top: 0;
+        right: 0;
+        z-index: 1;
+        width: 44px;
+        height: 44px;
+        color: #fff;
+        font-size: 32px;
+        text-shadow: none;
+        opacity: 1;
+    }
+
+    .testing-viewer__close:hover,
+    .testing-viewer__close:focus {
+        color: #fff;
+        opacity: 0.8;
+    }
+
+    .testing-viewer__photo {
+        padding-top: 44px;
+        text-align: center;
+    }
+
+    .testing-photos-thumb--waiting {
+        width: 9rem;
+        flex: none;
+        color: #92400e;
+    }
+
+    .testing-photos-thumb img,
+    .testing-photos-thumb canvas {
         width: 80px;
         height: 80px;
         object-fit: cover;
@@ -329,18 +425,25 @@
                 </div>
             </main>
 
+            <div class="testing-unsaved" id="tests-unsaved" data-testid="tests-unsaved" role="alert" hidden>
+                <span data-unsaved-text></span>
+                <button type="button" class="btn btn-primary" data-unsaved-sign-in hidden>{{ trans('auth/general.login') }}</button>
+                <button type="button" class="btn btn-default" data-unsaved-retry>{{ trans('tests.send_again') }}</button>
+            </div>
+
             <div class="modal fade" id="photoDeleteModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">{{ trans('tests.photo_delete_title') }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ trans('general.close') }}"></button>
+                            <button type="button" class="close" data-dismiss="modal" aria-label="{{ trans('general.close') }}"><span aria-hidden="true">&times;</span></button>
+                            <h4 class="modal-title">{{ trans('tests.photo_delete_title') }}</h4>
                         </div>
                         <div class="modal-body">
                             {{ trans('tests.photo_delete_body') }}
+                            <p class="text-danger" data-photo-delete-error role="alert" hidden>{{ trans('tests.photo_not_deleted') }}</p>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ trans('general.cancel') }}</button>
+                            <button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('general.cancel') }}</button>
                             <button type="button" class="btn btn-danger" id="confirmPhotoDeleteBtn">{{ trans('tests.photo_delete_confirm') }}</button>
                         </div>
                     </div>
@@ -350,8 +453,8 @@
             <div class="modal fade" id="photoViewerModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-fullscreen">
                     <div class="modal-content bg-black">
-                        <button type="button" class="btn-close btn-close-white position-absolute end-0 m-3" data-bs-dismiss="modal" aria-label="{{ trans('general.close') }}"></button>
-                        <div class="modal-body d-flex justify-content-center align-items-center">
+                        <button type="button" class="close testing-viewer__close" data-dismiss="modal" aria-label="{{ trans('general.close') }}"><span aria-hidden="true">&times;</span></button>
+                        <div class="modal-body testing-viewer__photo">
                             <img id="viewerImg" src="" alt="" class="img-fluid">
                         </div>
                     </div>
@@ -366,20 +469,31 @@
     window.TestsActiveConfig = {
         assetId: @json($asset->id),
         runId: @json(optional($run)->id),
+        userId: @json(auth()->id()),
         endpoints: {
             partialUpdate: '{{ $run ? route('test-results.partial-update', [$asset->id, $run->id, 'result' => 'RESULT_ID']) : '' }}',
         },
         canUpdate: {{ ($canUpdate ?? false) ? 'true' : 'false' }},
-        progress: @json($progress),
         actions: {
             completeUrl: @json(route('hardware.show', $asset) . '#tests'),
+            signInUrl: @json(route('session.signed-in', ['back' => request()->getRequestUri()])),
         },
         messages: {
             noteSaved: @json(trans('tests.note_saved_at', ['time' => ':time'])),
+            notSaved: @json(trans('tests.not_saved_yet')),
+            photoRefused: @json(trans('tests.photo_refused')),
+            photoLost: @json(trans('tests.photo_lost')),
+            unsavedOffline: @json(trans('tests.unsaved_offline')),
+            unsavedSignedOut: @json(trans('tests.unsaved_signed_out')),
+            unsavedFailed: @json(trans('tests.unsaved_failed')),
+            unsavedRefused: @json(trans('tests.unsaved_refused')),
+            unsavedChanged: @json(trans('tests.unsaved_changed')),
+            unsavedPhoto: @json(trans('tests.unsaved_photo')),
             photoDrawerEmpty: @json(trans('tests.photo_drawer_empty')),
             removePhoto: @json(trans('tests.remove_photo')),
             completeRequiredFirst: @json(trans('tests.complete_required_first')),
             completeWaitingForSaves: @json(trans('tests.complete_waiting_for_saves')),
+            completeUnsaved: @json(trans('tests.complete_unsaved')),
             completeReady: @json(trans('tests.done_returns_to_workflow')),
         },
         layoutKey: 'tests.layout.active.oneCol',

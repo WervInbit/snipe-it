@@ -65,7 +65,16 @@ class Handler extends ExceptionHandler
 
         // CSRF token mismatch error
         if ($e instanceof \Illuminate\Session\TokenMismatchException) {
-            return redirect()->back()->with('error', trans('general.token_expired'));
+            $message = trans('general.token_expired');
+
+            if ($request->expectsJson()) {
+                return response()->json(
+                    ['message' => $message] + Helper::formatStandardApiResponse('error', null, $message),
+                    419
+                );
+            }
+
+            return redirect()->back()->with('error', $message);
         }
 
         // Invalid JSON exception

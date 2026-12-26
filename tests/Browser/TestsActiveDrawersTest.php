@@ -118,9 +118,9 @@ class TestsActiveDrawersTest extends DuskTestCase
                 ->waitUntil('return window.TestsActiveUIBootstrapped === true;', 10);
 
             $browser->click($instructionToggle);
-            $waitForClassState($instructionSelector, 'show', true);
+            $waitForClassState($instructionSelector, 'in', true);
             $browser->click($instructionToggle);
-            $waitForClassState($instructionSelector, 'show', false);
+            $waitForClassState($instructionSelector, 'in', false);
 
             // Test pass/fail toggles (including deselect)
             $browser->click($passSelector);
@@ -131,16 +131,16 @@ class TestsActiveDrawersTest extends DuskTestCase
             $waitForAttribute($failSelector, 'aria-pressed', 'true');
 
             $browser->click("{$cardSelector} [data-action=\"toggle-note\"]");
-            $waitForClassState($noteSelector, 'show', true);
+            $waitForClassState($noteSelector, 'in', true);
 
             $browser->type("{$noteSelector} textarea", 'Dusk note entry')->pause(800);
             $waitForIndicator($noteIndicatorSelector, true);
 
             $browser->click("{$cardSelector} [data-action=\"toggle-note\"]");
-            $waitForClassState($noteSelector, 'show', false);
+            $waitForClassState($noteSelector, 'in', false);
 
             $browser->click("{$cardSelector} [data-action=\"toggle-photos\"]");
-            $waitForClassState($photoSelector, 'show', true);
+            $waitForClassState($photoSelector, 'in', true);
 
             $browser->attach($photoInputSelector, $photoPathOne, 'dusk-photo-1.jpg');
             $waitForCount("{$photoSelector} [data-photo-node=\"true\"]", 1);
@@ -150,22 +150,22 @@ class TestsActiveDrawersTest extends DuskTestCase
             $waitForCount("{$photoSelector} [data-photo-node=\"true\"]", 2);
 
             $browser->click("{$photoSelector} img[data-photo-id]")
-                ->waitFor('#photoViewerModal.show', 5)
-                ->press('#photoViewerModal .btn-close');
-            $waitForClassState('#photoViewerModal', 'show', false, 5);
+                ->waitFor('#photoViewerModal.in', 5)
+                ->press('#photoViewerModal .close');
+            $waitForClassState('#photoViewerModal', 'in', false, 5);
 
             // Remove first photo
             $browser->click("{$photoSelector} [data-action=\"confirm-remove-photo\"]")
-                ->waitFor('#photoDeleteModal.show', 5)
+                ->waitFor('#photoDeleteModal.in', 5)
                 ->press('#confirmPhotoDeleteBtn');
-            $waitForClassState('#photoDeleteModal', 'show', false, 5);
+            $waitForClassState('#photoDeleteModal', 'in', false, 5);
             $waitForCount("{$photoSelector} [data-photo-node=\"true\"]", 1);
 
             // Remove remaining photo
             $browser->click("{$photoSelector} [data-action=\"confirm-remove-photo\"]")
-                ->waitFor('#photoDeleteModal.show', 5)
+                ->waitFor('#photoDeleteModal.in', 5)
                 ->press('#confirmPhotoDeleteBtn');
-            $waitForClassState('#photoDeleteModal', 'show', false, 5);
+            $waitForClassState('#photoDeleteModal', 'in', false, 5);
             $waitForCount("{$photoSelector} [data-photo-node=\"true\"]", 0);
             $waitForIndicator($photoIndicatorSelector, false);
         });

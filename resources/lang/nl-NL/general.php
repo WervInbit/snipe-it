@@ -367,6 +367,8 @@ return [
     'file_upload_success'   => 'Bestand uploaden gelukt!',
     'no_files_uploaded'     => 'Bestand uploaden gelukt!',
     'token_expired'         => 'Je sessie is verlopen. Probeer het nogmaals.',
+    'signed_in_again'       => 'Je bent weer ingelogd. Je kunt dit tabblad sluiten en verdergaan in het vorige.',
+    'back_to_page'          => 'Terug naar de pagina',
     'login_enabled'         => 'Login ingeschakeld',
     'audit_due'             => 'Klaar voor audit',
     'audit_due_days'        => '{}Activa die binnenkort of te laat moeten worden gecontroleerd|[1]Activa die binnen een dag moeten worden gecontroleerd|[2,*]Activa die binnen :days moeten worden gecontroleerd',

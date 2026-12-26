@@ -1210,6 +1210,9 @@ dir="{{ Helper::determineLanguageDirection() }}">
                     }
 
                     function submitLogout() {
+                        // Pages with unsaved work must not hold this up with a question.
+                        window.dispatchEvent(new Event('session:idle-logout'));
+
                         var logoutForm = document.getElementById('logout-form');
 
                         if (logoutForm) {

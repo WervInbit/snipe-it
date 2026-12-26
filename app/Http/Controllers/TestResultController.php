@@ -17,7 +17,9 @@ use App\Services\WorkflowItemEvidenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -184,10 +186,13 @@ class TestResultController extends Controller
         }
         $requiredFailCount = $requiredResults->where('status', TestResult::STATUS_FAIL)->count();
         $optionalFailCount = $optionalResults->where('status', TestResult::STATUS_FAIL)->count();
-        $openCount = $requiredResults->where('status', TestResult::STATUS_NVT)->count();
-        if ($requiredResults->isEmpty() && $legacyRequiredCount === 0) {
-            $openCount = $results->where('status', TestResult::STATUS_NVT)->count();
-        }
+        // Without required checks every check has to be done.
+        $everyCheckCounts = $requiredResults->isEmpty() && $legacyRequiredCount === 0;
+        $results = $results->map(fn (array $result): array => [
+            ...$result,
+            'counts' => $everyCheckCounts || $result['is_required'],
+        ]);
+        $openCount = $results->where('counts', true)->where('status', TestResult::STATUS_NVT)->count();
 
         $progress = [
             'total' => $total,
@@ -404,8 +409,17 @@ class TestResultController extends Controller
         ]);
     }
 
+    /**
+     * Save one check from the checklist. Only an answer with `saved: true`
+     * means that everything that was sent is stored.
+     */
     public function partialUpdate(Request $request, Asset $asset, TestRun $testRun, TestResult $result)
     {
+        if ($request->filled('entered_by') && (string) $request->input('entered_by') !== (string) $request->user()->id) {
+            // Someone else signed in while this was waiting to be sent.
+            return response()->json(['message' => trans('tests.entered_by_someone_else')], 409);
+        }
+
         $this->authorize('update', $testRun);
         abort_unless(
             $testRun->asset_id === $asset->id && $result->workflow_run_id === $testRun->id,
@@ -413,11 +427,16 @@ class TestResultController extends Controller
         );
         $result->loadMissing('photos');
 
+        // When only our answer got lost, the same photo is sent again.
+        $photoKey = $this->photoKey($request, $result);
+        $arrivedBefore = fn (TestResult $result): ?TestResultPhoto => $photoKey
+            ? $result->photos->firstWhere('id', Cache::get($photoKey))
+            : null;
+
         try {
             $preparedPhotos = [];
-            if ($request->hasFile('photo')) {
-                $files = $request->file('photo');
-                $files = is_array($files) ? $files : [$files];
+            if ($request->hasFile('photo') && !$arrivedBefore($result)) {
+                $files = Arr::wrap($request->file('photo'));
 
                 if ($request->filled('remove_photo_id')) {
                     $removedPhotoCount = $result->photos->contains(
@@ -434,12 +453,11 @@ class TestResultController extends Controller
                     $result->photos->count() - $removedPhotoCount + count($files)
                     > WorkflowEvidencePhotoService::MAX_PHOTOS_PER_RESULT
                 ) {
-                    throw ValidationException::withMessages([
-                        'photo' => __(
-                            'A workflow result may contain at most :count evidence photos.',
-                            ['count' => WorkflowEvidencePhotoService::MAX_PHOTOS_PER_RESULT]
-                        ),
+                    $message = trans('tests.photo_limit', [
+                        'count' => WorkflowEvidencePhotoService::MAX_PHOTOS_PER_RESULT,
                     ]);
+
+                    return response()->json(['message' => $message, 'errors' => ['photo' => [$message]]], 422);
                 }
 
                 foreach ($files as $index => $file) {
@@ -451,7 +469,7 @@ class TestResultController extends Controller
             }
         } catch (ValidationException $exception) {
             return response()->json([
-                'message' => __('The uploaded workflow evidence photo is invalid.'),
+                'message' => trans('tests.photo_refused'),
                 'errors' => $exception->errors(),
             ], 422);
         }
@@ -481,6 +499,8 @@ class TestResultController extends Controller
                 &$result,
                 $testRun,
                 $storedPaths,
+                $photoKey,
+                $arrivedBefore,
                 &$updated,
                 &$response,
                 &$obsoletePaths,
@@ -488,6 +508,13 @@ class TestResultController extends Controller
             ): void {
                 [$lockedAsset, $lockedRun, $evidence] = $this->lockRun($asset, $testRun);
                 $result = $lockedRun->results()->with('photos')->findOrFail($result->id);
+
+                if ($photo = $arrivedBefore($result)) {
+                    $newPhotoIds[] = $photo->id;
+                    $obsoletePaths = $storedPaths;
+                    $storedPaths = [];
+                    $updated = true;
+                }
 
                 if ($request->has('status')) {
                     $status = $request->input('status') ?: TestResult::STATUS_NVT;
@@ -512,10 +539,11 @@ class TestResultController extends Controller
                     if ($photo) {
                         $obsoletePaths[] = $photo->path;
                         $photo->delete();
-                        $response['removed_photo_id'] = $photoId;
-                        $updated = true;
                         $photosMutated = true;
                     }
+                    // Already gone is fine too.
+                    $response['removed_photo_id'] = $photoId;
+                    $updated = true;
                 } elseif ($request->boolean('remove_photo')) {
                     $obsoletePaths = array_merge(
                         $obsoletePaths,
@@ -532,6 +560,9 @@ class TestResultController extends Controller
 
                 foreach ($storedPaths as $relativePath) {
                     $photoModel = $result->photos()->create(['path' => $relativePath]);
+                    if ($photoKey) {
+                        Cache::put($photoKey, $photoModel->id, now()->addDay());
+                    }
                     $newPhotoIds[] = $photoModel->id;
                     $result->photo_path = $relativePath;
                     $updated = true;
@@ -581,8 +612,21 @@ class TestResultController extends Controller
             ? $response['photo']['url']
             : null;
         $response['message'] = trans('general.saved');
+        $response['saved'] = $updated;
 
         return response()->json($response);
+    }
+
+    /**
+     * Where to remember which photo a page sent under its own key.
+     */
+    private function photoKey(Request $request, TestResult $result): ?string
+    {
+        $key = $request->input('photo_key');
+
+        return is_string($key) && $key !== ''
+            ? 'workflow-photo:'.$result->id.':'.sha1($key)
+            : null;
     }
 
     /**
