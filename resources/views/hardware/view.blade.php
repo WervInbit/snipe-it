@@ -2899,7 +2899,14 @@ body.status-history-drawer-open {
                         );
                     }
 
-                    window.location.href = result.payload.redirect_url + '#details';
+                    var target = new URL(result.payload.redirect_url, window.location.href);
+                    var alreadyOpen = target.href === window.location.href.split('#')[0];
+                    target.hash = 'details';
+                    window.location.href = target.href;
+                    if (alreadyOpen) {
+                        // Another # alone only jumps within the page.
+                        window.location.reload();
+                    }
                 }).catch(function (error) {
                     submitting = false;
                     confirmButton.disabled = (!!currentGuard.has_issues && !currentGuard.can_override_issues)
