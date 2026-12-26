@@ -1,12 +1,20 @@
 # Session Progress (2026-12-12)
 
+## Follow-Up Check For A Swapped Part, Agreed And Parked (2026-12-26)
+
+- The owner rejected how a part swap was solved: a finished check may not open
+  again. The replacement is agreed and written down in
+  `docs/plans/part-swap-follow-up-check-2026-12-26.md`. Nothing of it is built.
+- Parked by the owner, because other services go first. This branch cannot be
+  released before it is built. Still local commits only.
+
 ## Six Fixes From The Whole-Project Review (2026-12-26)
 
 - Fixed the six problems the owner picked; see the ticked items in `TODO.md` and
   the 2026-12-26 section of `docs/fork-notes.md`. Local commits only, nothing is
   pushed or deployed.
 - Rule used for a part swap: only the checks of that part open again, in the same
-  run. Announced to the owner before the work started, without an objection. A
+  run. Rejected by the owner after seeing it; see the section above. A
   part that was taken out and not replaced leaves its finished check open.
 - Tried through the screens on a throwaway copy with the browser at phone size:
   part swap by a refurbisher, edited and added steps, a login that ran out in the

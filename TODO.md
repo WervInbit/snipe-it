@@ -24,14 +24,11 @@ that deployment.
   or when the connection is back. A new-device form sent after the login ran out
   comes back filled in. Two quick taps no longer leave a finished run on "In
   progress".
-- [ ] **2. A swapped part gets something new; finished checks stay done.** Built
-  first as "only the checks of that part open again, in the same run". The owner
-  rejected that on 2026-12-26: a finished check that is open again tells people the
-  device should never have moved on, and they have to go back. With six workflows
-  in a row one battery swap also takes the green from every later workflow. The
-  same happens when a required step is added or a specification changes. Agree on
-  the whole flow with the owner before building; do not release it as it is now.
-  What stays: setting a part to "Good" cancels nothing.
+- [ ] **2. A swapped part gets a follow-up check; finished checks stay done.** The
+  owner agreed on the flow on 2026-12-26 and parked it, because other services go
+  first: [Follow-Up Check For A Swapped Part](docs/plans/part-swap-follow-up-check-2026-12-26.md).
+  The first version opened finished checks again and was rejected. It is still on
+  this branch, so do not release before this is built.
 - [x] **3. Editing a step leaves finished checks alone.** Changing text or order
   cancels nothing, a new required step only asks for that step, the device list
   refreshes itself every minute, and checks finished before the update still

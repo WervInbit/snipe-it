@@ -14,7 +14,9 @@ Six fixes from the whole-project review. Not deployed yet.
   swap reopens the checks of that part in the same run, so a refurbisher finishes
   them without a supervisor. A step added later is added to the current run as an
   open check. See [Which Finished Checks Still Count](workflow-migration-upgrade.md#which-finished-checks-still-count).
-  This adds an additive migration.
+  This adds an additive migration. The owner rejected opening finished checks
+  again; the agreed [follow-up check](plans/part-swap-follow-up-check-2026-12-26.md)
+  has to replace that before a release.
 - The scheduler refreshes the stored workflow state that an edit cleared, every
   minute. The device list shows `Updating` until then instead of a warning. Working
   out one device takes about a quarter of the time it did.

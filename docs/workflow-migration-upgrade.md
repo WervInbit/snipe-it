@@ -100,6 +100,10 @@ ability and reason.
 
 ## Which Finished Checks Still Count
 
+This describes the branch as it is. The owner rejected opening finished checks
+again; the agreed [follow-up check](plans/part-swap-follow-up-check-2026-12-26.md)
+has to replace that before a release.
+
 Until 2026-12-26 a run counted only while a hash of the whole workflow and every
 part of the device stayed the same, so one changed word or one swapped part
 cancelled all of its checks. Each check is now judged by itself

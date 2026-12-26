@@ -2,6 +2,10 @@
 
 ## State and release boundary
 
+**Do not release this branch yet.** After a part swap it still opens finished checks
+again, which the owner rejected on 2026-12-26. Build and rehearse the agreed
+[follow-up check](../plans/part-swap-follow-up-check-2026-12-26.md) first.
+
 This is a preparation checkpoint, not a deployment record. No production
 image, database, permission, service, printer or user data was changed while
 producing it. Production remains on application commit `e614545d1b`
