@@ -1,5 +1,17 @@
 # Prioritized Product Backlog
 
+## Fix List
+
+Work the owner has accepted. The sections below it are the older backlog.
+
+- [ ] **Closer second look for the serial (accepted 2026-12-26).** When a label
+  scan finds the product code but the serial is missing or doubtful, enlarge the
+  part of the photo around the product code and read it again. Only those scans
+  take longer. On 72 copies of the reference label the product was right on 63;
+  on 18 of those the serial was wrong or missing. Not tried yet. Keep it only if
+  it clearly helps: more serials right and none lost. The test copies have to be
+  remade from the original photo, outside the repository.
+
 ## Legacy Workflow Evidence - 2026-11-10
 
 - [x] Implement audited, item-level pre-Snipe-IT workflow attestations for the
