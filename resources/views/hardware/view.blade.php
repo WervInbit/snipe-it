@@ -326,6 +326,12 @@ body.status-history-drawer-open {
 .hardware-tests-tab-fab.is-visible {
     display: block;
 }
+@media (max-width: 991px) {
+    /* Room to scroll the last buttons above the floating one. */
+    #tests {
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+}
 .hardware-tests-tab-fab__button {
     display: inline-flex;
     align-items: center;

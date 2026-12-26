@@ -19,7 +19,14 @@
     @push('css')
         <style>
             .workflow-progression {
+                /* On narrow phones the tabs above are left floating, so start below them. */
+                clear: both;
                 margin-bottom: 1.5rem;
+            }
+            @media (max-width: 400px) {
+                .workflow-progression {
+                    padding-top: 1rem;
+                }
             }
             .workflow-progression__list {
                 display: flex;

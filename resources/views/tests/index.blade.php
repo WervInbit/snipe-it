@@ -174,7 +174,7 @@
 @endpush
 
 @section('content')
-<div class="container">
+<div class="container" style="max-width: 100%;">
     @include('tests.partials.workflow-progression', [
         'workflowContext' => 'tests-index',
         'manualWorkflowItems' => $manualWorkflowItems ?? collect(),
