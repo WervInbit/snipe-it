@@ -53,6 +53,15 @@ HP ProBook 450 G8 `2E9F8EA#ABH` and, when present, HP ProBook 450 G9
 `6A140EA#ABH`. Administrators continue to own the workflow item and its
 applicability; this rollout does not rewrite it.
 
+To show the programmable-key step on the right laptops, open it in **Workflow
+Items** and choose `Programmeerbare toets` as its **Attribute**. It then shows
+on every device whose model number has that attribute, within any asset
+categories chosen for the step. It also shows when the value is No, so leave the
+attribute off models without the key. A step tied only to a component shows only
+on devices with that component, and no model number expects the old
+programmable-key component (checked 2026-12-17). One step can be in several
+workflows, for example Standard Diagnostics and the driver install.
+
 The component catalogue also provides `Optical Drive - DVD-ROM` and
 `Optical Drive - DVD+/-RW` under `Optical Drives`. These choices are not
 assigned to any model automatically. Add the matching expected component only

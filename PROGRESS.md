@@ -1,5 +1,17 @@
 # Session Progress (2026-12-12)
 
+## Programmable Key Is Production Content (2026-12-26)
+
+- Owner: the programmable key is just a step that can be added to a workflow,
+  the driver install, or both, and such steps are filled in on production. The
+  follow-up plan no longer lists it as something to define or build (D-07, M-03,
+  W-04, G-07).
+- Checked with a throwaway test that no code is needed: a step tied to the
+  `Programmeerbare toets` attribute shows on every device whose model number has
+  that attribute, also when its value is No, and one step can be in several
+  workflows. A step tied only to the unused component shows on no device. The
+  configuration guide now says how to set this. Production was not inspected.
+
 ## PX13 Release Rehearsal Of The OCR Branch (2026-12-21)
 
 - Rehearsed the full upgrade from production commit `e614545d1b` to

@@ -69,14 +69,16 @@ extend those foundations rather than add a second permission or warning system.
   order must not be guessed. *Owner, 2026-12-21: the order of the production
   Standard Diagnostics workflow is the standard order of tests. Take it from
   production, not from the development seed.*
-- [ ] **D-07 Diagnostic meanings:** define `Programmeerbare toets`, its device
-  categories, instructions, and pass criteria. *Owner, 2026-12-21: it is the
-  programmable key on HP laptops; it needs its drivers installed, so it belongs
-  as a step in Standard Diagnostics or in the Windows install and driver update
-  workflow, whichever production uses. Instructions and pass criteria remain
-  open.* Confirm that `Geschiedenis
-  wissen` means clearing history on the physical device and not deleting Snipe-IT
-  workflow audit history.
+- [x] **D-07 Diagnostic meanings:** define `Programmeerbare toets`, its device
+  categories, instructions, and pass criteria, and confirm what `Geschiedenis
+  wissen` clears. *Owner, 2026-12-21 and 2026-12-26: it is the programmable key
+  on HP laptops, which needs its drivers installed. It is just a step that can
+  be added to a workflow, the driver install, or both, and such steps are filled
+  in on production.* Nothing is built or worded for it here. The owner's own
+  `Geschiedenis wissen` step on production covers recordings, screenshots, and
+  browser history on the device (seen 2026-10-01), not Snipe-IT's workflow
+  history. The [configuration guide](../refurbisher-follow-up-configuration.md#workflow-content-owned-by-administrators)
+  explains how a step reaches the right devices.
 - [ ] **D-08 CPU naming:** clarify the request to rename `iGPU` to `CPU-test`.
   Standard Diagnostics already contains `Processor` (`cpu`) and a separate
   `iGPU` test. Decide whether iGPU is removed, merged into CPU, or renamed to a
@@ -113,8 +115,8 @@ as a substitute for controlled administration.
 - [ ] **M-03 Workflow trial:** in `Instellingen > Workflow Items` and
   `Workflow Profiles`, trial approved item wording, instructions, category
   applicability, required flags, and profile composition on development.
-  Programmable-key, device-history, and expanded cleaning items can be
-  prototyped here before their canonical seed definitions are added.
+  Programmable-key, device-history, and cleaning steps are filled in on
+  production and get no seed definitions; trying one here first is optional.
 - [ ] **M-04 Workflow order trial:** reorder a development copy of Standard
   Diagnostics to match the supplied paper after D-06. A later foundation-seeder
   run can restore seeded names and order, so approved values still require the
@@ -222,9 +224,11 @@ as a substitute for controlled administration.
 - [ ] **W-04 Canonical diagnostic content (high):** after D-06 through D-09,
   update `database/seeders/AttributeTestSeeder.php` and tests so approved names,
   instructions, applicability, required flags, and Standard Diagnostics order
-  survive a foundation rerun without rewriting historical run snapshots. Include
-  the approved programmable-key and device-history checks and expanded cleaning
-  steps. Resolve CPU/iGPU semantics before changing labels.
+  survive a foundation rerun without rewriting historical run snapshots. Resolve
+  CPU/iGPU semantics before changing labels. The programmable-key,
+  device-history, and cleaning steps are not part of this: they are filled in on
+  production and stay out of the seeder, which `AttributeTestSeederOwnershipTest`
+  checks.
 - [ ] **W-05 Repair issue visibility (medium):** make failed hardware-repair
   workflow items identify what failed and where, with their latest note/photo
   evidence and a direct run/edit action when permitted. Keep sensitive history
@@ -348,10 +352,11 @@ run package/render verification.
 - [ ] **G-06 WF-01/WF-02:** full workflow visibility, corrected completion color,
   `Klaar`, failed-item evidence, all-done/next-action block, and return to the
   Tests/Workflows tab.
-- [ ] **G-07 diagnostic guidance:** paper-approved Standard Diagnostics order,
-  CPU/iGPU decision, programmable-key check, device-history check, expanded
-  cleaning steps, and repair-failure detail. Decide whether this belongs in
-  WF-02 or a new task guide before assigning a code.
+- [ ] **G-07 diagnostic guidance:** Standard Diagnostics order as on production,
+  CPU/iGPU decision, and repair-failure detail. The programmable-key,
+  device-history, and cleaning steps carry their own instructions, filled in on
+  production. Decide whether this belongs in WF-02 or a new task guide before
+  assigning a code.
 - [ ] **G-08 USR guides:** if role grants or new status/quality permissions are
   added, update USR-02/USR-05 rights guidance and permission evidence.
 - [ ] **G-09 CAT-02/CAT-03/CAT-04/CAT-05:** document the complete attribute
