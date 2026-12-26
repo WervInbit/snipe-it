@@ -71,8 +71,11 @@
                 const params = new URLSearchParams({type: ctx.type, field: ctx.field, value: input.value});
                 if (ctx.record_id) params.set('record_id', ctx.record_id);
                 const response = await fetch(endpoint + '?' + params, {signal: controller.signal, credentials: 'same-origin', headers: {'Accept': 'application/json'}});
-                if (!response.ok) throw new Error('duplicate check failed');
-                const result = await response.json();
+                // Signed out: let the form go. It comes back filled in after signing in,
+                // and the server checks for duplicates itself.
+                const signedOut = response.status === 401 || response.status === 419;
+                if (!response.ok && !signedOut) throw new Error('duplicate check failed');
+                const result = signedOut ? {count: 0, matches: []} : await response.json();
                 if (version !== state.version) return;
                 let localCount = 0;
                 tracked.forEach((other, otherInput) => {

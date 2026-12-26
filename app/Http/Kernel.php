@@ -46,6 +46,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\AssetCountForSidebar::class,
             \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\RefillInterruptedForm::class,
         ],
 
         'api' => [

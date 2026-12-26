@@ -7,6 +7,7 @@ use App\Models\SamlNonce;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Ldap;
+use App\Services\InterruptedFormService;
 use App\Services\Saml;
 use Google2FA;
 use Illuminate\Foundation\Auth\ThrottlesLogins;
@@ -505,6 +506,7 @@ class LoginController extends Controller
 
         $request->session()->regenerate(true);
         $request->session()->forget(['2fa_authed', 'url.intended']);
+        app(InterruptedFormService::class)->forget($request);
 
         if ($request->session()->has('password_hash_'.Auth::getDefaultDriver())){
             $request->session()->remove('password_hash_'.Auth::getDefaultDriver());

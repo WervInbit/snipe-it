@@ -4,9 +4,11 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use App\Helpers\Helper;
+use App\Services\InterruptedFormService;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Auth\AuthenticationException;
 use ArieTimmerman\Laravel\SCIMServer\Exceptions\SCIMException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 use JsonException;
@@ -65,16 +67,7 @@ class Handler extends ExceptionHandler
 
         // CSRF token mismatch error
         if ($e instanceof \Illuminate\Session\TokenMismatchException) {
-            $message = trans('general.token_expired');
-
-            if ($request->expectsJson()) {
-                return response()->json(
-                    ['message' => $message] + Helper::formatStandardApiResponse('error', null, $message),
-                    419
-                );
-            }
-
-            return redirect()->back()->with('error', $message);
+            return $this->tokenExpired($request);
         }
 
         // Invalid JSON exception
@@ -226,6 +219,44 @@ class Handler extends ExceptionHandler
 
         return parent::render($request, $e);
 
+    }
+
+    /**
+     * The page was open longer than the login lasted, so nothing was stored.
+     * Say so, and keep what was filled in.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
+     */
+    private function tokenExpired($request)
+    {
+        $message = trans('general.token_expired');
+
+        if ($request->expectsJson()) {
+            return response()->json(
+                ['message' => $message] + Helper::formatStandardApiResponse('error', null, $message),
+                419
+            );
+        }
+
+        $forms = app(InterruptedFormService::class);
+        $page = $forms->pageOf($request);
+
+        if ($page && Auth::check()) {
+            // Signed in again meanwhile, only the page is from before that.
+            return redirect()->back()->with('error', $message)->withInput($forms->input($request));
+        }
+
+        if (! $page || ! in_array('auth', $request->route()?->gatherMiddleware() ?? [], true)) {
+            return redirect()->back()->with('error', $message);
+        }
+
+        $kept = $forms->keep($request, $page);
+
+        return redirect()
+            ->setIntendedUrl($page)
+            ->route('login')
+            ->with('warning', trans($kept ? 'general.signed_out_form_kept' : 'general.signed_out_not_saved'));
     }
 
  /**
