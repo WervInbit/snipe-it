@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
 use App\Services\WorkflowRunDefinitionService;
+use App\Services\WorkflowCheckValidity;
 use App\Services\WorkflowReadinessService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
@@ -46,7 +47,7 @@ class WorkflowReadinessIntegrityTest extends TestCase
 
         $this->assertTrue((bool) $asset->fresh()->tests_completed_ok);
 
-        $profileItems[0]->update(['sort_order' => 50]);
+        $profileItems[0]->update(['is_required' => false]);
 
         $asset->refresh();
         $this->assertFalse((bool) $asset->tests_completed_ok);
@@ -123,14 +124,14 @@ class WorkflowReadinessIntegrityTest extends TestCase
         }
     }
 
-    public function test_newer_unfinished_run_masks_an_older_passing_run(): void
+    public function test_newer_open_run_masks_an_older_passing_run(): void
     {
         [$asset, $profile, $profileItems, $hash] = $this->workflow();
         $passingRun = $this->createWorkflowRun($asset, $profile, $hash, now()->subHour());
         $this->createWorkflowResult($passingRun, $profileItems[0], TestResult::STATUS_PASS);
 
         $unfinishedRun = $this->createWorkflowRun($asset, $profile, $hash, null);
-        $this->createWorkflowResult($unfinishedRun, $profileItems[0], TestResult::STATUS_PASS);
+        $this->createWorkflowResult($unfinishedRun, $profileItems[0], TestResult::STATUS_NVT);
 
         $asset->refreshTestCompletionFlag();
 
@@ -138,9 +139,21 @@ class WorkflowReadinessIntegrityTest extends TestCase
         $this->assertSame($unfinishedRun->id, $asset->latestTestIssueSummary()['run']->id);
     }
 
-    public function test_model_change_profile_edit_and_legacy_null_hash_invalidate_readiness(): void
+    public function test_completely_answered_run_counts_when_its_finish_time_was_never_stored(): void
     {
-        foreach (['model', 'profile', 'null_hash'] as $scenario) {
+        [$asset, $profile, $profileItems, $hash] = $this->workflow();
+        $run = $this->createWorkflowRun($asset, $profile, $hash, null);
+        $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
+
+        $asset->refreshTestCompletionFlag();
+
+        $this->assertTrue((bool) $asset->fresh()->tests_completed_ok);
+    }
+
+    public function test_model_change_new_step_and_legacy_null_hash_invalidate_readiness(): void
+    {
+        foreach (['model', 'new_step', 'null_hash'] as $scenario) {
+            WorkflowProfile::query()->update(['is_active' => false]);
             [$asset, $profile, $profileItems, $hash] = $this->workflow();
             $run = $this->createWorkflowRun($asset, $profile, $scenario === 'null_hash' ? null : $hash);
             $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
@@ -148,9 +161,12 @@ class WorkflowReadinessIntegrityTest extends TestCase
             if ($scenario === 'model') {
                 $asset->model_number_id = ModelNumber::factory()->create()->id;
                 $asset->save();
-            } elseif ($scenario === 'profile') {
-                $profileItems[0]->sort_order = 50;
-                $profileItems[0]->save();
+            } elseif ($scenario === 'new_step') {
+                WorkflowProfileItem::factory()->create([
+                    'workflow_profile_id' => $profile->id,
+                    'workflow_item_id' => TestType::factory()->create(['applies_to_all' => true])->id,
+                    'is_required' => true,
+                ]);
             }
 
             $asset->refreshTestCompletionFlag();
@@ -171,18 +187,25 @@ class WorkflowReadinessIntegrityTest extends TestCase
         $this->assertFalse(app(WorkflowReadinessService::class)->isReady($asset, $profiles));
     }
 
-    public function test_component_identity_condition_and_lifecycle_changes_invalidate_readiness(): void
+    public function test_removed_and_swapped_parts_invalidate_only_the_steps_they_belong_to(): void
     {
-        foreach (['condition', 'lifecycle', 'same_definition_swap'] as $scenario) {
+        foreach (['condition', 'unrelated_swap', 'lifecycle', 'same_definition_swap'] as $scenario) {
+            WorkflowProfile::query()->update(['is_active' => false]);
             [$asset, $profile, $profileItems] = $this->workflow();
             $definition = ComponentDefinition::factory()->create();
+            $profileItems[0]->item->componentDefinitions()->sync([
+                $scenario === 'unrelated_swap'
+                    ? ComponentDefinition::factory()->create()->id
+                    : $definition->id,
+            ]);
             $component = ComponentInstance::factory()
                 ->installed($asset->id)
                 ->create(['component_definition_id' => $definition->id]);
             $hash = app(WorkflowRunDefinitionService::class)
                 ->forProfile($asset, $profile)['readiness_context_hash'];
             $run = $this->createWorkflowRun($asset, $profile, $hash);
-            $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
+            $result = $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
+            $result->update(['component_snapshot' => (new WorkflowCheckValidity($asset))->snapshot()]);
 
             if ($scenario === 'condition') {
                 $component->update([
@@ -197,7 +220,7 @@ class WorkflowReadinessIntegrityTest extends TestCase
                     'root_asset_id' => null,
                 ]);
 
-                if ($scenario === 'same_definition_swap') {
+                if (in_array($scenario, ['same_definition_swap', 'unrelated_swap'], true)) {
                     ComponentInstance::factory()
                         ->installed($asset->id)
                         ->create(['component_definition_id' => $definition->id]);
@@ -206,13 +229,18 @@ class WorkflowReadinessIntegrityTest extends TestCase
 
             $asset->refreshTestCompletionFlag();
 
-            $this->assertFalse((bool) $asset->fresh()->tests_completed_ok, $scenario);
+            $this->assertSame(
+                in_array($scenario, ['condition', 'unrelated_swap'], true),
+                (bool) $asset->fresh()->tests_completed_ok,
+                $scenario
+            );
         }
     }
 
-    public function test_item_execution_and_applicability_edits_invalidate_readiness_even_when_item_stays_applicable(): void
+    public function test_item_text_and_link_edits_keep_a_finished_check_while_the_item_stays_applicable(): void
     {
         foreach (['instructions', 'component_pivot'] as $scenario) {
+            WorkflowProfile::query()->update(['is_active' => false]);
             [$asset, $profile, $profileItems, $hash] = $this->workflow();
             $run = $this->createWorkflowRun($asset, $profile, $hash);
             $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
@@ -226,7 +254,7 @@ class WorkflowReadinessIntegrityTest extends TestCase
 
             $asset->refreshTestCompletionFlag();
 
-            $this->assertFalse((bool) $asset->fresh()->tests_completed_ok, $scenario);
+            $this->assertTrue((bool) $asset->fresh()->tests_completed_ok, $scenario);
         }
     }
 

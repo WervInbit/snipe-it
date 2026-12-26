@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Asset;
 use App\Models\TestRun;
-use App\Models\TestType;
 use App\Models\WorkflowProfile;
 use Illuminate\Support\Collection;
 
@@ -17,14 +16,16 @@ class WorkflowProgressionService
     public const STATE_COMPLETED_WITH_LEGACY_EVIDENCE = 'completed_with_legacy_evidence';
     public const STATE_STALE = 'stale';
 
-    public function __construct(private readonly WorkflowItemEvidenceService $evidence)
-    {
+    public function __construct(
+        private readonly WorkflowItemEvidenceService $evidence,
+        private readonly WorkflowRunDefinitionService $definitions
+    ) {
     }
 
     /**
-     * @return Collection
+     * @param array<string, mixed>|null $device The described device when the caller already has it.
      */
-    public function forAsset(Asset $asset): Collection
+    public function forAsset(Asset $asset, ?array $device = null): Collection
     {
         $profiles = WorkflowProfile::query()
             ->active()
@@ -34,11 +35,8 @@ class WorkflowProgressionService
             ->ordered()
             ->get();
         $profiles = $this->sortProfilesByDependencies($profiles);
-        $applicableItemIds = TestType::query()
-            ->forAsset($asset)
-            ->pluck('id')
-            ->map(fn ($id): int => (int) $id)
-            ->flip();
+        $device ??= $this->definitions->describeDevice($asset);
+        $applicableItemIds = collect($device['applicable_item_ids'])->flip();
 
         $runsByProfile = TestRun::query()
             ->where('asset_id', $asset->id)
@@ -53,18 +51,20 @@ class WorkflowProgressionService
             int $index
         ) use (
             $asset,
+            $device,
             $runsByProfile,
             $applicableItemIds
         ): array {
             /** @var TestRun|null $run */
             $run = $runsByProfile->get($profile->id, collect())->first();
-            $state = $this->runState($asset, $profile, $run);
+            $resolved = $this->evidence->forProfile($asset, $profile, $run, device: $device);
 
             return [
                 'position' => $index + 1,
                 'profile' => $profile,
                 'run' => $run,
-                'state' => $state,
+                'state' => $this->runState($resolved, $run),
+                'reopened_result_ids' => $resolved['reopened']->keys()->all(),
                 'has_applicable_items' => $profile->items->contains(
                     fn ($profileItem): bool => $profileItem->item !== null
                         && $applicableItemIds->has((int) $profileItem->workflow_item_id)
@@ -165,10 +165,11 @@ class WorkflowProgressionService
             ->first(fn (array $row): bool => (int) $row['profile']->id === (int) $profile->id);
     }
 
-    public function runState(Asset $asset, WorkflowProfile $profile, ?TestRun $run): string
+    /**
+     * @param array<string, mixed> $resolved
+     */
+    private function runState(array $resolved, ?TestRun $run): string
     {
-        $resolved = $this->evidence->forProfile($asset, $profile, $run);
-
         if ($run && !$resolved['run_is_current']) {
             return self::STATE_STALE;
         }
@@ -181,17 +182,9 @@ class WorkflowProgressionService
             return self::STATE_COMPLETED_WITH_ISSUES;
         }
 
-        if (!$resolved['ready']) {
-            return $run ? self::STATE_IN_PROGRESS : self::STATE_NOT_STARTED;
-        }
-
-        if ($resolved['has_legacy']) {
-            return self::STATE_COMPLETED_WITH_LEGACY_EVIDENCE;
-        }
-
-        return $run && $run->finished_at
-            ? self::STATE_COMPLETED_SUCCESSFULLY
-            : self::STATE_IN_PROGRESS;
+        return $resolved['has_legacy']
+            ? self::STATE_COMPLETED_WITH_LEGACY_EVIDENCE
+            : self::STATE_COMPLETED_SUCCESSFULLY;
     }
 
     /**

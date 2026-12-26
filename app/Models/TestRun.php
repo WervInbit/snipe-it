@@ -109,6 +109,18 @@ class TestRun extends SnipeModel
     }
 
     /**
+     * Whether this run counts for its workflow, or a newer one replaced it.
+     */
+    public function isLatest(): bool
+    {
+        return (int) static::query()
+            ->where('asset_id', $this->asset_id)
+            ->where('workflow_profile_id', $this->workflow_profile_id)
+            ->currentFirst()
+            ->value('id') === (int) $this->id;
+    }
+
+    /**
      * Model number associated with the asset at the time of the run.
      */
     public function modelNumber(): BelongsTo

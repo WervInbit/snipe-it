@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Models\Asset;
+use App\Models\Statuslabel;
 use App\Models\TestResult;
 use App\Models\TestRun;
 use App\Models\WorkflowLegacyAttestation;
 use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
+use App\Services\Assets\AssetStatusTransitionGuardService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class WorkflowItemEvidenceService
 {
@@ -18,15 +21,32 @@ class WorkflowItemEvidenceService
     public const STATE_LEGACY_ACCEPTED = 'legacy_accepted';
     public const STATE_LEGACY_STALE = 'legacy_stale';
 
-    public function __construct(private readonly WorkflowRunDefinitionService $definitions)
-    {
+    /** Sources of an answered check that has to be done again. */
+    public const REOPENED_SOURCES = [
+        WorkflowCheckValidity::CHANGED_COMPONENT,
+        WorkflowCheckValidity::CHANGED_VALUE,
+    ];
+
+    public function __construct(
+        private readonly WorkflowRunDefinitionService $definitions,
+        private readonly AssetStatusTransitionGuardService $statusGuard
+    ) {
     }
 
     /**
+     * Judge every step of a workflow on its own evidence.
+     *
+     * @param array<string, mixed>|null $definition The live definition when the caller already has it.
+     * @param array<string, mixed>|null $device The described device when the caller already has it.
      * @return array<string, mixed>
      */
-    public function forProfile(Asset $asset, WorkflowProfile $profile, ?TestRun $run = null): array
-    {
+    public function forProfile(
+        Asset $asset,
+        WorkflowProfile $profile,
+        ?TestRun $run = null,
+        ?array $definition = null,
+        ?array $device = null
+    ): array {
         $run ??= TestRun::query()
             ->where('asset_id', $asset->id)
             ->where('workflow_profile_id', $profile->id)
@@ -35,22 +55,18 @@ class WorkflowItemEvidenceService
             ->first();
 
         $run?->loadMissing('results');
-        $definition = $this->definitions->forProfile(
-            $asset,
-            $profile,
-            $run?->profile_display_order_snapshot
-        );
-        $knownHashes = [
-            $definition['readiness_context_hash'],
-            $definition['legacy_readiness_context_hash'],
-        ];
+        $definition ??= $this->definitions->forProfile($asset, $profile, $device);
+        $validity = new WorkflowCheckValidity($asset);
+        // Runs without a stored fingerprint predate reliable run contexts.
         $runIsCurrent = $run !== null
             && (int) $run->model_number_id === (int) $asset->getAttribute('model_number_id')
             && is_string($run->readiness_context_hash)
-            && strlen($run->readiness_context_hash) === 64
-            && collect($knownHashes)->contains(
-                fn (string $hash): bool => hash_equals($hash, $run->readiness_context_hash)
-            );
+            && strlen($run->readiness_context_hash) === 64;
+        // A device that left with its work finished is not asked for steps or
+        // specifications that were changed afterwards.
+        $finishedBeforeLeaving = $runIsCurrent
+            && $run->finished_at !== null
+            && $this->hasLeft($asset);
 
         $resultsByProfileItem = ($run?->results ?? collect())
             ->filter(fn (TestResult $result): bool => $result->workflow_profile_item_id !== null)
@@ -61,17 +77,32 @@ class WorkflowItemEvidenceService
             ->where('workflow_profile_id', $profile->id)
             ->get()
             ->keyBy('workflow_profile_item_id');
-        $itemHashes = $definition['profile_item_context_hashes'];
 
-        $entries = $definition['profile_items']->map(function (
+        // A step stops applying when its part is taken out. When it was done
+        // already it stays on the list, or the device would look finished.
+        $applicableIds = $definition['profile_items']->pluck('id');
+        $profileItems = $profile->items->filter(fn (WorkflowProfileItem $profileItem): bool =>
+            $applicableIds->contains($profileItem->id)
+            || ($profileItem->item !== null
+                && ($attestations->has($profileItem->id)
+                    || ($runIsCurrent && $resultsByProfileItem->get($profileItem->id, collect())->contains(
+                        fn (TestResult $result): bool => $result->status !== TestResult::STATUS_NVT
+                    )))
+                && $validity->missesPartOf($profileItem->item))
+        );
+
+        $entries = $profileItems->map(function (
             WorkflowProfileItem $profileItem
         ) use (
             $resultsByProfileItem,
             $attestations,
-            $itemHashes,
+            $definition,
+            $validity,
             $runIsCurrent,
+            $finishedBeforeLeaving,
             $profile
         ): array {
+            $item = $profileItem->item;
             $matchingResults = $resultsByProfileItem->get($profileItem->id, collect())
                 ->filter(fn (TestResult $result): bool =>
                     (int) $result->workflow_item_id === (int) $profileItem->workflow_item_id
@@ -81,22 +112,31 @@ class WorkflowItemEvidenceService
             $result = $matchingResults->count() === 1 ? $matchingResults->first() : null;
             /** @var WorkflowLegacyAttestation|null $attestation */
             $attestation = $attestations->get($profileItem->id);
-            $currentItemHash = $itemHashes->get($profileItem->id);
+            $expectedValue = $this->definitions->attributeFor($item, $definition)?->value;
             $state = self::STATE_PENDING;
             $source = 'none';
 
             if ($result && $runIsCurrent) {
-                $state = match ($result->status) {
-                    TestResult::STATUS_PASS => self::STATE_PASSED,
-                    TestResult::STATUS_FAIL => self::STATE_FAILED,
+                $change = $result->status === TestResult::STATUS_NVT
+                    ? null
+                    : $validity->resultChange($result, $item, $expectedValue);
+
+                if ($finishedBeforeLeaving && $change === WorkflowCheckValidity::CHANGED_VALUE) {
+                    $change = null;
+                }
+
+                $state = match (true) {
+                    $change !== null => self::STATE_PENDING,
+                    $result->status === TestResult::STATUS_PASS => self::STATE_PASSED,
+                    $result->status === TestResult::STATUS_FAIL => self::STATE_FAILED,
                     default => self::STATE_PENDING,
                 };
-                $source = 'result';
+                $source = $change ?? 'result';
             } elseif ($matchingResults->contains(
                 fn (TestResult $candidate): bool => $candidate->status === TestResult::STATUS_FAIL
             )) {
-                // A real failure remains visible even when a broader run context
-                // later becomes stale. Legacy evidence must never hide it.
+                // A real failure remains visible even when the run belongs to
+                // another model number. Legacy evidence must never hide it.
                 $state = self::STATE_FAILED;
                 $source = 'stale_result';
             } elseif ($runIsCurrent && $matchingResults->isNotEmpty()) {
@@ -105,8 +145,7 @@ class WorkflowItemEvidenceService
                 // not conceal inconsistent real execution records.
                 $state = self::STATE_PENDING;
                 $source = 'invalid_result';
-            } elseif ($attestation && is_string($currentItemHash)
-                && hash_equals($currentItemHash, $attestation->requirement_context_hash)) {
+            } elseif ($attestation && $validity->attestationChange($attestation, $item, $expectedValue) === null) {
                 $state = self::STATE_LEGACY_ACCEPTED;
                 $source = 'legacy';
             } elseif ($attestation) {
@@ -117,16 +156,21 @@ class WorkflowItemEvidenceService
             return [
                 'profile' => $profile,
                 'profile_item' => $profileItem,
-                'item' => $profileItem->item,
-                'label' => $profile->name . ': ' . $profileItem->item->name,
-                'required' => (bool) $profileItem->is_required,
+                'item' => $item,
+                'label' => $profile->name . ': ' . $item->name,
+                'required' => (bool) $profileItem->is_required
+                    && (! $finishedBeforeLeaving || ! $result || $result->is_required),
                 'state' => $state,
                 'source' => $source,
                 'result' => $result,
                 'attestation' => $attestation,
-                'requirement_context_hash' => $currentItemHash,
+                'expected_value' => $expectedValue,
             ];
         })->values();
+
+        if ($finishedBeforeLeaving) {
+            $entries = $entries->reject(fn (array $entry): bool => $entry['source'] === 'none')->values();
+        }
 
         $requiredEntries = $entries->where('required', true)->values();
         $gatingEntries = $requiredEntries->isNotEmpty() ? $requiredEntries : $entries;
@@ -143,9 +187,7 @@ class WorkflowItemEvidenceService
             true
         ));
         $answered = !$hasPending && $gatingEntries->isNotEmpty();
-        $ready = $answered
-            && !$hasFailure
-            && (!$hasActual || ($runIsCurrent && $run?->finished_at !== null));
+        $ready = $answered && !$hasFailure && (!$hasActual || $runIsCurrent);
         $basis = match (true) {
             !$ready => 'pending',
             $hasActual && $hasLegacy => 'mixed',
@@ -160,6 +202,9 @@ class WorkflowItemEvidenceService
             'run_is_current' => $runIsCurrent,
             'entries' => $entries,
             'gating_entries' => $gatingEntries,
+            'reopened' => $entries
+                ->whereIn('source', self::REOPENED_SOURCES)
+                ->keyBy(fn (array $entry): int => (int) $entry['result']->id),
             'answered' => $answered,
             'ready' => $ready,
             'has_failure' => $hasFailure,
@@ -175,35 +220,25 @@ class WorkflowItemEvidenceService
         ];
     }
 
-    public function syncRunFinishedAt(TestRun $run): void
+    /**
+     * @param array<string, mixed>|null $definition
+     */
+    public function syncRunFinishedAt(TestRun $run, ?array $definition = null): void
     {
         $run->loadMissing('asset', 'profile', 'results');
         if (!$run->asset) {
             return;
         }
 
-        if (!$run->profile) {
+        if ($run->profile && $run->isLatest()) {
+            $evidence = $this->forProfile($run->asset, $run->profile, $run, $definition);
+            $isComplete = $evidence['run_is_current'] && $evidence['answered'];
+        } else {
             $required = $run->results->where('is_required', true);
             $gating = $required->isNotEmpty() ? $required : $run->results;
             $isComplete = $gating->isNotEmpty()
                 && $gating->every(fn (TestResult $result): bool => $result->status !== TestResult::STATUS_NVT);
-
-            if ($isComplete && $run->finished_at === null) {
-                $run->finished_at = now();
-            } elseif (!$isComplete && $run->finished_at !== null) {
-                $run->finished_at = null;
-            }
-
-            if ($run->isDirty('finished_at')) {
-                $run->save();
-            }
-
-            return;
         }
-
-        $evidence = $this->forProfile($run->asset, $run->profile, $run);
-        $isComplete = $evidence['run_is_current']
-            && $evidence['answered'];
 
         if ($isComplete && $run->finished_at === null) {
             $run->finished_at = now();
@@ -214,5 +249,99 @@ class WorkflowItemEvidenceService
         if ($run->isDirty('finished_at')) {
             $run->save();
         }
+    }
+
+    /**
+     * Store what an answer was given for, so later part swaps and changed
+     * specifications can be told apart from edits that do not matter.
+     *
+     * @param array<string, mixed> $definition
+     */
+    public function rememberContext(TestResult $result, Asset $asset, array $definition): void
+    {
+        $attribute = $this->definitions->attributeFor($result->type, $definition);
+
+        $result->component_snapshot = (new WorkflowCheckValidity($asset))->snapshot();
+        $result->attribute_definition_id = $result->type?->attribute_definition_id;
+        $result->expected_value = $attribute?->value;
+        $result->expected_raw_value = $attribute?->rawValue;
+    }
+
+    /**
+     * Give the current run an open check for every step that was added to its
+     * workflow, or started to apply to the device, after the run was started.
+     *
+     * @param array<string, mixed> $evidence
+     */
+    public function addMissingResults(Asset $asset, TestRun $run, array $evidence): bool
+    {
+        if ($this->entriesWithoutResult($evidence)->isEmpty() || $this->hasLeft($asset)) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($asset, $run): bool {
+            $lockedAsset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
+            $latestRun = TestRun::query()
+                ->where('asset_id', $lockedAsset->id)
+                ->where('workflow_profile_id', $run->workflow_profile_id)
+                ->with(['profile', 'results'])
+                ->currentFirst()
+                ->first();
+
+            if (!$latestRun?->profile || (int) $latestRun->id !== (int) $run->id) {
+                return false;
+            }
+
+            $evidence = $this->forProfile($lockedAsset, $latestRun->profile, $latestRun);
+            $missing = $this->entriesWithoutResult($evidence);
+
+            foreach ($missing as $entry) {
+                $latestRun->results()->create(
+                    $this->definitions->openResultAttributes($entry['profile_item'], $evidence['definition'])
+                );
+            }
+
+            return $missing->isNotEmpty();
+        });
+    }
+
+    /**
+     * Right before a device leaves, only work that is complete at that moment
+     * may stay marked as finished. From then on that mark decides.
+     */
+    public function syncFinishedRuns(Asset $asset): void
+    {
+        TestRun::query()
+            ->where('asset_id', $asset->id)
+            ->currentFirst()
+            ->get()
+            ->unique('workflow_profile_id')
+            ->filter(fn (TestRun $run): bool => $run->finished_at !== null)
+            ->each(fn (TestRun $run) => $this->syncRunFinishedAt($run));
+    }
+
+    /**
+     * @param array<string, mixed> $evidence
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function entriesWithoutResult(array $evidence): Collection
+    {
+        return $evidence['run_is_current']
+            ? $evidence['entries']
+                ->filter(fn (array $entry): bool => in_array($entry['source'], ['none', 'legacy_stale'], true))
+                ->values()
+            : collect();
+    }
+
+    /**
+     * Sold, taken apart or destroyed. While its status changes, a device that
+     * leaves is judged one last time and one that comes back is judged again.
+     */
+    private function hasLeft(Asset $asset): bool
+    {
+        return collect([$asset->getOriginal('status_id'), $asset->getAttribute('status_id')])
+            ->unique()
+            ->every(fn ($statusId): bool => $statusId !== null
+                && $this->statusGuard->isLockedStatus(Statuslabel::query()->find($statusId)));
     }
 }

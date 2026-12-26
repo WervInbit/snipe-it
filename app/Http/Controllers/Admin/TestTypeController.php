@@ -68,7 +68,6 @@ class TestTypeController extends Controller
         $testType->categories()->sync($categoryIds);
         $testType->componentCategories()->sync($componentCategoryIds);
         $testType->componentDefinitions()->sync($componentDefinitionIds);
-        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()
             ->route('settings.testtypes.index')
@@ -90,10 +89,11 @@ class TestTypeController extends Controller
         $data['result_label_mode'] = $data['result_label_mode'] ?? WorkflowProfileItem::LABEL_MODE_PASS_FAIL;
 
         $testtype->update($data);
-        $testtype->categories()->sync($categoryIds);
-        $testtype->componentCategories()->sync($componentCategoryIds);
-        $testtype->componentDefinitions()->sync($componentDefinitionIds);
-        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
+        app(WorkflowReadinessCacheInvalidator::class)->invalidateAfterSync(
+            $testtype->categories()->sync($categoryIds),
+            $testtype->componentCategories()->sync($componentCategoryIds),
+            $testtype->componentDefinitions()->sync($componentDefinitionIds)
+        );
 
         return redirect()->route('settings.testtypes.index')
             ->with('success', trans('admin/testtypes/message.update.success'));

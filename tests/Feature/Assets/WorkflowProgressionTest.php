@@ -364,13 +364,13 @@ class WorkflowProgressionTest extends TestCase
     {
         $asset = Asset::factory()->create();
         [$profile, $profileItem] = $this->createProfileWithItem('Cleaning', 5);
-        $definition = app(WorkflowRunDefinitionService::class)->forProfile($asset, $profile);
         $run = TestRun::factory()->create([
             'asset_id' => $asset->id,
             'model_number_id' => $asset->model_number_id,
             'workflow_profile_id' => $profile->id,
             'profile_display_order_snapshot' => 5,
-            'readiness_context_hash' => $definition['legacy_readiness_context_hash'],
+            // Runs from earlier versions carry fingerprints nothing computes any more.
+            'readiness_context_hash' => hash('sha256', 'earlier definition'),
             'started_at' => now()->subMinute(),
             'finished_at' => now(),
         ]);

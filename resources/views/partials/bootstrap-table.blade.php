@@ -945,6 +945,7 @@
         workflowOk: '{{ trans('tests.latest_run_ok_short') }}',
         workflowAttention: '{{ trans('tests.latest_run_attention_short') }}',
         workflowMissing: '{{ trans('tests.latest_run_missing_short') }}',
+        workflowUpdating: '{{ trans('tests.latest_run_updating_short') }}',
         workflowLegacy: '{{ trans('tests.legacy_accepted') }}',
         workflowMixed: '{{ trans('tests.legacy_mixed') }}',
         legacyNotExecuted: '{{ trans('tests.legacy_not_executed_short') }}'
@@ -1063,6 +1064,9 @@
         if (status === 'ok') {
             labelClass = 'label-success';
             labelText = latestTestsLabels.workflowOk;
+        } else if (status === 'attention' && row.test_workflow_status_source === 'stale') {
+            // Waiting for the background refresh, so nothing is known yet.
+            labelText = latestTestsLabels.workflowUpdating;
         } else if (status === 'attention') {
             labelClass = 'label-warning';
             labelText = latestTestsLabels.workflowAttention;

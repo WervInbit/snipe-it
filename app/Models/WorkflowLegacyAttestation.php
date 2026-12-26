@@ -27,6 +27,8 @@ class WorkflowLegacyAttestation extends SnipeModel
         'item_name_snapshot',
         'item_slug_snapshot',
         'requirement_context_hash',
+        'component_snapshot',
+        'expected_value',
         'source_note',
         'source_tested_at',
         'accepted_by',
@@ -61,6 +63,7 @@ class WorkflowLegacyAttestation extends SnipeModel
     ];
 
     protected $casts = [
+        'component_snapshot' => 'array',
         'source_tested_at' => 'date',
         'accepted_at' => 'datetime',
         'superseded_at' => 'datetime',

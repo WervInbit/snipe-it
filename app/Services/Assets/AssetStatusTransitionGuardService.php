@@ -19,7 +19,7 @@ class AssetStatusTransitionGuardService
     {
         $readinessTransition = Asset::statusRequiresTestAck($targetStatus);
         $lockedExit = $this->isLockedExit($asset, $targetStatus);
-        $workflowIssues = $readinessTransition ? $this->workflowIssueLines($asset) : [];
+        $workflowIssues = $readinessTransition ? $this->workflowIssueLines($asset, $targetStatus) : [];
         $componentIssues = $readinessTransition
             ? $this->componentIssues->warningLinesForAsset($asset)
             : [];
@@ -85,8 +85,12 @@ class AssetStatusTransitionGuardService
     /**
      * @return array<int, string>
      */
-    private function workflowIssueLines(Asset $asset): array
+    private function workflowIssueLines(Asset $asset, Statuslabel $targetStatus): array
     {
+        // Judge the device with the status it is about to get, as saving does.
+        $asset = clone $asset;
+        $asset->setAttribute('status_id', $targetStatus->id);
+
         if (
             $asset->blockingSaleReadinessProfiles()->isEmpty()
             && (bool) $asset->getAttribute('tests_completed_ok')

@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\Asset;
+use App\Models\TestResult;
 use App\Models\TestType;
 use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
 use App\Services\Components\AssetComponentRosterRow;
 use App\Services\Components\AssetComponentRosterService;
 use App\Services\ModelAttributes\EffectiveAttributeResolver;
+use App\Services\ModelAttributes\ResolvedAttribute;
 use Illuminate\Support\Collection;
 
 class WorkflowRunDefinitionService
@@ -20,22 +22,17 @@ class WorkflowRunDefinitionService
     }
 
     /**
-     * Build the live, applicable definition used both to create and validate a run.
+     * What is true for the device whatever the workflow: its specifications,
+     * its parts and the steps that apply to it. Work this out once when going
+     * through several workflows.
      *
      * @return array{
-     *     profile_items: Collection<int, WorkflowProfileItem>,
-     *     resolved_attributes: Collection,
-     *     resolved_by_definition: Collection,
-     *     readiness_context_hash: string,
-     *     legacy_readiness_context_hash: string,
-     *     profile_item_context_hashes: Collection<int, string>
+     *     resolved_attributes: Collection<int, ResolvedAttribute>,
+     *     roster_rows: Collection,
+     *     applicable_item_ids: array<int, int>
      * }
      */
-    public function forProfile(
-        Asset $asset,
-        WorkflowProfile $profile,
-        ?int $legacyProfileDisplayOrder = null
-    ): array
+    public function describeDevice(Asset $asset): array
     {
         if ($asset->exists) {
             foreach ([
@@ -49,15 +46,36 @@ class WorkflowRunDefinitionService
             }
         }
 
-        $resolved = $this->attributeResolver->resolveForAsset($asset);
-        $roster = $this->rosterService->buildForAsset($asset);
+        return [
+            'resolved_attributes' => $this->attributeResolver->resolveForAsset($asset),
+            'roster_rows' => $this->rosterService->buildForAsset($asset)->rows,
+            'applicable_item_ids' => TestType::query()
+                ->forAsset($asset)
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all(),
+        ];
+    }
+
+    /**
+     * Build the live, applicable definition used both to create and validate a run.
+     *
+     * @param array<string, mixed>|null $device The described device when the caller already has it.
+     * @return array{
+     *     profile_items: Collection<int, WorkflowProfileItem>,
+     *     resolved_attributes: Collection,
+     *     resolved_by_definition: Collection,
+     *     readiness_context_hash: string,
+     *     profile_item_context_hashes: Collection<int, string>
+     * }
+     */
+    public function forProfile(Asset $asset, WorkflowProfile $profile, ?array $device = null): array
+    {
+        $device ??= $this->describeDevice($asset);
+        $resolved = $device['resolved_attributes'];
         $resolvedByDefinition = $resolved->keyBy(
             fn ($attribute) => $attribute->definition->id
         );
-        $applicableItemIds = TestType::query()
-            ->forAsset($asset)
-            ->pluck('id')
-            ->all();
 
         $profile->load([
             'categories',
@@ -68,10 +86,10 @@ class WorkflowRunDefinitionService
         ]);
         $profileItems = $profile->items
             ->filter(fn (WorkflowProfileItem $profileItem): bool => $profileItem->item !== null
-                && in_array($profileItem->workflow_item_id, $applicableItemIds, true))
+                && in_array((int) $profileItem->workflow_item_id, $device['applicable_item_ids'], true))
             ->values();
 
-        $componentContexts = $roster->rows
+        $componentContexts = $device['roster_rows']
             ->filter(fn ($row): bool => $row instanceof AssetComponentRosterRow)
             ->map(function (AssetComponentRosterRow $row): array {
                 $definition = $row->component?->componentDefinition
@@ -156,37 +174,6 @@ class WorkflowRunDefinitionService
             })->values()->all(),
         ];
 
-        $legacyContext = $context;
-        $legacyContext['schema'] = 1;
-        $legacyContext['profile'] = [
-            'id' => (int) $profile->id,
-            'name' => (string) $profile->name,
-            'slug' => (string) $profile->slug,
-            'description' => (string) $profile->description,
-            'is_active' => (bool) $profile->is_active,
-            'is_default' => (bool) $profile->is_default,
-            'blocks_sale_readiness' => (bool) $profile->blocks_sale_readiness,
-            'display_order' => $legacyProfileDisplayOrder ?? (int) $profile->display_order,
-            'category_ids' => $profile->categories
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->sort()
-                ->values()
-                ->all(),
-        ];
-        $legacyContext['items'] = collect($context['items'])
-            ->map(function (array $itemContext, int $index) use ($profileItems): array {
-                /** @var WorkflowProfileItem $profileItem */
-                $profileItem = $profileItems->get($index);
-                $itemContext['is_required'] = (bool) $profileItem->item->is_required;
-                $itemContext['result_label_mode'] = $profileItem->item->result_label_mode
-                    ?: WorkflowProfileItem::LABEL_MODE_PASS_FAIL;
-
-                return $itemContext;
-            })
-            ->values()
-            ->all();
-
         $profileItemContextHashes = collect($context['items'])
             ->mapWithKeys(function (array $itemContext) use ($componentContexts, $context): array {
                 $componentScoped = $itemContext['component_category_ids'] !== []
@@ -235,15 +222,46 @@ class WorkflowRunDefinitionService
                 'sha256',
                 json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
             ),
-            'legacy_readiness_context_hash' => hash(
-                'sha256',
-                json_encode(
-                    $legacyContext,
-                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-                )
-            ),
             'profile_item_context_hashes' => $profileItemContextHashes,
         ];
+    }
+
+    /**
+     * An open check in a run for one step of its workflow.
+     *
+     * @param array<string, mixed> $definition
+     * @return array<string, mixed>
+     */
+    public function openResultAttributes(WorkflowProfileItem $profileItem, array $definition): array
+    {
+        $item = $profileItem->item;
+        $attribute = $this->attributeFor($item, $definition);
+
+        return [
+            'workflow_item_id' => $item->id,
+            'workflow_profile_item_id' => $profileItem->id,
+            'attribute_definition_id' => $item->attribute_definition_id,
+            'status' => TestResult::STATUS_NVT,
+            'note' => null,
+            'expected_value' => $attribute?->value,
+            'expected_raw_value' => $attribute?->rawValue,
+            'is_required' => $profileItem->is_required,
+            'result_label_mode' => $profileItem->result_label_mode
+                ?: WorkflowProfileItem::LABEL_MODE_PASS_FAIL,
+            'sort_order' => $profileItem->sort_order,
+        ];
+    }
+
+    /**
+     * The specification a step compares against, as it is on this device now.
+     *
+     * @param array<string, mixed> $definition
+     */
+    public function attributeFor(?TestType $item, array $definition): ?ResolvedAttribute
+    {
+        return $item?->attribute_definition_id
+            ? $definition['resolved_by_definition']->get($item->attribute_definition_id)
+            : null;
     }
 
     private function componentRowContext(AssetComponentRosterRow $row): array

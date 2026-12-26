@@ -31,6 +31,9 @@
                     <span class="testing-card__optional">{{ trans('tests.optional') }}</span>
                 @endif
             </div>
+            @if(!empty($result['notice']))
+                <div class="testing-card__notice" data-testid="check-notice">{{ $result['notice'] }}</div>
+            @endif
             </div>
             @if(!empty($result['instructions']))
                 <button type="button"

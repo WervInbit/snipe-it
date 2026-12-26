@@ -230,30 +230,12 @@ class TestRunController extends Controller
                     continue;
                 }
 
-                $testType = $profileItem->item;
-                $attribute = null;
-
-                if ($testType->attribute_definition_id) {
-                    $attribute = $resolvedByDefinition->get($testType->attribute_definition_id);
-
-                    if (!$attribute) {
-                        continue;
-                    }
+                if ($profileItem->item->attribute_definition_id
+                    && !$definitions->attributeFor($profileItem->item, $definition)) {
+                    continue;
                 }
 
-                $run->results()->create([
-                    'workflow_item_id' => $testType->id,
-                    'workflow_profile_item_id' => $profileItem->id,
-                    'attribute_definition_id' => $testType->attribute_definition_id,
-                    'status' => TestResult::STATUS_NVT,
-                    'note' => null,
-                    'expected_value' => $attribute?->value,
-                    'expected_raw_value' => $attribute?->rawValue,
-                    'is_required' => $profileItem->is_required,
-                    'result_label_mode' => $profileItem->result_label_mode
-                        ?: WorkflowProfileItem::LABEL_MODE_PASS_FAIL,
-                    'sort_order' => $profileItem->sort_order,
-                ]);
+                $run->results()->create($definitions->openResultAttributes($profileItem, $definition));
             }
 
             $extraSortOrder = (int) ($profileItems->max('sort_order') ?? -1) + 1;

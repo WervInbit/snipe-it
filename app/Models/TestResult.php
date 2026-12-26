@@ -49,6 +49,7 @@ class TestResult extends SnipeModel
         'photo_path',
         'expected_value',
         'expected_raw_value',
+        'component_snapshot',
         'is_required',
         'result_label_mode',
         'sort_order',
@@ -69,6 +70,7 @@ class TestResult extends SnipeModel
     ];
 
     protected $casts = [
+        'component_snapshot' => 'array',
         'is_required' => 'bool',
         'sort_order' => 'int',
     ];

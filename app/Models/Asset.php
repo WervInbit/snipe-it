@@ -17,6 +17,8 @@ use App\Models\Traits\HasUploads;
 use App\Models\Traits\Searchable;
 use App\Presenters\AssetPresenter;
 use App\Presenters\Presentable;
+use App\Services\Assets\AssetStatusTransitionGuardService;
+use App\Services\WorkflowItemEvidenceService;
 use App\Services\WorkflowReadinessService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -453,6 +455,24 @@ class Asset extends Depreciable
                                 throw new \DomainException('requires_ack_failed_tests');
                             }
                         }
+                    }
+                }
+
+                if ($asset->exists) {
+                    $statusGuard = app(AssetStatusTransitionGuardService::class);
+                    $leaves = $statusGuard->isLockedStatus($newStatus);
+                    $hadLeft = $statusGuard->isLockedStatus(
+                        Statuslabel::find($asset->getOriginal('status_id'))
+                    );
+
+                    if ($leaves && !$hadLeft) {
+                        // Checks that are still open must stay visible as open.
+                        app(WorkflowItemEvidenceService::class)->syncFinishedRuns($asset);
+                    } elseif ($hadLeft && !$leaves) {
+                        // Back in the workshop: steps added since then count again.
+                        $asset->tests_completed_ok = false;
+                        $asset->workflow_readiness_checked_at = null;
+                        $asset->workflow_readiness_basis = null;
                     }
                 }
 
@@ -1452,10 +1472,11 @@ class Asset extends Depreciable
             return $this->latestSingleRunIssueSummary();
         }
 
-        $summary = app(WorkflowReadinessService::class)->summary($this, $blockingProfiles);
+        $device = app(\App\Services\WorkflowRunDefinitionService::class)->describeDevice($this);
+        $summary = app(WorkflowReadinessService::class)->summary($this, $blockingProfiles, $device);
         $requiredProfileIds = $blockingProfiles->pluck('id')->map(fn ($id): int => (int) $id);
         $configurationBlockers = app(\App\Services\WorkflowProgressionService::class)
-            ->forAsset($this)
+            ->forAsset($this, $device)
             ->filter(fn (array $row): bool => $requiredProfileIds->contains((int) $row['profile']->id))
             ->flatMap(fn (array $row) => $row['blockers'])
             ->filter(fn (array $blocker): bool => in_array(
@@ -1496,7 +1517,14 @@ class Asset extends Depreciable
         ) ? $summary['evidence_basis'] : null;
 
         if ($quiet) {
-            $this->saveQuietly();
+            // A background refresh is not an edit of the asset: updated_at, the
+            // history and an open status confirmation stay as they are.
+            $columns = ['tests_completed_ok', 'workflow_readiness_checked_at', 'workflow_readiness_basis'];
+            static::withoutGlobalScopes()
+                ->whereKey($this->getKey())
+                ->toBase()
+                ->update(array_intersect_key($this->getAttributes(), array_flip($columns)));
+            $this->syncOriginalAttributes($columns);
 
             return;
         }

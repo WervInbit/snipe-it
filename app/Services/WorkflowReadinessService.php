@@ -15,9 +15,10 @@ class WorkflowReadinessService
 
     /**
      * @param Collection<int, WorkflowProfile> $profiles
+     * @param array<string, mixed>|null $device The described device when the caller already has it.
      * @return array<string, mixed>
      */
-    public function summary(Asset $asset, Collection $profiles): array
+    public function summary(Asset $asset, Collection $profiles, ?array $device = null): array
     {
         $runs = collect();
         $failed = collect();
@@ -37,7 +38,7 @@ class WorkflowReadinessService
                 $runs->push($run);
             }
 
-            $resolved = $this->evidence->forProfile($asset, $profile, $run);
+            $resolved = $this->evidence->forProfile($asset, $profile, $run, device: $device);
             $profileEvidence->put((int) $profile->id, $resolved);
             $itemStates = $itemStates->concat($resolved['entries']);
 

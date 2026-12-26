@@ -30,6 +30,10 @@ class Kernel extends ConsoleKernel
         if (app()->environment('local')) {
             $schedule->call([\App\Services\Ocr\DeviceLabelOcrPhotos::class, 'prune'])->hourly();
         }
+        // Last, because it may use most of its minute after a workflow change.
+        $schedule->command('workflow:refresh-readiness-cache --stale --max-seconds=50')
+            ->everyMinute()
+            ->withoutOverlapping(5);
     }
 
     /**

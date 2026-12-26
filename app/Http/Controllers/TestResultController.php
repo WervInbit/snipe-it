@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Asset;
 use App\Models\AttributeDefinition;
+use App\Models\TestAudit;
 use App\Models\TestResult;
 use App\Models\TestResultPhoto;
 use App\Models\TestRun;
 use App\Models\WorkflowProfileItem;
+use App\Services\WorkflowCheckValidity;
 use App\Services\WorkflowEvidencePhotoService;
 use App\Services\WorkflowProgressionService;
 use App\Services\LegacyWorkflowAttestationService;
@@ -15,6 +17,7 @@ use App\Services\WorkflowItemEvidenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -26,31 +29,26 @@ class TestResultController extends Controller
 {
     public function __construct(
         private readonly WorkflowEvidencePhotoService $workflowEvidencePhotos,
-        private readonly LegacyWorkflowAttestationService $legacyAttestations
+        private readonly LegacyWorkflowAttestationService $legacyAttestations,
+        private readonly WorkflowItemEvidenceService $itemEvidence
     ) {
     }
 
-    public function active(
-        Asset $asset,
-        WorkflowProgressionService $progressionService,
-        WorkflowItemEvidenceService $itemEvidence
-    )
+    public function active(Asset $asset, WorkflowProgressionService $progressionService)
     {
         $this->authorize('view', $asset);
 
         $requestedRunId = request()->query('run');
+        $withResults = [
+            'results' => function ($query) {
+                $query
+                    ->with(['type', 'attributeDefinition', 'photos'])
+                    ->orderBy('sort_order')
+                    ->orderBy('id');
+            },
+        ];
         $runsQuery = $asset->tests()
-            ->with([
-                'results' => function ($query) {
-                    $query
-                        ->with(['type', 'attributeDefinition', 'photos'])
-                        ->orderBy('sort_order')
-                        ->orderBy('id');
-                },
-                'profile',
-                'user',
-                'guardOverrideUser',
-            ]);
+            ->with([...$withResults, 'profile', 'user', 'guardOverrideUser']);
         if ($requestedRunId) {
             $run = $runsQuery->whereKey($requestedRunId)->first();
             abort_unless($run, 404);
@@ -88,20 +86,59 @@ class TestResultController extends Controller
             ]);
         }
 
-        $results = $run->results->map(function (TestResult $result) use ($asset, $run) {
+        $resolvedEvidence = $run->profile
+            ? $this->itemEvidence->forProfile($asset, $run->profile, $run)
+            : null;
+        $isLatestRun = $run->isLatest();
+        if (
+            $canUpdateResults
+            && $isLatestRun
+            && $resolvedEvidence
+            && $this->itemEvidence->addMissingResults($asset, $run, $resolvedEvidence)
+        ) {
+            $run->load($withResults);
+            $resolvedEvidence = $this->itemEvidence->forProfile(
+                $asset,
+                $run->profile,
+                $run,
+                $resolvedEvidence['definition']
+            );
+        }
+
+        // A replaced run is shown as it was recorded.
+        $entries = $this->entriesByResult($isLatestRun ? $resolvedEvidence : null);
+        $dropped = $this->resultsOutsideWorkflow($run, $isLatestRun ? $resolvedEvidence : null);
+        $position = $entries->keys()->flip();
+        $shownResults = $run->results
+            ->reject(fn (TestResult $result): bool => $dropped->has($result->id) && !$this->hasRecordedWork($result))
+            ->sortBy(fn (TestResult $result): int => $position->get($result->id, PHP_INT_MAX));
+
+        $results = $shownResults->map(function (TestResult $result) use ($asset, $run, $entries, $dropped) {
             $definition = $result->attributeDefinition;
             $type = $result->type;
-            $isRequired = $result->is_required;
-            $labelMode = $result->result_label_mode ?: WorkflowProfileItem::LABEL_MODE_PASS_FAIL;
+            $entry = $entries->get($result->id);
+            $isRequired = $entry ? $entry['required'] : ($result->is_required && !$dropped->has($result->id));
+            $labelMode = ($entry ? $entry['profile_item']->result_label_mode : $result->result_label_mode)
+                ?: WorkflowProfileItem::LABEL_MODE_PASS_FAIL;
+            $reopened = $entry && in_array($entry['source'], WorkflowItemEvidenceService::REOPENED_SOURCES, true);
 
             $label = $definition?->label ?? $type?->name ?? trans('general.unknown');
             $slug = $type?->slug ?? Str::slug($label ?? 'result');
             $instructions = trim((string)($type?->instructions ?: $definition?->instructions ?: $definition?->help_text ?: ''));
-            $expected = $result->expected_value;
+            // An open check is about the device as it is now.
+            $expected = $entry && ($reopened || $result->status === TestResult::STATUS_NVT)
+                ? $entry['expected_value']
+                : $result->expected_value;
 
             if ($definition && $definition->datatype === AttributeDefinition::DATATYPE_BOOL && $expected !== null) {
                 $expected = $expected === '1' ? trans('general.yes') : trans('general.no');
             }
+
+            $notice = match (true) {
+                $reopened => $this->reopenedNotice($entry),
+                $dropped->has($result->id) => trans('tests.check_no_longer_applies'),
+                default => null,
+            };
 
             $photos = $result->photos->map(function (TestResultPhoto $photo) use ($asset, $run, $result) {
                 return [
@@ -112,7 +149,8 @@ class TestResultController extends Controller
 
             return [
                 'id' => $result->id,
-                'status' => $result->status,
+                'status' => $reopened ? TestResult::STATUS_NVT : $result->status,
+                'notice' => $notice,
                 'label' => $label,
                 'slug' => $slug,
                 'note' => $result->note,
@@ -132,9 +170,6 @@ class TestResultController extends Controller
             ];
         })->values();
 
-        $resolvedEvidence = $run->profile
-            ? $itemEvidence->forProfile($asset, $run->profile, $run)
-            : null;
         $legacyEntries = collect($resolvedEvidence['entries'] ?? [])
             ->where('state', WorkflowItemEvidenceService::STATE_LEGACY_ACCEPTED)
             ->values();
@@ -224,14 +259,17 @@ class TestResultController extends Controller
         try {
             DB::transaction(function () use (
                 $request,
+                $asset,
                 $testRun,
                 $storedPaths,
                 &$obsoletePaths
             ): void {
-                foreach ($testRun->results as $result) {
+                [$lockedAsset, $lockedRun, $evidence] = $this->lockRun($asset, $testRun);
+
+                foreach ($lockedRun->results()->with('photos')->get() as $result) {
                     $status = $request->input('status.'.$result->id);
                     if (in_array($status, TestResult::STATUSES, true)) {
-                        $result->status = $status;
+                        $this->answer($result, $status, $lockedAsset, $evidence);
                     }
                     $result->note = $request->input('note.'.$result->id);
 
@@ -252,11 +290,11 @@ class TestResultController extends Controller
 
                     $result->save();
                     if ($result->status !== TestResult::STATUS_NVT) {
-                        $this->legacyAttestations->supersedeForResult($testRun->asset, $result);
+                        $this->legacyAttestations->supersedeForResult($lockedAsset, $result);
                     }
                 }
 
-                $testRun->syncFinishedAtFromResults();
+                $this->finishSaving($lockedAsset, $lockedRun, $evidence);
             });
         } catch (Throwable $exception) {
             $this->deleteEvidencePaths($storedPaths);
@@ -264,8 +302,6 @@ class TestResultController extends Controller
         }
 
         $this->deleteEvidencePaths($obsoletePaths);
-
-        $asset->refreshTestCompletionFlag();
 
         return redirect()->route('test-runs.index', $asset->id)
             ->with('success', trans('tests.run_saved'));
@@ -441,7 +477,8 @@ class TestResultController extends Controller
         try {
             DB::transaction(function () use (
                 $request,
-                $result,
+                $asset,
+                &$result,
                 $testRun,
                 $storedPaths,
                 &$updated,
@@ -449,14 +486,13 @@ class TestResultController extends Controller
                 &$obsoletePaths,
                 &$newPhotoIds
             ): void {
+                [$lockedAsset, $lockedRun, $evidence] = $this->lockRun($asset, $testRun);
+                $result = $lockedRun->results()->with('photos')->findOrFail($result->id);
+
                 if ($request->has('status')) {
-                    $status = $request->input('status');
-                    if ($status === null || $status === '') {
-                        $result->status = TestResult::STATUS_NVT;
-                        $response['status'] = TestResult::STATUS_NVT;
-                        $updated = true;
-                    } elseif (in_array($status, TestResult::STATUSES, true)) {
-                        $result->status = $status;
+                    $status = $request->input('status') ?: TestResult::STATUS_NVT;
+                    if (in_array($status, TestResult::STATUSES, true)) {
+                        $this->answer($result, $status, $lockedAsset, $evidence);
                         $response['status'] = $status;
                         $updated = true;
                     }
@@ -510,9 +546,9 @@ class TestResultController extends Controller
                 if ($updated) {
                     $result->save();
                     if ($result->status !== TestResult::STATUS_NVT) {
-                        $this->legacyAttestations->supersedeForResult($testRun->asset, $result);
+                        $this->legacyAttestations->supersedeForResult($lockedAsset, $result);
                     }
-                    $testRun->syncFinishedAtFromResults();
+                    $this->finishSaving($lockedAsset, $lockedRun, $evidence);
                 }
             });
         } catch (Throwable $exception) {
@@ -521,10 +557,6 @@ class TestResultController extends Controller
         }
 
         $this->deleteEvidencePaths($obsoletePaths);
-
-        if ($updated) {
-            $asset->refreshTestCompletionFlag();
-        }
 
         $result->unsetRelation('photos');
         $result->load('photos');
@@ -551,6 +583,130 @@ class TestResultController extends Controller
         $response['message'] = trans('general.saved');
 
         return response()->json($response);
+    }
+
+    /**
+     * Take the one lock every change to the checks of a device uses, so two
+     * quick taps are handled one after the other and both see all answers.
+     *
+     * @return array{0: Asset, 1: TestRun, 2: array<string, mixed>|null}
+     */
+    private function lockRun(Asset $asset, TestRun $testRun): array
+    {
+        $lockedAsset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
+        $lockedRun = TestRun::query()->with(['profile', 'results'])->findOrFail($testRun->id);
+        $lockedRun->setRelation('asset', $lockedAsset);
+
+        return [
+            $lockedAsset,
+            $lockedRun,
+            $lockedRun->profile && $lockedRun->isLatest()
+                ? $this->itemEvidence->forProfile($lockedAsset, $lockedRun->profile, $lockedRun)
+                : null,
+        ];
+    }
+
+    /**
+     * Set an answer and remember what it was given for.
+     *
+     * @param array<string, mixed>|null $evidence
+     */
+    private function answer(TestResult $result, string $status, Asset $asset, ?array $evidence): void
+    {
+        if ($evidence && $evidence['run_is_current'] && $status !== TestResult::STATUS_NVT) {
+            if ($evidence['reopened']->has((int) $result->id)) {
+                // Show in the audit trail that the old answer was replaced,
+                // also when the new one happens to be the same.
+                $result->status = TestResult::STATUS_NVT;
+                $result->save();
+            }
+
+            $this->itemEvidence->rememberContext($result, $asset, $evidence['definition']);
+        }
+
+        $result->status = $status;
+    }
+
+    /**
+     * @param array<string, mixed>|null $evidence How the run was judged before saving.
+     */
+    private function finishSaving(Asset $asset, TestRun $run, ?array $evidence): void
+    {
+        if ($evidence && $evidence['reopened']->isNotEmpty()) {
+            // A run with checks that had to be done again finishes anew.
+            $run->finished_at = null;
+        }
+
+        $run->unsetRelation('results');
+        $this->itemEvidence->syncRunFinishedAt($run, $evidence['definition'] ?? null);
+        $asset->refreshTestCompletionFlag();
+    }
+
+    /**
+     * How the checks of a run are judged, by result id. Empty for a run that
+     * belongs to another model number: that one is shown as it was recorded.
+     *
+     * @param array<string, mixed>|null $evidence
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function entriesByResult(?array $evidence): Collection
+    {
+        return $evidence && $evidence['run_is_current']
+            ? $evidence['entries']
+                ->filter(fn (array $entry): bool => $entry['result'] !== null)
+                ->keyBy(fn (array $entry): int => (int) $entry['result']->id)
+            : collect();
+    }
+
+    /**
+     * Checks whose step was taken out of the workflow or no longer applies to
+     * the device. One-off extra checks never belonged to the workflow.
+     *
+     * @param array<string, mixed>|null $evidence
+     * @return Collection<int, bool>
+     */
+    private function resultsOutsideWorkflow(TestRun $run, ?array $evidence): Collection
+    {
+        if (!$evidence || !$evidence['run_is_current']) {
+            return collect();
+        }
+
+        $applicable = $evidence['entries']->pluck('profile_item.id')->map(fn ($id): int => (int) $id);
+        $unlinked = $run->results->whereNull('workflow_profile_item_id')->pluck('id');
+        $removedSteps = $unlinked->isEmpty()
+            ? collect()
+            : TestAudit::query()
+                ->where('auditable_type', TestResult::class)
+                ->whereIn('auditable_id', $unlinked)
+                ->where('field', 'workflow_profile_item_id')
+                ->whereNotNull('after')
+                ->pluck('auditable_id')
+                ->map(fn ($id): int => (int) $id);
+
+        return $run->results
+            ->filter(fn (TestResult $result): bool => $result->workflow_profile_item_id === null
+                ? $removedSteps->contains((int) $result->id)
+                : !$applicable->contains((int) $result->workflow_profile_item_id))
+            ->mapWithKeys(fn (TestResult $result): array => [(int) $result->id => true]);
+    }
+
+    private function hasRecordedWork(TestResult $result): bool
+    {
+        return $result->status !== TestResult::STATUS_NVT
+            || trim((string) $result->note) !== ''
+            || $result->photos->isNotEmpty();
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function reopenedNotice(array $entry): string
+    {
+        if ($entry['source'] === WorkflowCheckValidity::CHANGED_COMPONENT) {
+            return trans('tests.check_again_component');
+        }
+
+        return trans('tests.check_again_specification');
     }
 
     /**

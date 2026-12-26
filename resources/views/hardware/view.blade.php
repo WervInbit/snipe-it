@@ -2130,13 +2130,18 @@ body.status-history-drawer-open {
                         </div>
                         <div class="row">
                             <div class="col-md-12">
+                                @php
+                                    $reopenedResultIds = $workflowProgression->flatMap(fn (array $row) => $row['reopened_result_ids']);
+                                @endphp
                                 <div class="hardware-tests-run-list" data-testid="hardware-tests-run-list">
                                     @forelse ($asset->tests as $run)
                                         @php
                                             $timestamp = $run->finished_at ?: $run->created_at;
-                                            $passes = $run->results->where('status', 'pass')->count();
-                                            $fails = $run->results->where('status', 'fail')->count();
-                                            $nvts = $run->results->where('status', 'nvt')->count();
+                                            $countedResults = $run->results->whereNotIn('id', $reopenedResultIds);
+                                            $passes = $countedResults->where('status', 'pass')->count();
+                                            $fails = $countedResults->where('status', 'fail')->count();
+                                            $nvts = $countedResults->where('status', 'nvt')->count();
+                                            $reopened = $run->results->count() - $countedResults->count();
                                             $detailId = 'hardware-test-run-' . $run->id;
                                         @endphp
                                         <div class="hardware-test-run-row" data-testid="hardware-test-run-row">
@@ -2164,6 +2169,9 @@ body.status-history-drawer-open {
                                                         {{ $fails }} {{ trans('tests.fail') }}
                                                         @if ($nvts)
                                                             &middot; {{ $nvts }} {{ trans('tests.nvt') }}
+                                                        @endif
+                                                        @if ($reopened)
+                                                            &middot; {{ $reopened }} {{ mb_strtolower(trans('tests.check_again')) }}
                                                         @endif
                                                     </span>
                                                     <span class="hardware-test-run-row__chevron" aria-hidden="true">
@@ -2207,7 +2215,7 @@ body.status-history-drawer-open {
                                                                             <x-icon type="info-circle" class="text-muted" data-tooltip="true" data-placement="top" title="{{ $instructions }}" />
                                                                         @endif
                                                                     </div>
-                                                                    <div class="hardware-test-result-status">{{ trans('tests.' . $result->status) }}</div>
+                                                                    <div class="hardware-test-result-status">{{ $reopenedResultIds->contains($result->id) ? trans('tests.check_again') : trans('tests.' . $result->status) }}</div>
                                                                     @if ($result->note)
                                                                         <div class="hardware-test-result-note">{{ $result->note }}</div>
                                                                     @endif

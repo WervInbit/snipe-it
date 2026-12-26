@@ -32,7 +32,9 @@ class WorkflowReadinessInvalidationObserver
 
     public function updated(Model $model): void
     {
-        $this->invalidate($model);
+        if (app(WorkflowReadinessCacheInvalidator::class)->lastEditMatters($model)) {
+            $this->invalidate($model);
+        }
     }
 
     public function deleting(Model $model): void

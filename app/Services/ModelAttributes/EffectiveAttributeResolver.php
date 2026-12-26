@@ -8,11 +8,15 @@ use App\Models\AssetModel;
 use App\Models\AttributeDefinition;
 use App\Models\ModelNumber;
 use App\Models\ModelNumberAttribute;
+use App\Models\TestType;
 use App\Services\Components\AssetComponentRosterService;
 use Illuminate\Support\Collection;
 
 class EffectiveAttributeResolver
 {
+    /** @var Collection<int, int>|null Attributes that have a check, only known during a calculation. */
+    private ?Collection $testedAttributeIds = null;
+
     public function __construct(
         private readonly ComponentAttributeAggregator $componentAggregator,
         private readonly AssetComponentRosterService $rosterService
@@ -33,6 +37,11 @@ class EffectiveAttributeResolver
     }
 
     public function resolveForModelNumber(ModelNumber $modelNumber): Collection
+    {
+        return $this->calculate(fn (): Collection => $this->modelNumberAttributes($modelNumber));
+    }
+
+    private function modelNumberAttributes(ModelNumber $modelNumber): Collection
     {
         $modelNumber->loadMissing([
             'model.category',
@@ -72,6 +81,11 @@ class EffectiveAttributeResolver
     }
 
     public function resolveForAsset(Asset $asset, ?ModelNumber $overrideModelNumber = null): Collection
+    {
+        return $this->calculate(fn (): Collection => $this->assetAttributes($asset, $overrideModelNumber));
+    }
+
+    private function assetAttributes(Asset $asset, ?ModelNumber $overrideModelNumber): Collection
     {
         $asset->loadMissing([
             'model.primaryModelNumber',
@@ -166,7 +180,29 @@ class EffectiveAttributeResolver
             return $definition->tests->isNotEmpty();
         }
 
-        return $definition->tests()->exists();
+        return $this->testedAttributeIds?->has((int) $definition->id) ?? $definition->tests()->exists();
+    }
+
+    /**
+     * Look up once which attributes have a check instead of once per attribute,
+     * and forget it afterwards: long-running workers must see later changes.
+     *
+     * @param callable(): Collection $calculation
+     */
+    private function calculate(callable $calculation): Collection
+    {
+        $known = $this->testedAttributeIds;
+        $this->testedAttributeIds ??= TestType::query()
+            ->whereNotNull('attribute_definition_id')
+            ->distinct()
+            ->pluck('attribute_definition_id')
+            ->flip();
+
+        try {
+            return $calculation();
+        } finally {
+            $this->testedAttributeIds = $known;
+        }
     }
 
     public function createResolved(AttributeDefinition $definition, ?ModelNumberAttribute $modelValue = null, ?AssetAttributeOverride $override = null, bool $isOverride = false): ResolvedAttribute

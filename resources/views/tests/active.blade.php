@@ -102,6 +102,11 @@
         font-size: 0.85rem;
     }
 
+    .testing-card__notice {
+        margin-top: 0.35rem;
+        color: #92400e;
+    }
+
     .testing-card__toggle {
         gap: 1rem;
         justify-content: center;

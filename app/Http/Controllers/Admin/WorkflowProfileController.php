@@ -86,7 +86,6 @@ class WorkflowProfileController extends Controller
 
             return $profile;
         });
-        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()
             ->route('settings.workflow-profiles.index')
@@ -121,10 +120,11 @@ class WorkflowProfileController extends Controller
             }
 
             $workflowProfile->update($data);
-            $workflowProfile->categories()->sync($categoryIds);
-            $workflowProfile->prerequisites()->sync($dependencies);
+            app(WorkflowReadinessCacheInvalidator::class)->invalidateAfterSync(
+                $workflowProfile->categories()->sync($categoryIds),
+                $workflowProfile->prerequisites()->sync($dependencies)
+            );
         });
-        app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
 
         return redirect()
             ->route('settings.workflow-profiles.index')
@@ -208,13 +208,18 @@ class WorkflowProfileController extends Controller
                 );
             }
 
-            $workflowProfile->items()
+            $removed = $workflowProfile->items()
                 ->when(
                     $enabledItemIds->isNotEmpty(),
                     fn ($query) => $query->whereNotIn('workflow_item_id', $enabledItemIds->all()),
                     fn ($query) => $query
                 )
                 ->delete();
+
+            if ($removed > 0) {
+                // Steps removed in one query do not fire model events.
+                app(WorkflowReadinessCacheInvalidator::class)->invalidateAll();
+            }
         });
 
         return redirect()

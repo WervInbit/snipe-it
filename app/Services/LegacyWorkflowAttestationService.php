@@ -60,6 +60,7 @@ class LegacyWorkflowAttestationService
                     'profile' => $profile,
                     'profile_item' => $profileItem,
                     'hash' => $definition['profile_item_context_hashes']->get($profileItem->id),
+                    'expected_value' => $this->definitions->attributeFor($profileItem->item, $definition)?->value,
                 ]);
             }
         }
@@ -71,6 +72,7 @@ class LegacyWorkflowAttestationService
             ]);
         }
 
+        $componentSnapshot = (new WorkflowCheckValidity($lockedAsset))->snapshot();
         $evidenceSet = (string) Str::uuid();
         $acceptedAt = now();
         $actorName = $this->actorName($actor);
@@ -94,6 +96,8 @@ class LegacyWorkflowAttestationService
                 'item_name_snapshot' => $item->name,
                 'item_slug_snapshot' => $item->slug,
                 'requirement_context_hash' => $context['hash'],
+                'component_snapshot' => $componentSnapshot,
+                'expected_value' => $context['expected_value'],
                 'source_note' => trim($sourceNote),
                 'source_tested_at' => $sourceTestedAt,
                 'accepted_by' => $actor->id,
@@ -300,28 +304,13 @@ class LegacyWorkflowAttestationService
             return;
         }
 
-        $definition = $this->definitions->forProfile($asset, $run->profile, $run->profile_display_order_snapshot);
+        $definition = $this->definitions->forProfile($asset, $run->profile);
         $profileItem = $definition['profile_items']->firstWhere('id', $attestation->workflow_profile_item_id);
         if (!$profileItem || !$profileItem->item) {
             return;
         }
 
-        $item = $profileItem->item;
-        $attribute = $item->attribute_definition_id
-            ? $definition['resolved_by_definition']->get($item->attribute_definition_id)
-            : null;
-        $run->results()->create([
-            'workflow_item_id' => $item->id,
-            'workflow_profile_item_id' => $profileItem->id,
-            'attribute_definition_id' => $item->attribute_definition_id,
-            'status' => TestResult::STATUS_NVT,
-            'note' => null,
-            'expected_value' => $attribute?->value,
-            'expected_raw_value' => $attribute?->rawValue,
-            'is_required' => $profileItem->is_required,
-            'result_label_mode' => $profileItem->result_label_mode,
-            'sort_order' => $profileItem->sort_order,
-        ]);
+        $run->results()->create($this->definitions->openResultAttributes($profileItem, $definition));
         $this->evidence->syncRunFinishedAt($run->fresh());
     }
 

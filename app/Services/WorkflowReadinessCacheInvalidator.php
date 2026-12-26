@@ -43,6 +43,36 @@ class WorkflowReadinessCacheInvalidator
         ComponentDefinitionSubcomponentTemplate::class,
     ];
 
+    /**
+     * Columns that never change which checks count. Editing only these leaves
+     * the stored state of every asset as it is.
+     *
+     * @var array<class-string<Model>, array<int, string>>
+     */
+    private const COLUMNS_WITHOUT_EFFECT = [
+        TestType::class => [
+            'name', 'slug', 'tooltip', 'instructions', 'display_order', 'is_required', 'result_label_mode',
+        ],
+        WorkflowProfile::class => [
+            'name', 'slug', 'description', 'display_order', 'is_default', 'repeat_policy', 'execution_level',
+        ],
+        WorkflowProfileItem::class => ['sort_order', 'result_label_mode'],
+        ComponentInstance::class => [
+            'serial', 'display_name', 'notes', 'condition_code', 'condition_status', 'needs_verification_at', 'updated_by',
+        ],
+    ];
+
+    /**
+     * Whether the edit that was just saved can change which checks count.
+     */
+    public function lastEditMatters(Model $model): bool
+    {
+        $withoutEffect = self::COLUMNS_WITHOUT_EFFECT[$model::class] ?? null;
+
+        return $withoutEffect === null
+            || array_diff(array_keys($model->getChanges()), $withoutEffect, ['updated_at']) !== [];
+    }
+
     public function invalidateForModel(Model $model): void
     {
         foreach (self::GLOBAL_MODELS as $modelClass) {
@@ -94,6 +124,18 @@ class WorkflowReadinessCacheInvalidator
                 ]);
 
             $this->invalidateAssetIds($assetIds);
+        }
+    }
+
+    /**
+     * Linked rows change without model events, so pass on what sync() returned.
+     *
+     * @param array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>} ...$changes
+     */
+    public function invalidateAfterSync(array ...$changes): void
+    {
+        if (array_filter(array_merge(...array_map('array_values', $changes))) !== []) {
+            $this->invalidateAll();
         }
     }
 

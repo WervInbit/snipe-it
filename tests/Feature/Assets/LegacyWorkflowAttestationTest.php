@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\ComponentDefinition;
 use App\Models\ComponentInstance;
+use App\Models\ModelNumber;
 use App\Models\Statuslabel;
 use App\Models\TestResult;
 use App\Models\TestRun;
@@ -175,7 +176,7 @@ class LegacyWorkflowAttestationTest extends TestCase
         $this->assertSame(1, $evidence['entries']->where('state', WorkflowItemEvidenceService::STATE_PENDING)->count());
     }
 
-    public function test_requirement_change_marks_legacy_evidence_stale(): void
+    public function test_text_edits_keep_accepted_work_and_another_model_number_does_not(): void
     {
         $asset = Asset::factory()->create();
         [$profile, $profileItem] = $this->profileWithItems('Diagnostics', 1);
@@ -187,8 +188,14 @@ class LegacyWorkflowAttestationTest extends TestCase
             User::factory()->create()
         );
 
-        $profileItem->item->update(['instructions' => 'A materially revised diagnostic procedure.']);
+        $profileItem->item->update(['instructions' => 'A clearer description of the same procedure.']);
         $evidence = app(WorkflowItemEvidenceService::class)->forProfile($asset, $profile->fresh());
+
+        $this->assertSame(WorkflowItemEvidenceService::STATE_LEGACY_ACCEPTED, $evidence['entries']->first()['state']);
+        $this->assertTrue($evidence['ready']);
+
+        $asset->update(['model_number_id' => ModelNumber::factory()->create(['model_id' => $asset->model_id])->id]);
+        $evidence = app(WorkflowItemEvidenceService::class)->forProfile($asset->fresh(), $profile->fresh());
 
         $this->assertSame(WorkflowItemEvidenceService::STATE_LEGACY_STALE, $evidence['entries']->first()['state']);
         $this->assertFalse($evidence['ready']);
@@ -457,7 +464,7 @@ class LegacyWorkflowAttestationTest extends TestCase
             ->assertJsonPath('evidence_basis', 'legacy')
             ->assertJsonPath('workflow_status', 'legacy');
 
-        $profileItem->item->update(['instructions' => 'A materially revised diagnostic procedure.']);
+        $asset->update(['model_number_id' => ModelNumber::factory()->create(['model_id' => $asset->model_id])->id]);
 
         $this->actingAsForApi($apiUser)
             ->getJson(route('api.assets.latest-test-summary', $asset))

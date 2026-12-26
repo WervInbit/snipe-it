@@ -8,6 +8,7 @@ use App\Models\TestResult;
 use App\Models\TestType;
 use App\Models\User;
 use App\Models\WorkflowProfile;
+use App\Services\WorkflowCheckValidity;
 use App\Services\WorkflowProgressionService;
 use App\Services\WorkflowRunDefinitionService;
 use App\Services\WorkflowItemEvidenceService;
@@ -280,6 +281,7 @@ class AgentReportController extends Controller
             $run->started_at = now();
             $run->finished_at = null;
             $run->save();
+            $componentSnapshot = (new WorkflowCheckValidity($lockedAsset))->snapshot();
 
             foreach ($types as $slug => $payload) {
                 /** @var \App\Services\ModelAttributes\ResolvedAttribute $attribute */
@@ -307,6 +309,7 @@ class AgentReportController extends Controller
                     'note' => $note,
                     'expected_value' => $attribute?->value,
                     'expected_raw_value' => $attribute?->rawValue,
+                    'component_snapshot' => $componentSnapshot,
                     'is_required' => $profileItem->is_required,
                     'result_label_mode' => $profileItem->result_label_mode
                         ?: \App\Models\WorkflowProfileItem::LABEL_MODE_PASS_FAIL,
