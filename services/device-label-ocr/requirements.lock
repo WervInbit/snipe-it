@@ -93,3 +93,4 @@ uvicorn==0.34.2
 wcwidth==0.9.6
 wheel==0.48.0
 yarl==1.25.1
+zxing-cpp==3.2.3

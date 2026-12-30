@@ -106,6 +106,7 @@ async def recognize(image: UploadFile = File(...)) -> dict:
 
     return {
         "lines": recognized["lines"],
+        "codes": recognized["codes"],
         "image": recognized["image"],
         "duration_ms": round((time.perf_counter() - started) * 1000),
     }

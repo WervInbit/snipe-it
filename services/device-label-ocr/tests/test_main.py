@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 from app import main
+from app.engine import character_certainty
 
 
 def image_bytes() -> bytes:
@@ -23,7 +24,8 @@ def test_ocr_contract(monkeypatch) -> None:
         main.engines[0],
         "recognize",
         lambda contents: {
-            "lines": [{"text": "Serial: DEMO1234XY", "confidence": 0.99, "box": []}],
+            "lines": [{"text": "Serial: DEMO1234XY", "confidence": 0.99, "box": [], "characters": None}],
+            "codes": [{"format": "Code128", "text": "DEMO1234XY"}],
             "image": {"width": 10, "height": 10, "rotation": 0},
         },
     )
@@ -36,6 +38,7 @@ def test_ocr_contract(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json()["lines"][0]["text"] == "Serial: DEMO1234XY"
+    assert response.json()["codes"] == [{"format": "Code128", "text": "DEMO1234XY"}]
     assert response.json()["image"] == {"width": 10, "height": 10, "rotation": 0}
     assert isinstance(response.json()["duration_ms"], int)
 
@@ -188,7 +191,7 @@ def test_reads_the_token_from_a_secret_file(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(
         main.engines[0],
         "recognize",
-        lambda contents: {"lines": [], "image": {"width": 10, "height": 10, "rotation": 0}},
+        lambda contents: {"lines": [], "codes": [], "image": {"width": 10, "height": 10, "rotation": 0}},
     )
     with TestClient(main.app) as client:
         wrong = client.post(
@@ -338,3 +341,88 @@ def test_upload_coordinates_round_trip() -> None:
     for rotation in (0, 90, 180, 270):
         straightened = main.PaddleOcrEngine.from_upload_coordinates(box, rotation, 800, 600)
         assert main.PaddleOcrEngine.to_upload_coordinates(straightened, rotation, 800, 600) == box
+
+
+ALPHABET = ["blank", *"0123456789ABCabc -"]
+
+
+def positions(*rows):
+    """The text model's output for one line: per position the certainty of the characters named."""
+    table = np.zeros((len(rows), len(ALPHABET)), dtype=np.float32)
+    for index, row in enumerate(rows):
+        for character, certainty in row.items():
+            table[index, ALPHABET.index(character)] = certainty
+    return table
+
+
+def test_every_character_has_its_own_certainty_and_next_best() -> None:
+    table = positions(
+        {"blank": 0.99},
+        {"6": 0.70, "5": 0.29},
+        # The same character over two positions, then a gap and the same character again.
+        {"1": 0.98, "7": 0.01},
+        {"1": 0.99, "7": 0.01},
+        {"blank": 0.97},
+        {"1": 0.96, "A": 0.03},
+    )
+    assert character_certainty(table, ALPHABET) == [(0.7, "5", 0.29), (0.98, "7", 0.01), (0.96, "A", 0.03)]
+
+
+def test_capital_and_small_letters_count_as_one_and_a_space_is_no_reading() -> None:
+    table = positions({"C": 0.60, "c": 0.38, "0": 0.01}, {"8": 0.80, " ": 0.15, "B": 0.05})
+    assert character_certainty(table, ALPHABET) == [(0.98, "0", 0.01), (0.8, "B", 0.05)]
+
+
+def test_an_empty_line_has_no_characters() -> None:
+    assert character_certainty(positions({"blank": 1.0}, {"blank": 1.0}), ALPHABET) == []
+
+
+class Decode:
+    """Stands in for PaddleX's step from model output to text."""
+
+    character = ALPHABET
+
+    def __call__(self, output, **settings):
+        return self.texts, self.scores
+
+
+def test_lines_carry_the_certainty_of_their_characters(monkeypatch) -> None:
+    monkeypatch.setenv("OCR_DETECTION_PASSES", "1")
+    engine = main.PaddleOcrEngine()
+    decode = Decode()
+    decode.texts, decode.scores = [" A6"], [0.85]
+    table = positions({" ": 0.9}, {"A": 1.0}, {"6": 0.7, "5": 0.3})
+
+    class Reader(Detector):
+        def predict(self, **settings):
+            engine._remembering(decode)([np.stack([table])])
+            return super().predict(**settings)
+
+    engine._ocr = Reader(result(line(" A6", 0.85, 100, 100, 300, 160), line("not decoded", 0.9, 100, 300, 300, 360)))
+    lines = engine.recognize(photo())["lines"]
+
+    # The space the text was cut off with is not in the characters either.
+    assert lines[0]["text"] == "A6"
+    assert lines[0]["characters"] == [(1.0, "", 0.0), (0.7, "5", 0.3)]
+    assert lines[1]["characters"] is None
+
+
+def test_a_photo_does_not_keep_the_certainty_of_the_one_before(monkeypatch) -> None:
+    monkeypatch.setenv("OCR_DETECTION_PASSES", "1")
+    engine = main.PaddleOcrEngine()
+    engine._certainty["A6", 0.85] = [(1.0, "", 0.0), (0.7, "5", 0.3)]
+    engine._ocr = Detector(result(line("A6", 0.85, 100, 100, 300, 160)))
+
+    assert engine.recognize(photo())["lines"][0]["characters"] is None
+
+
+def test_the_service_does_not_start_without_certainty_per_character(monkeypatch) -> None:
+    engine = main.PaddleOcrEngine()
+    engine._ocr = Detector(result(line("SERIAL NUMBER", 0.99, 40, 100, 600, 150)))
+
+    try:
+        engine.warm_up()
+    except RuntimeError as error:
+        assert "certainty" in str(error)
+    else:
+        raise AssertionError("the service started without certainty per character")

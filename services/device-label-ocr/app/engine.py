@@ -3,12 +3,19 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Callable, Sequence
 from io import BytesIO
 from typing import Any
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
+
+from .codes import read_codes
+
+# How certain the text model is of one character, the next best character, and
+# how certain it is of that one.
+Certainty = tuple[float, str, float]
 
 
 class InvalidImageError(ValueError):
@@ -34,10 +41,38 @@ LEVEL_MIN_DEGREES = 1.0
 LEVEL_MAX_DEGREES = 30.0
 
 
+def character_certainty(table: np.ndarray, alphabet: Sequence[str]) -> list[Certainty]:
+    """How certain the text model is of every character of one line.
+
+    `table` holds a probability per position in the line (rows) and character
+    (columns). Neighbouring positions with the same best character are one
+    character, and column 0 is the gap between characters. Capital and small
+    letters count as one: a serial is the same in either.
+    """
+    columns = {character: column for column, character in enumerate(alphabet)}
+    best = table.argmax(axis=1)
+    starts = np.flatnonzero((best != 0) & np.r_[True, best[1:] != best[:-1]])
+    characters: list[Certainty] = []
+    for start in starts:
+        row, character = table[start], alphabet[best[start]]
+        same = {best[start], columns.get(character.swapcase(), best[start])}
+        ranked = np.argpartition(-row, 5)[:6] if row.size > 6 else np.arange(row.size)
+        others = [
+            column for column in ranked[np.argsort(-row[ranked])]
+            if column != 0 and column not in same and not alphabet[column].isspace()
+        ]
+        certainty = round(min(1.0, float(sum(row[column] for column in same))), 4)
+        next_certainty = round(float(row[others[0]]), 4) if others else 0.0
+        characters.append((certainty, alphabet[others[0]] if next_certainty else "", next_certainty))
+    return characters
+
+
 class PaddleOcrEngine:
     def __init__(self) -> None:
         self._ocr: Any | None = None
         self._load_lock = threading.Lock()
+        # Of the photo being read, by the text and score of each line.
+        self._certainty: dict[tuple[str, float], list[Certainty]] = {}
 
     @property
     def loaded(self) -> bool:
@@ -103,15 +138,43 @@ class PaddleOcrEngine:
                 enable_hpi=True,
                 cpu_threads=cpu_threads,
             )
+            self._keep_certainty()
+
+    def _keep_certainty(self) -> None:
+        """Keep the certainty of every character.
+
+        PaddleOCR reports one score per line, an average in which a single
+        doubtful character disappears among good ones. The certainty per
+        character only exists where the model's output becomes text, so it is
+        picked up there. A PaddleX without that step stops the image build,
+        because the build reads a label (see warm_up).
+        """
+        pipeline = self._ocr.paddlex_pipeline
+        for name in ("_pipeline", "pipeline"):
+            pipeline = getattr(pipeline, name, pipeline)
+        model = pipeline.text_rec_model
+        model.post_op = self._remembering(model.post_op)
+
+    def _remembering(self, decode: Any) -> Callable[..., Any]:
+        alphabet = decode.character
+
+        def remember(output: Any, *args: Any, **kwargs: Any) -> Any:
+            texts, scores = decode(output, *args, **kwargs)
+            for table, text, score in zip(np.asarray(output[0]), texts, scores):
+                self._certainty[str(text), float(score)] = character_certainty(table, alphabet)
+            return texts, scores
+
+        return remember
 
     def recognize(self, contents: bytes) -> dict[str, Any]:
         """Read a label photo.
 
-        Returns the text lines and the photo's size. Each line's box is a
-        polygon in the pixel coordinates of the uploaded photo, so a client can
-        draw it over the photo it sent, whatever the orientation step did.
+        Returns the text lines, the codes and the photo's size. Each line's box
+        is a polygon in the pixel coordinates of the uploaded photo, so a client
+        can draw it over the photo it sent, whatever the orientation step did.
         """
         self.load()
+        self._certainty.clear()
         image = self._decode(contents)
         height, width = int(image.shape[0]), int(image.shape[1])
         settings = self.detection_passes()
@@ -130,15 +193,18 @@ class PaddleOcrEngine:
             # Boxes read on the levelled photo go back onto the upload.
             return points if back is None else self._clamp(self._affine(points, back), width, height)
 
+        lines = [
+            {
+                "text": line["text"][:500],
+                "confidence": max(0.0, min(1.0, line["confidence"])),
+                "box": upload_box(line["box"]),
+                "characters": line["characters"] and line["characters"][:500],
+            }
+            for line in lines[:250]
+        ]
         return {
-            "lines": [
-                {
-                    "text": line["text"][:500],
-                    "confidence": max(0.0, min(1.0, line["confidence"])),
-                    "box": upload_box(line["box"]),
-                }
-                for line in lines[:250]
-            ],
+            "lines": lines,
+            "codes": read_codes(image, lines),
             "image": {"width": width, "height": height, "rotation": rotation},
         }
 
@@ -311,25 +377,31 @@ class PaddleOcrEngine:
             count = len(DETECTION_PASSES)
         return DETECTION_PASSES[: max(1, min(count, len(DETECTION_PASSES)))]
 
-    @staticmethod
-    def _straightened_lines(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    def _straightened_lines(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
         """Lines of one pass, boxes in the straightened image's coordinates."""
         texts = payload.get("rec_texts") or []
         scores = payload.get("rec_scores") or []
         boxes = payload.get("rec_polys") or payload.get("dt_polys") or []
         lines: list[dict[str, Any]] = []
         for index, raw_text in enumerate(texts):
-            text = str(raw_text).strip()
+            raw_text = str(raw_text)
+            text = raw_text.strip()
             if not text:
                 continue
+            score = float(scores[index]) if index < len(scores) else 0.0
+            characters = self._certainty.get((raw_text, score))
+            if characters is not None:
+                start = raw_text.index(text)
+                characters = characters[start:start + len(text)] if len(characters) == len(raw_text) else None
             box = boxes[index] if index < len(boxes) else []
             if hasattr(box, "tolist"):
                 box = box.tolist()
             lines.append(
                 {
                     "text": text,
-                    "confidence": float(scores[index]) if index < len(scores) else 0.0,
+                    "confidence": score,
                     "box": box if isinstance(box, list) else [],
+                    "characters": characters,
                 }
             )
         return lines
@@ -450,7 +522,9 @@ class PaddleOcrEngine:
         )
         output = BytesIO()
         image.save(output, format="PNG")
-        self.recognize(output.getvalue())
+        lines = self.recognize(output.getvalue())["lines"]
+        if not lines or any(line["characters"] is None for line in lines):
+            raise RuntimeError("The text model gave no certainty per character")
 
     @staticmethod
     def _decode(contents: bytes) -> np.ndarray:
