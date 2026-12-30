@@ -1,3 +1,10 @@
+vulnerabilities:
+  - id: GHSA-c6f7-963g-57x7
+    statement: >-
+      Only matters while SAML sign-in is switched on. The fix is in
+      robrichards/xmlseclibs 5, which onelogin/php-saml does not accept yet.
+    expired_at: 2027-03-31
+
 misconfigurations:
   - id: AVD-DS-0002
     paths:

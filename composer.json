@@ -137,7 +137,10 @@
       "advisories": {
         "block": true,
         "audit": "fail",
-        "ignore-id": {}
+        "ignore-id": {
+          "PKSA-2q83-1815-s24b": "Only matters for remote images in a PDF. The labels load local logo files only. TCPDF 7 brings in packages with more advisories. Until 2027-03-31.",
+          "PKSA-8t27-w1tz-x58n": "Only matters while SAML sign-in is switched on. The fix is in robrichards/xmlseclibs 5, which onelogin/php-saml does not accept yet. Until 2027-03-31."
+        }
       },
       "abandoned": {
         "block": false,

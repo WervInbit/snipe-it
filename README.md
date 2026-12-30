@@ -323,10 +323,11 @@ immutable digest, and deployed with:
 
 ## Dependency Policy
 
-The Composer audit still names two packages, the SAML library and TCPDF, because no
-version of them passes it yet. There are no abandoned packages. Laravel 12.78 contains the fixes that used to be patched into
-Laravel 11, so `patches/` is empty and no Laravel advisory is ignored. The patch
-mechanism stays available: see `patches/README.md`.
+The Composer audit has two exceptions, for the SAML library and TCPDF, because no usable
+version of them passes it yet. `composer.json` gives the reason and the end date; after
+that date a test fails. There are no abandoned packages. Laravel 12.78 contains the
+fixes that used to be patched into Laravel 11, so `patches/` is empty and no Laravel
+advisory is ignored. The patch mechanism stays available: see `patches/README.md`.
 
 The JavaScript production graph currently has no critical/high findings; its
 remaining moderate/low Bootstrap and inherited browser-build-chain debt is

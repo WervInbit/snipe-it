@@ -51,8 +51,14 @@ class ProductionComposerPatchConfigurationTest extends TestCase
         $this->assertTrue($advisories['block']);
         $this->assertSame('fail', $advisories['audit']);
 
+        // Composer has no end date of its own, so every exception names one and ends here.
         foreach ($advisories['ignore-id'] as $advisoryId => $reason) {
-            $this->assertGreaterThan(40, strlen($reason), $advisoryId.' needs a reason.');
+            $this->assertMatchesRegularExpression('/^.{40,} Until \d{4}-\d{2}-\d{2}\.$/', $reason, $advisoryId);
+            $this->assertGreaterThanOrEqual(
+                date('Y-m-d'),
+                substr($reason, -11, 10),
+                "The exception for {$advisoryId} has ended: look for a version that passes the audit, or decide again.",
+            );
         }
     }
 

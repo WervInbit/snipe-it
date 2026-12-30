@@ -47,8 +47,9 @@
 - Opened all 331 addresses that only show something, as admin and with an API key made
   on `e614545d1b`, on Laravel 11 and on Laravel 12 with the same data. Same status, same
   redirects, same content, same files.
-- The package audit in the quality gate still names two packages, the SAML library and
-  TCPDF. No version of them passes it yet, so the owner decides on an exception.
+- The package audit in the quality gate has two exceptions, approved by the owner, for
+  the SAML library and TCPDF. No usable version of them passes it yet. Both end on
+  2027-03-31; after that `ProductionComposerPatchConfigurationTest` fails.
 
 ## Upgrade Rehearsed On Production's Own Data (2026-12-30)
 

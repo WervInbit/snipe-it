@@ -409,6 +409,6 @@ that the workflows the previous version finished in the meantime stay finished t
   Post-Swap Component Check. What has to change is in their specifications under
   `docs/manuals/operator-guides/guides/`; the PDFs are not made yet.
 - The test runs in GitHub are repaired (2026-12-30, see `PROGRESS.md`) and have not run
-  in GitHub yet. The package audit in `v1-quality-gate.yml` still names the SAML library
-  and TCPDF, for which no version passes it yet.
+  in GitHub yet. The package audit in `v1-quality-gate.yml` has two exceptions until
+  2027-03-31, for the SAML library and TCPDF.
 - At work: phone acceptance.
