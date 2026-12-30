@@ -111,6 +111,14 @@
 - Not done: building the scan image with the new package zxing-cpp 3.2.3, a real phone,
   and production. No migration. Nothing was changed on production.
 
+## Two Choices About Swapped Components Settled (2026-12-30)
+
+- The owner answered the two open questions in
+  `docs/plans/part-swap-follow-up-check-2026-12-26.md`. Both stay as built, so no code
+  changed: an optional step that is added later does not reopen finished devices, and a
+  component that was "Unknown" when it was placed stays "Unknown" outside a swap.
+- The first one may still change after the owner has tested it.
+
 ## Upgrade Rehearsed On Production's Own Data (2026-12-30)
 
 - Copied the production database, read-only, without passwords, sign-in tokens, names,
