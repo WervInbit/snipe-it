@@ -2,11 +2,10 @@
 
 Date: 2026-12-26
 
-Status: agreed with the owner on 2026-12-26, not built. The owner parked it the
-same day because other services go first; start when the owner picks it up again.
-
-This branch must not be released before this is built. Commit `9c8ac0878` still
-opens finished checks again after a part swap, and the owner rejected that.
+Status: agreed with the owner on 2026-12-26 and built on 2026-12-28 and 29, not
+released. The owner still has to see the screens and confirm the
+[choices made while building](#choices-made-while-building). How it works now is in
+[Which Finished Checks Still Count](../workflow-migration-upgrade.md#which-finished-checks-still-count).
 
 ## The Rule
 
@@ -26,7 +25,7 @@ only a specification changed, the line under the name says what changed.
    workflow. It holds only the steps that belong to that part.
 4. Workflows that have not started wait for it, when they are set to wait for each
    other. The device is not ready for sale until it is done.
-5. "Goed" opens the next workflow. With "Niet goed" the device stays not ready, and
+5. "Geslaagd" opens the next workflow. With "Mislukt" the device stays not ready, and
    the next part gets a new line.
 6. The result of the old part stays in its workflow, with a note that this part was
    replaced.
@@ -69,33 +68,63 @@ When a follow-up check passes, the condition of the new part becomes "Good". Tod
 the sale window keeps warning about a part that was registered as "Unknown", also
 after its check passed.
 
-## Ask The Owner First
+## Choices Made While Building
 
-The owner wants to know every flow before it is built. Not discussed yet:
+The table above does not settle these. They follow its rule; the owner has not
+confirmed them yet.
 
-- an optional step that is added to a workflow. On this branch it also appears in
-  lists that are already finished, as an open optional check. The workflow stays
-  finished.
+Two need an answer:
 
-## What To Build On
+- An optional step that is added to a workflow: lists that are finished do not get
+  it, the same as a required step.
+- A component that was placed before its workflow started keeps the condition
+  "Unknown" after its check passes there, as in production. Only a component from a
+  swap becomes "Good".
 
-- `WorkflowItemEvidenceService::forProfile()` opens finished checks again
-  (`REOPENED_SOURCES`). That goes, together with the "Opnieuw controleren" texts on
-  the device page, the Tests page and the checklist.
-- `WorkflowCheckValidity` already knows which steps a moved part or a changed
-  specification concerns, also for accepted work from before Snipe-IT. Use it to
-  fill the follow-up check.
-- Keep from the same commit: editing a step or a part's condition cancels nothing,
-  and answers for one device are saved one after the other.
-- Every screen and the API place a part through
-  `ComponentLifecycleService::installIntoAsset()`. After placing one you land on the
-  device page; after taking out an original part, on the page of that part.
-- `workflow_runs.workflow_profile_id` can be empty and a result keeps its own
-  `workflow_profile_item_id`, so a follow-up check could be a run without a workflow.
-- These have to know about an open follow-up check: the workflow list
-  (`WorkflowProgressionService`), ready for sale (`WorkflowReadinessService`), the
-  sale window, the stored state in the device list, and the message that all
-  workflows are done.
+The others:
+
+- A workflow is done from the first time all its required steps passed. Correcting
+  one answer later opens only that step.
+- A list that is complete but has a failure is not done. A component that is replaced
+  there gets a new line in that list, also when someone marks it "Mislukt"
+  afterwards. A step that is added to the workflow is asked there too.
+- Only required steps cause a check. Optional steps of the same component are in it
+  as optional. A step that is in several finished workflows is asked once, of someone
+  who may do the strictest one that requires it. An optional step from a workflow that
+  asks for more rights is left out. When a second swap adds a required step for a
+  supervisor, the whole check is for a supervisor and says so.
+- The catalogue knows nothing about a "Custom Component". When a checked component
+  went out and no known one came in, it counts as the possible replacement: the check
+  names it and can be done, also when it was registered before the old one was taken
+  out. After it passed as the battery it is not named as the replacement of a display
+  that is taken out later. One that is placed afterwards, such as a charger, opens
+  nothing again.
+- One new component can replace several: a complete lid gets the steps of the display,
+  the webcam and the microphone, and becomes "Good" when all of them passed.
+- A component that the catalogue does know is never named for something else: a touchpad
+  does not replace a keyboard.
+- What is built into a component is checked with it, and so is a kind of component
+  that the device did not have before.
+- One of two memory modules taken out is not "missing": the rest can be checked. A
+  component that the model number does not list, or that was taken out of another
+  component, is missing like any other.
+- As in production, a step that nobody answered yet leaves a list that is not finished
+  when its component is taken out, or replaced by a "Custom Component".
+- Answers about a component that was replaced can't be changed any more. On a page
+  that was open during the swap, changing one is refused with the advice to reload.
+- A component that passed an earlier check does not have to be checked again when it
+  comes back.
+- A check that passed stays in the list until its workflows are started again. A
+  supervisor who starts the workflow again makes an open check disappear. A check
+  that is deleted has to be done again.
+- Checks from workflows that do not count for sale do not block the sale.
+- A sold device is not asked for changed specifications or added steps. A component
+  that was swapped before the sale still shows its open check.
+- "Good" is only set when the condition was "Unknown", and undone when the answer is
+  changed back. A condition that someone chose stays. When a check can be about two
+  "Custom Components", both stay "Unknown".
+- When the same component goes back in, an open check that nobody filled in is
+  cleaned up within a minute. Notes and photos are never removed.
 
 ## Done When
 

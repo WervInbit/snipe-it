@@ -1,12 +1,52 @@
 # Session Progress (2026-12-12)
 
+## Post-Swap Component Check Built (2026-12-29)
+
+- Built what was agreed in `docs/plans/part-swap-follow-up-check-2026-12-26.md`:
+  finished workflows stay finished, and a component that is swapped afterwards gets
+  its own step after the last finished workflow. How it works is in
+  `docs/workflow-migration-upgrade.md`, what changes on screen in the 2026-12-29
+  section of `docs/fork-notes.md`. Local commits only, nothing is pushed or deployed.
+- The plan did not settle every case. The choices made are listed in it; the owner has
+  not confirmed them yet and still has to see the screens per role.
+- Played every row of the plan through the screens at phone size on a throwaway copy,
+  as refurbisher and as supervisor.
+- Let a throwaway test play random swaps, answers, corrections and catalogue changes,
+  also on work from the production version and on accepted earlier work, and compared
+  every step with a separate, simple version of the agreed rules. No difference on the
+  committed version (145 laptops, 1,541 events), nor before the last fixes (312 laptops,
+  3,233 events).
+- A second review found eight cases that went wrong, most of them with a "Custom
+  Component". Fixed: every answer now keeps for which components without a definition it
+  was given (`workflow_results.stand_in_components`, in the same new migration).
+- A third review (2026-12-30) found seven more, rarer ones. Four are fixed: one
+  component that replaces several (a lid for the display and the webcam) left its check
+  stuck and became Good too early; a touchpad was named as the replacement of a
+  keyboard; work on the old component in another device changed the check here; a
+  refused answer gave no reason. Three stay as they are, because the app can't know
+  what a Custom Component is: an extra question when one leaves, and two cases in which
+  one is not recognised (see `docs/workflow-migration-upgrade.md`).
+- Rehearsed on data made by production release `e614545d1b`: upgrade, doing the checks,
+  back to that release and forward again; see the third rehearsal in
+  `docs/releases/device-label-ocr-production-preparation-2026-12-21.md`. The release
+  now has three migrations.
+- Tests on the committed version (`ea93c7e01`, 2026-12-30): 2,563 on in-memory SQLite
+  (the 2 for MariaDB only are skipped there) and on MariaDB 11.4.7, 21 Node tests and
+  the three browser tests. All passed.
+- **Still to do:** the rehearsal again. It has not run since the second review, which
+  added a column to the third migration.
+- Not done: a real phone, production, images of the new version, and new versions of
+  the user guides WF-01, CMP-01, CMP-02 and CMP-04 (what has to change is in their
+  specifications).
+
 ## Follow-Up Check For A Swapped Part, Agreed And Parked (2026-12-26)
 
 - The owner rejected how a part swap was solved: a finished check may not open
   again. The replacement is agreed and written down in
   `docs/plans/part-swap-follow-up-check-2026-12-26.md`. Nothing of it is built.
 - Parked by the owner, because other services go first. This branch cannot be
-  released before it is built. Still local commits only.
+  released before it is built. Still local commits only. Built on 2026-12-29, see
+  above.
 
 ## Six Fixes From The Whole-Project Review (2026-12-26)
 

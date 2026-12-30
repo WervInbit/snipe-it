@@ -11,6 +11,22 @@ the actual NAS files before edits; they may be newer than this baseline.
 Dated preparation/pending statements below retain their historical scope.
 <!-- delivered-baseline:end -->
 
+## Required Change, Not Delivered - 2026-12-29
+
+The application gets a [Post-Swap Component Check](../../../workflow-migration-upgrade.md#post-swap-component-check).
+Deliver the new version together with that release, not before. The delivered PDF
+stays as it is until then.
+
+- After Create And Install the green message has a button "Nieuw component
+  controleren". It opens the check of the new component straight away. This also
+  works for a Custom Component that takes the place of one that was checked.
+- Take the old component out first. A Custom Component that is registered before that
+  gives no button; its check is in the workflow list as soon as the old one is out.
+- Later the same check is in the workflow list (WF-01). The device is not ready for
+  sale until it is done.
+- Without the button there is nothing to check for this component.
+- Needs a new capture of the message after Create And Install.
+
 <!-- final-preparation-2026-11-04:start -->
 ## Prepared Revision - 2026-11-04
 

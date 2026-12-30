@@ -100,42 +100,132 @@ ability and reason.
 
 ## Which Finished Checks Still Count
 
-This describes the branch as it is. The owner rejected opening finished checks
-again; the agreed [follow-up check](plans/part-swap-follow-up-check-2026-12-26.md)
-has to replace that before a release.
+What was finished stays finished. A workflow is finished the first time every
+required check in it passed (`workflow_runs.passed_at`). From then on it keeps its
+own steps (`workflow_runs.finished_steps`): a step that is added or made required
+later is asked only on devices that have not finished that workflow. Correcting one
+answer afterwards opens that one check, not the others. A list in which something
+failed is not finished: a component that is replaced there gets a new line in the
+same list, and a step that is added to the workflow is asked there too.
 
 Until 2026-12-26 a run counted only while a hash of the whole workflow and every
 part of the device stayed the same, so one changed word or one swapped part
-cancelled all of its checks. Each check is now judged by itself
-(`WorkflowCheckValidity`). A finished check is open again only when:
+cancelled all of its checks. Now each answer is judged by itself
+(`WorkflowCheckValidity`). It is about an earlier state of the device only when:
 
-- a part that belongs to its step was taken out or put in since. Putting the
-  same part back makes the old answer count again. After a part was taken out and
-  not replaced, its check stays open, and what is then answered counts;
+- a component that belongs to its step was taken out or put in since. Putting the
+  same component back makes the old answer count again;
 - the specification it was checked against became another value. Filling in one
-  that was empty cancels nothing;
-- the asset got another model number. Then the workflow needs a new run.
+  that was empty changes nothing;
+- the asset got another model number. Then the workflows need a new run, started
+  by a supervisor.
 
 Wording, help text, step order, labels, catalogue edits and the condition of a
-part cancel nothing. A step added to the workflow is added as an open check to
-the current run, and only that step has to be done. An older run that was
-replaced by a newer one stays as it was recorded. Devices that left (sold,
-taken apart, destroyed) keep their finished work and are not asked for later
-steps, until they come back.
+component change nothing. An older run that was replaced by a newer one stays as it
+was recorded.
 
-Reopened checks are done again in the same run. That needs no new run and no
-supervisor; the run gets a new finish time when they are done, and the old answer
-stays in the audit trail.
+The catalogue can't say what a component without a definition ("Custom Component")
+is. When a component of a step is out and no known one took its place, a Custom
+Component or one of the same category that was placed since counts as the possible
+replacement. When there is none and nothing of that step is inside, one that was in the
+device already counts, because people also register the new one first. Every answer
+keeps for which of those it was given (`workflow_results.stand_in_components`):
 
-`2026_12_26_120000_remember_components_per_workflow_answer.php` is additive. It
-adds the nullable `component_snapshot` to `workflow_results`, and
-`component_snapshot` and `expected_value` to `workflow_legacy_attestations`. New
-answers store there which parts made the device differ from its original state.
-Answers from before the migration have no such list; for those the recorded part
-movements since the answer decide, so checks finished before the upgrade still
-count. The migration also clears `assets.workflow_readiness_checked_at`: run
-`php artisan workflow:refresh-readiness-cache` after it.
+- a Custom Component that passed as the battery is missed when it leaves. It is not
+  named as the replacement of a display that is taken out later. When both were out it
+  can be both, as with one lid for the display and the webcam, but one that was not
+  checked yet is named first;
+- a known component is not named when another step names it and does not name what is
+  out: a touchpad does not replace a keyboard, although both are input devices;
+- one that is placed afterwards, such as a charger, opens nothing again;
+- when an answer can be about two of them, the step is asked again as soon as one of
+  them leaves.
+
+Two cases are not recognised. Both start with a Custom Component that was registered
+while the old one was still in, and a workflow that was finished before the old one was
+taken out. When another Custom Component was placed after that, only the last one is
+named. When another component of the step is still inside, such as the second memory
+module, none is named. Such a component is not missed when it leaves.
+
+### Post-Swap Component Check
+
+When a component or specification changes after its workflow was finished, the old
+answer stays with a note and can't be changed any more. The device then needs a
+Post-Swap Component Check, named after the steps it asks again, for example
+"Post-Swap Component Check: Batterij":
+
+- It holds only the steps that belong to what changed, once each, whatever the
+  number of finished workflows they are in. A component that is built into the new
+  one (a webcam in a display) is asked too. Several swaps share one check.
+- It stands after the last finished workflow. Workflows that have not started wait
+  for it when they are set to wait for the workflow it comes from; one that is under
+  way can go on. The device is not ready for sale until it passed. Checks from
+  workflows that do not count for sale do not block it.
+- Whoever may do the strictest workflow that requires one of its steps may do the
+  whole check, without a supervisor. An optional step from a workflow that asks for
+  more rights is left out. When a later swap adds a required one, the whole check is
+  for someone with those rights, and says so, until that step is not needed any more.
+  A page that was open already says so when an answer is refused.
+  A supervisor can still skip the wait or sell with a reason.
+- When the new component fails and is replaced again, that line stays as it is and
+  the next component gets its own. After a check passed, a later swap starts another
+  check.
+- While a component is out and nothing took its place, the check says so and can't
+  be started, also when the model number does not list that component or when it was
+  taken out of another one. When the same component goes back in, the check
+  disappears.
+- A new component whose condition was Unknown becomes Good when every required step
+  that can be about it passed and one of them was about this component for certain. It
+  becomes Unknown again when such an answer is changed back. A condition that someone
+  chose is never changed.
+- Starting one of its workflows again, or deleting the check, works as for any
+  other run: what is still needed is asked again.
+
+A step has to be linked to its component category or definition, or to the
+specification that the component determines. Without that link nothing appears after
+a swap. Devices that left (sold, taken apart, destroyed) keep their finished work
+and get no new steps until they come back.
+
+Nothing is stored until someone starts the check. It is then a run without a
+workflow: `workflow_runs.purpose` is `component_check` and `workflow_profile_id` is
+empty. A line about a component that was replaced has `workflow_results.replaced_at`.
+
+### Migrations
+
+Both are additive.
+
+- `2026_12_26_120000_remember_components_per_workflow_answer.php` adds the nullable
+  `component_snapshot` to `workflow_results`, and `component_snapshot` and
+  `expected_value` to `workflow_legacy_attestations`. New answers store there which
+  components made the device differ from its original state. Answers from before the
+  migration have no such list; for those the recorded component movements since the
+  answer decide, so checks finished before the upgrade still count. It also clears
+  `assets.workflow_readiness_checked_at`: run
+  `php artisan workflow:refresh-readiness-cache` after it.
+- `2026_12_28_120000_add_post_swap_component_checks.php` adds the nullable `purpose`,
+  `finished_steps` and `passed_at` to `workflow_runs`, the nullable `replaced_at` and
+  `stand_in_components` to `workflow_results`, and `whole_workflow` (default true) to
+  `workflow_legacy_attestations`. For answers without `stand_in_components` the parts
+  that were in the device at that moment decide. It fills `finished_steps` and `passed_at` for runs in
+  which every required step passed. A run with a failed or open step gets neither, also
+  when an older release set its `finished_at`. No answer, note, photo or time changes.
+  Going back to the previous release needs no rollback of this migration; a rollback
+  loses which lines are about a replaced component.
+
+After the upgrade a device whose component was swapped after its workflows were
+finished no longer says "Changed - new run needed". Its workflows are finished and it
+has an open Post-Swap Component Check.
 
 Runs still store the old hash, so the previous release can run on the migrated
-database. It judges by its own, stricter rule and has no scheduled refresh: run
-the same command once after going back.
+database. It judges by its own, stricter rule, does not know the check, and has no
+scheduled refresh: run the same command once after going back.
+
+The previous release does not store which steps a list was finished with. When it was
+used on the migrated database and this version comes back, run the second migration's
+`up()` once more before anyone opens a device, and then the refresh. It adds what was
+finished in the meantime and changes nothing else:
+
+```bash
+php artisan tinker --execute='(require database_path("migrations/2026_12_28_120000_add_post_swap_component_checks.php"))->up();'
+php artisan workflow:refresh-readiness-cache
+```

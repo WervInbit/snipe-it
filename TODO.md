@@ -14,21 +14,21 @@ Work the owner has accepted. The sections below it are the older backlog.
 
 ### From the whole-project review (accepted 2026-12-26)
 
-The numbers are those of the review. All but number 2 are fixed on this branch and
-tried through the screens on a test copy; release `e614545d1b` still has them until
-the next deployment. Still to do for all of them: try them on a real phone after
-that deployment.
+The numbers are those of the review. All are fixed on this branch and tried through
+the screens on a test copy; release `e614545d1b` still has them until the next
+deployment. Still to do for all of them: try them on a real phone after that
+deployment.
 
 - [x] **1. A check only turns green when it is really saved.** When saving fails
   the check says so, keeps what was entered, and sends it again after signing in
   or when the connection is back. A new-device form sent after the login ran out
   comes back filled in. Two quick taps no longer leave a finished run on "In
   progress".
-- [ ] **2. A swapped part gets a follow-up check; finished checks stay done.** The
-  owner agreed on the flow on 2026-12-26 and parked it, because other services go
-  first: [Follow-Up Check For A Swapped Part](docs/plans/part-swap-follow-up-check-2026-12-26.md).
-  The first version opened finished checks again and was rejected. It is still on
-  this branch, so do not release before this is built.
+- [x] **2. A swapped component gets its own check; finished checks stay done.** The
+  new step "Post-Swap Component Check" stands after the last finished workflow and
+  holds only the steps of what was swapped. Built on 2026-12-29 as agreed in
+  [the plan](docs/plans/part-swap-follow-up-check-2026-12-26.md), which also lists the
+  choices the owner still has to confirm.
 - [x] **3. Editing a step leaves finished checks alone.** Changing text or order
   cancels nothing, a new required step only asks for that step, the device list
   refreshes itself every minute, and checks finished before the update still

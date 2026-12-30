@@ -4,19 +4,40 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-29
+
+Post-Swap Component Check. Not deployed yet. What was finished stays finished; a
+component that is swapped afterwards gets its own new step, where the device is now.
+
+- After a swap the workflow list shows "Post-Swap Component Check: " with the steps
+  concerned, after the last finished workflow. The green message after placing a
+  component has a button to it. Workflows that have not started wait for it, and the
+  device is not ready for sale until it passed.
+- Refurbishers do the check without a supervisor. The sale window names the check
+  instead of a missing workflow; selling anyway with a reason stays possible.
+- A component that fails before its workflow is finished keeps its answer, marked as
+  replaced, and the next one gets a new line in the same list.
+- The answer about the old component stays where it was given, with a note, and can't
+  be changed any more.
+- A step that is added to a workflow is asked only on devices that have not finished
+  that workflow. This includes optional steps.
+- A new component with an Unknown condition becomes Good when its check passes.
+- Placing a component asks nothing when no step is linked to its category, its
+  definition or the specification it determines. Only when a checked component went
+  out and no known one came in, a "Custom Component" counts as the possible
+  replacement and can be checked.
+- A second additive migration. See
+  [Which Finished Checks Still Count](workflow-migration-upgrade.md#which-finished-checks-still-count)
+  and the [agreed plan](plans/part-swap-follow-up-check-2026-12-26.md).
+
 ### 2026-12-26
 
 Six fixes from the whole-project review. Not deployed yet.
 
 - Finished checks stay finished. Each check is judged by itself instead of by one
-  hash of the whole workflow: only a part of its own step that was taken out or
-  put in, a changed specification or another model number opens it again. A part
-  swap reopens the checks of that part in the same run, so a refurbisher finishes
-  them without a supervisor. A step added later is added to the current run as an
-  open check. See [Which Finished Checks Still Count](workflow-migration-upgrade.md#which-finished-checks-still-count).
-  This adds an additive migration. The owner rejected opening finished checks
-  again; the agreed [follow-up check](plans/part-swap-follow-up-check-2026-12-26.md)
-  has to replace that before a release.
+  hash of the whole workflow, so editing a step, its order or a component's
+  condition cancels nothing. This adds an additive migration. What happens after a
+  component swap was changed on 2026-12-29, see above.
 - The scheduler refreshes the stored workflow state that an edit cleared, every
   minute. The device list shows `Updating` until then instead of a warning. Working
   out one device takes about a quarter of the time it did.

@@ -11,6 +11,17 @@ the actual NAS files before edits; they may be newer than this baseline.
 Dated preparation/pending statements below retain their historical scope.
 <!-- delivered-baseline:end -->
 
+## Required Change, Not Delivered - 2026-12-29
+
+The application gets a [Post-Swap Component Check](../../../workflow-migration-upgrade.md#post-swap-component-check).
+Deliver the new version together with that release, not before. The delivered PDF
+stays as it is until then.
+
+- When the component was already checked, the workflow list says that it was taken
+  out and that nothing took its place. The device is not ready for sale until another
+  component is placed and checked. The finished workflows stay finished.
+- Putting the same component back makes that disappear; nothing has to be done again.
+
 <!-- final-preparation-2026-11-04:start -->
 ## Prepared Revision - 2026-11-04
 
