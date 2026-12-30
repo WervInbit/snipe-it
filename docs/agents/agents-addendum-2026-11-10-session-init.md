@@ -150,7 +150,7 @@ for their owning task and are not published by the manual commits.
   normalizes case/outer whitespace, searches asset and component serials, and
   includes soft-deleted records by design.
 - Exact read-only production match is deleted asset ID19 / `INBIT-AA0015`, stored
-  serial `5CD142FFM3`, HP ProBook450 G8, status Being Processed. It was created at
+  serial (left out of this public file), HP ProBook450 G8, status Being Processed. It was created at
   10:26:26 and soft-deleted at10:31:51 today by the same administrative actor.
   This is the product exercised in the immediately preceding guide session, not
   evidence of an unrelated active duplicate.

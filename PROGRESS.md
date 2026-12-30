@@ -1113,7 +1113,7 @@
 ## Repository Initialization
 
 - Cloned `https://github.com/WervInbit/snipe-it` into
-  `/home/avhaari/projects/snipe-it` on `master` with `origin` configured.
+  `~/projects/snipe-it` on `master` with `origin` configured.
   Session notes: `docs/agents/agents-addendum-2026-09-16-session-init.md`.
 
 ## Public Guide Catalog Plan
