@@ -58,6 +58,16 @@ jobs:
       - name: Install Dependencies
         run: composer install --no-ansi --no-interaction --no-progress --prefer-dist
 
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Build the front-end files the pages need
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prod
+
       - name: Setup Laravel
         env:
           APP_ENV: testing
@@ -85,4 +95,4 @@ jobs:
           DB_USERNAME: snipeit
           DB_PASSWORD: password
           SNIPEIT_ALLOW_EXTERNAL_TEST_DATABASE: "1"
-        run: php artisan test --env=testing --fail-on-incomplete --fail-on-skipped
+        run: php artisan test --env=testing --fail-on-incomplete --fail-on-skipped --exclude-group mariadb

@@ -1,5 +1,34 @@
 # Session Progress (2026-12-12)
 
+## Packages Updated On A Separate Branch (2026-12-30)
+
+- Updated 23 PHP packages within the ranges of `composer.json`: Symfony 7.4.27, Guzzle,
+  Livewire 3.8.15, Carbon, CommonMark, phpseclib, xmlseclibs 3.2.1, the HTML and mail
+  address parsers, TCPDF 6.11.4 and a few helpers. Nothing was added or removed,
+  `composer.json` and the three framework patches are unchanged.
+- Updated papaparse to 5.7.2 (nothing in the application imports it) and what
+  `npm audit fix` changes without `--force`, which is build tools. The built stylesheets
+  stay the same; the published Livewire scripts are new.
+- The branch starts at `claude/github-build-fix` and is local: not pushed, not merged,
+  not in a release. The owner decides which release it goes into.
+- Tests on `4f84eec05` with a fresh install and build, with the settings and flags of the
+  workflows: 2,563 on SQLite, 2,565 on MariaDB 11.4.7, three browser tests and 21 Node
+  tests. All passed.
+- Ran the old and the new packages side by side on the same synthetic data: 154 steps
+  over pages, sign-in, password reset, API and CSV import, all 21 label templates, QR
+  labels, acceptance PDFs and mail. Same outcome, same stored rows, same PDFs. TCPDF
+  chooses a random QR mask, so labels are only comparable with a fixed random seed.
+- Tried on screen: CSV import with column choices, and making an API key.
+- The production app image builds with these packages on PX13 and passes
+  `scripts/ci/verify-production-image.sh`. The web image was not built.
+- Stays as it is: Laravel 11, TCPDF 6, xmlseclibs 3 and the build tools under Laravel
+  Mix. Newer versions need a larger upgrade, so the package audit in the quality gate
+  still fails and the image builds after it still do not run in GitHub.
+- TCPDF 6.11.4 reports itself as deprecated. That is only logged with
+  `LOG_DEPRECATIONS=true`.
+- Not done: a rehearsal with these packages on a copy of real data, a real mail server,
+  a real label printer, a real phone, and sign-in through SAML, LDAP or Google.
+
 ## Upgrade Rehearsed On Production's Own Data (2026-12-30)
 
 - Copied the production database, read-only, without passwords, sign-in tokens, names,
@@ -93,6 +122,26 @@
   `docs/releases/device-label-ocr-production-preparation-2026-12-21.md`. The
   release now has two migrations and a rebuild step.
 - Not tried: a real phone and production.
+
+## GitHub Test Runs Repaired Locally (2026-12-30)
+
+- The test runs in GitHub never passed in this fork. Branch `claude/github-build-fix`
+  repairs them; it is local, not pushed, and changes nothing in the application.
+- The database suites build the front end first: `public/mix-manifest.json` and the
+  built scripts are not in the repository, so every page test failed without them.
+- Composer 2.11 instead of 2.8, which reports a correct `composer.lock` as out of date
+  because it does not know the policy settings in `composer.json`.
+- The two MariaDB-only tests use the port GitHub assigns, and are left out of the
+  SQLite and PostgreSQL runs, where a skipped test counts as a failure.
+- The browser run gets an address and the time zone name `America/New_York`.
+- Twenty built stylesheets now have Unix line endings, without other changes, so the
+  check on reproducible files passes.
+- Run on PX13 with the settings and flags of the workflows, a fresh `composer install`
+  and a fresh front-end build: 2,563 tests on SQLite, 2,565 on MariaDB 11.4.7 on another
+  port, three browser tests and 21 Node tests. All passed.
+- Still open: the package audit in the quality gate fails and needs package updates, so
+  the image builds after it do not run. The source scan after the audit was not tried.
+  PostgreSQL (manual only) was not run. Nothing has run in GitHub yet.
 
 ## Programmable Key Is Production Content (2026-12-26)
 

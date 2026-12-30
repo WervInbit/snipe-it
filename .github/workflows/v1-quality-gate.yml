@@ -25,7 +25,7 @@ jobs:
           php-version: "8.2"
           coverage: none
           extensions: ldap,pdo_sqlite
-          tools: composer:2.8
+          tools: composer:2.11
 
       - name: Prepare isolated test application
         run: |
@@ -33,6 +33,16 @@ jobs:
           cp .env.testing.example .env.testing
           chmod -R u+rwX storage bootstrap/cache
           composer install --no-ansi --no-interaction --no-progress --prefer-dist
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Build the front-end files the pages need
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prod
 
       - name: Verify guarded in-memory database target
         env:
@@ -49,7 +59,7 @@ jobs:
           APP_ENV: testing
           DB_CONNECTION: sqlite
           DB_DATABASE: ":memory:"
-        run: php artisan test --env=testing --fail-on-incomplete --fail-on-skipped
+        run: php artisan test --env=testing --fail-on-incomplete --fail-on-skipped --exclude-group mariadb
 
   mariadb-tests:
     name: Guarded MariaDB Application Suite
@@ -78,7 +88,7 @@ jobs:
           php-version: "8.2"
           coverage: none
           extensions: ldap,pdo_mysql
-          tools: composer:2.8
+          tools: composer:2.11
 
       - name: Prepare disposable MariaDB application
         run: |
@@ -86,6 +96,16 @@ jobs:
           cp .env.testing.example .env.testing
           chmod -R u+rwX storage bootstrap/cache
           composer install --no-ansi --no-interaction --no-progress --prefer-dist
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Build the front-end files the pages need
+        run: |
+          npm ci --no-audit --no-fund
+          npm run prod
 
       - name: Migrate and verify guarded MariaDB target
         env:
@@ -125,7 +145,7 @@ jobs:
         with:
           php-version: "8.2"
           coverage: none
-          tools: composer:2.8
+          tools: composer:2.11
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:

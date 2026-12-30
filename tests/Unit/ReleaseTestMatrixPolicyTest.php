@@ -31,6 +31,29 @@ class ReleaseTestMatrixPolicyTest extends TestCase
         }
     }
 
+    public function testDatabaseWorkflowsBuildTheFrontEndBeforeTheTests(): void
+    {
+        foreach (['tests-mysql.yml' => 1, 'tests-sqlite.yml' => 1, 'tests-postgres.yml' => 1, 'v1-quality-gate.yml' => 2] as $workflowName => $suites) {
+            $workflow = file_get_contents($this->basePath . '/.github/workflows/' . $workflowName);
+
+            $this->assertSame(
+                $suites,
+                preg_match_all('/npm run prod(?:(?!npm run prod).)*?php artisan test --env=testing/s', $workflow),
+                $workflowName . ' must build public/mix-manifest.json, which is not in the repository, before the pages are tested.',
+            );
+        }
+    }
+
+    public function testMariaDbOnlyTestsAreLeftOutOnlyWhereTheyCannotRun(): void
+    {
+        $excluded = '--fail-on-skipped --exclude-group mariadb';
+        foreach (['tests-sqlite.yml' => 1, 'tests-postgres.yml' => 1, 'tests-mysql.yml' => 0, 'v1-quality-gate.yml' => 1] as $workflowName => $times) {
+            $workflow = file_get_contents($this->basePath . '/.github/workflows/' . $workflowName);
+
+            $this->assertSame($times, substr_count($workflow, $excluded), $workflowName);
+        }
+    }
+
     public function testTestSuiteHasNoRuntimeIncompleteMarkers(): void
     {
         $iterator = new RecursiveIteratorIterator(

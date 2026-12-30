@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 30
     env:
       APP_ENV: testing
+      APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: sqlite
       DB_DATABASE: database/dusk.sqlite
       SNIPEIT_DUSK_GUARD: "1"
@@ -29,7 +30,7 @@ jobs:
           php-version: "8.2"
           coverage: none
           extensions: gd,pdo_sqlite
-          tools: composer:2.8
+          tools: composer:2.11
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
