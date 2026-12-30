@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use PDO;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
@@ -18,6 +19,7 @@ class SequentialTagConcurrencyTest extends TestCase
         }
     }
 
+    #[Group('mariadb')]
     public function testParallelMariaDbProcessesReserveDistinctSequentialTags(): void
     {
         if (getenv('DB_CONNECTION') !== 'mysql') {
@@ -26,10 +28,15 @@ class SequentialTagConcurrencyTest extends TestCase
         $this->assertSame('1', getenv('SNIPEIT_ALLOW_EXTERNAL_TEST_DATABASE'));
         $this->assertSame('snipeit_test', getenv('DB_DATABASE'));
         $this->exerciseWorkers([
-            'driver' => 'mysql', 'host' => getenv('DB_HOST'), 'database' => 'snipeit_test',
+            'driver' => 'mysql', 'host' => getenv('DB_HOST'), 'port' => $this->port(), 'database' => 'snipeit_test',
             'username' => getenv('DB_USERNAME'), 'password' => getenv('DB_PASSWORD'),
             'prefix' => 'tag_concurrency_' . bin2hex(random_bytes(4)) . '_',
         ]);
+    }
+
+    private function port(): int
+    {
+        return (int) (getenv('DB_PORT') ?: 3306);
     }
 
     private function exerciseWorkers(array $config): void
@@ -37,7 +44,7 @@ class SequentialTagConcurrencyTest extends TestCase
         $processes = [];
         $prefix = $config['prefix'] ?? '';
         $pdo = $config['driver'] === 'sqlite' ? new PDO('sqlite:' . $config['database'])
-            : new PDO('mysql:host=' . $config['host'] . ';dbname=snipeit_test', $config['username'], $config['password']);
+            : new PDO('mysql:host=' . $config['host'] . ';port=' . $config['port'] . ';dbname=snipeit_test', $config['username'], $config['password']);
         try {
             $pdo->exec("CREATE TABLE {$prefix}identifier_sequences (prefix VARCHAR(16) PRIMARY KEY, next_value INTEGER NOT NULL)");
             $pdo->exec("INSERT INTO {$prefix}identifier_sequences VALUES ('INBIT-', 1)");
@@ -90,6 +97,7 @@ PHP;
         }
     }
 
+    #[Group('mariadb')]
     public function testConcurrentManualWritesCannotBypassDuplicateConfirmation(): void
     {
         if (getenv('DB_CONNECTION') !== 'mysql') {
@@ -97,7 +105,7 @@ PHP;
         }
         $this->assertSame('1', getenv('SNIPEIT_ALLOW_EXTERNAL_TEST_DATABASE'));
         $this->assertSame('snipeit_test', getenv('DB_DATABASE'));
-        $pdo = new PDO('mysql:host=' . getenv('DB_HOST') . ';dbname=snipeit_test', getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $pdo = new PDO('mysql:host=' . getenv('DB_HOST') . ';port=' . $this->port() . ';dbname=snipeit_test', getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
         $tag = 'RACE-' . strtoupper(bin2hex(random_bytes(8)));
         $processes = [];
         $worker = <<<'PHP'
