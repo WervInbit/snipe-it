@@ -62,12 +62,27 @@ When a product code was read but isn't in the catalogue, it names the code and
 chooses no product. The scan only finds products that are already in the
 catalogue; adding a product is its own flow and isn't offered from the scan.
 
-A serial or product code the photo didn't show clearly is marked **hard to
-read**, with the advice to compare it with the photo or take a sharper one.
-This happens in two cases. The value was read with less than
-`DEVICE_LABEL_OCR_LOW_CONFIDENCE` (default 0.95), or it was read in two forms
-one or two characters apart, which is the same value read two ways (one notice
-above both readings).
+A code on the label goes before the text, see [below](#codes-on-the-label). A
+value from a code says "Read from the code on the label" and gets no warning.
+
+A serial or product code the photo didn't show clearly gets a warning, with the
+line of the photo it was read from beside it, cut out and turned upright:
+
+- **"6 or 5?"** One or two characters are doubtful, and the service has a next
+  best reading for them. Both readings are offered with the differing characters
+  marked, and none is selected. A second reading of a product code is only
+  offered when the catalogue has it, and is never filled in by itself. The same
+  question appears when the text gave two readings one or two characters apart.
+- **Hard to read.** Too many characters are doubtful to choose from, or there is
+  no next best reading.
+
+A character is doubtful when the service was less than
+`DEVICE_LABEL_OCR_LOW_CONFIDENCE` (default 0.97) certain of it. The least certain
+character decides for the whole value. The score of a line is an average, in
+which one doubtful character disappears among good ones.
+
+**New photo** opens the camera again. The button is at the bottom of the review,
+and in the message when nothing was recognised.
 
 A serial is also flagged when its length differs from the serials of the
 matched model's devices already in the system: "devices of this model have
@@ -76,24 +91,28 @@ of the model, nine in ten of them of one length (the newest 500 count); with
 fewer, or with varying lengths, there is no check. A marked or flagged serial
 is never preselected.
 
-Recognition confidence alone is a weak signal: on blurred, dark, compressed
-and smudged copies of the reference label, readings with one character wrong
-or missing still scored 0.94-0.99. The second rule catches most of them,
-because the right reading usually turns up as well. Measured on 72 copies of
-the reference label (turned, tilted, scaled and degraded):
+Measured on 2026-12-30 on nine real labels of different makes, photographed at
+work, and ten worse versions of each: farther away, blurred, shaken, dark, tilted
+and compressed. 88 of the 99 pictures show a serial. "Before" is the line's
+average score with a limit of 0.95 and without codes.
 
-- product codes: 5 of 6 misreads marked; a right code was marked only next to
-  its misread or on a blurred copy. The miss was a smudge over the code.
-- serials: every misread was one character wrong or missing (8 of 11 one
-  short), cut by OCR itself. The two hard-to-read rules marked 7 of 11, all
-  those that came with the right reading; the other 4 came alone at 0.99.
-  With the length check (assuming the model's devices have the reference
-  serial's length) 10 of 11 are flagged, and in five read-two-ways pairs it
-  shows which reading is short. The one left is a single misread of the right
-  length. No right serial was flagged for length; 3 on tilted copies were
-  marked for low confidence (0.90-0.95).
+| Serial | Before | Now |
+| --- | --- | --- |
+| Right, filled in without a warning | 34 | 45 |
+| The right one is among the readings to choose from | 4 | 6 |
+| Wrong, with a warning | 16 | 19 |
+| Not read | 20 | 18 |
+| **Wrong, without a warning** | **14** | **0** |
 
-Tune the threshold on real photos.
+Of the eight photos as they were taken, six were right before, and two were wrong
+without a warning. Now all eight are right. Of the 44 pictures with a product code
+from the catalogue, 27 gave the right product before and 30 do now; nine of those 30
+ask to compare it with the photo.
+
+The least certain character of a wrong serial never scored higher than 0.943. With a
+limit between 0.95 and 0.98 no wrong serial went without a warning, and the number of
+right ones was the same; 0.97 leaves room on both sides. Measure again on real photos
+before changing it.
 
 Applying a model waits for its custom fields before filling mobile identifiers.
 If the fields fail to arrive, review the warning and fill missing values
@@ -105,6 +124,31 @@ Product IDs are matched at request time against every active
 makes that code discoverable without OCR-specific configuration. The matcher
 preserves meaningful punctuation and accepts exact codes only; it does not
 silently convert lookalikes such as `O` and `0`.
+
+### Codes on the label
+
+The service also reads the codes on the photo with
+[zxing-cpp](https://github.com/zxing-cpp/zxing-cpp). The photo is not sent anywhere
+for that.
+
+- **HP's small square code** (Data Matrix) holds the serial and the product number. It
+  repairs its own damage, so it is read right or not at all. Its serial is filled in,
+  and its product number is looked up in the catalogue. Another serial in the text is
+  still offered when it was announced and read clearly, such as a sticker of a second
+  device.
+- **Stripes** (Code 128 and Code 39) hold a serial on most other makes, but also MAC
+  addresses and part numbers, and nothing in them says which. They only count when they
+  are the serial that was read as text, or at most two characters away from it. A leading
+  `S`, the standard mark for a serial, is left out when the rest fits the text better.
+
+The check inside stripes is weak or missing: on a poor photo a wrong text gets through
+now and then. The service therefore cuts the spot out again in other sizes, and drops
+the code unless that gives the same text twice. On 126 differently cleaned versions of
+seven hard pictures this dropped all 19 wrong readings and 4 of 1,084 right ones.
+
+The square code is looked for in five versions of the photo, stripes also around the
+lines that announce a serial, enlarged and cleaned. This takes one to two seconds per
+photo. When reading a code fails, the text is still used.
 
 ### Text on the label
 
@@ -173,9 +217,9 @@ remain longer. Keep images and OCR text out of Git and ordinary logs.
 
 ### Checking the result
 
-Compare the printed S/N and product code with the suggestions. A barcode
-beside the serial can supply an independent check. The app presents serial
-and product suggestions before the full text on mobile. Expand **Tekst op
+Compare the printed S/N and product code with the suggestions, unless they were
+read from the code on the label. The app presents serial and product
+suggestions before the full text on mobile. Expand **Tekst op
 het label** or tap a box to review the individual text lines. A regulatory
 model is retained in the text but cannot stand in for the product code.
 When the exact product code is visible but unavailable, check active
@@ -188,17 +232,25 @@ The sidecar is under `services/device-label-ocr/` and uses:
 - PP-OCRv6 small text detection;
 - PP-OCRv6 medium text recognition;
 - Paddle2ONNX conversion and OpenVINO CPU inference;
-- two independent, pre-warmed engine instances by default;
-- four CPU threads per engine by default.
+- zxing-cpp for the codes on the label;
+- one pre-warmed engine with four CPU threads.
 
 The text detector limits its longest side to 1536 pixels. Recognition still
 uses the original crops and the returned boxes use the uploaded image size.
 The review shows elapsed time while waiting. The browser timeout allows
 20 seconds beyond the configured service timeout for transfer and processing.
 
-Separate engines are intentional: inference predictors are not shared across
-concurrent requests. Readiness is delayed until all configured engines have
-loaded and completed a representative warm-up scan.
+**Photos wait their turn.** The engine reads one photo at a time, first come,
+first served; the others wait in the service. A photo whose sender stopped waiting
+is skipped, so it doesn't hold up the next one. The wait counts towards
+`DEVICE_LABEL_OCR_TIMEOUT` (100 seconds). Keep that under the 120 seconds after which
+the web servers in front of the app give up. Every waiting scan also occupies a PHP
+worker of the app, so the production image allows 20 of them instead of 5.
+
+`DEVICE_LABEL_OCR_CONCURRENCY` starts more engines, which read photos side by
+side. Each engine holds on to about 2 GB: two engines with two phone photos at
+once went over a 4 GB limit and were stopped by the system. Readiness is delayed
+until all engines have loaded and completed a representative warm-up scan.
 
 ### Image and hardening
 
@@ -238,12 +290,11 @@ loaded and completed a representative warm-up scan.
   ProBook label, re-encoded as the application sends them, plus 12 control
   copies: the right catalogue product on 38 of 38 (one pass: 15 of 26), the
   serial on 30 of 38 (one pass: 5 of 26), and no copy offered only a wrong
-  serial or only a misread product. On PX13 a photo takes about 1.5 s when
-  level and 2.5 to 3 s when tilted (one pass: 0.4 s). With two workers, two
-  tilted photos at once take about 7 s each on 4 CPUs and the service peaks at
-  about 3.1 GB, within the 4 GB limit. `DEVICE_LABEL_OCR_DETECTION_PASSES=1`
-  returns to the qualified single pass without levelling, with byte-identical
-  output, for a host that is too slow.
+  serial or only a misread product. The time depends on the photo: on PX13 the
+  reference label takes 1.5 to 3 s; of nine photos straight from a phone, seven
+  took 3 to 12 s and two took 19 and 27 s, codes included. One engine peaked at 2.8 GB
+  over 20 photos, within the 4 GB limit. `DEVICE_LABEL_OCR_DETECTION_PASSES=1` returns
+  to a single pass without levelling, for a host that is too slow.
 - **No network route out.** The service sits only on the internal `ocr`
   Compose network, which the app also joins. It has no published port and no
   route to the internet or the host network.
@@ -278,16 +329,16 @@ DEVICE_LABEL_OCR_ENABLED=false
 DEVICE_LABEL_OCR_SHARE_PHOTOS=false
 DEVICE_LABEL_OCR_URL=http://device-label-ocr:8000
 DEVICE_LABEL_OCR_TOKEN=
-DEVICE_LABEL_OCR_TIMEOUT=45
+DEVICE_LABEL_OCR_TIMEOUT=100
 DEVICE_LABEL_OCR_CONNECT_TIMEOUT=2
 DEVICE_LABEL_OCR_RATE_LIMIT=10
-DEVICE_LABEL_OCR_LOW_CONFIDENCE=0.95
+DEVICE_LABEL_OCR_LOW_CONFIDENCE=0.97
 DEVICE_LABEL_OCR_DETECTION_MODEL=PP-OCRv6_small_det
 DEVICE_LABEL_OCR_RECOGNITION_MODEL=PP-OCRv6_medium_rec
 DEVICE_LABEL_OCR_DOC_ORIENTATION_MODEL=PP-LCNet_x1_0_doc_ori
 DEVICE_LABEL_OCR_TEXTLINE_ORIENTATION_MODEL=PP-LCNet_x1_0_textline_ori
 DEVICE_LABEL_OCR_CPU_THREADS=4
-DEVICE_LABEL_OCR_CONCURRENCY=2
+DEVICE_LABEL_OCR_CONCURRENCY=1
 DEVICE_LABEL_OCR_DETECTION_PASSES=3
 DEVICE_LABEL_OCR_PRELOAD=true
 ```
@@ -326,7 +377,11 @@ Use the development environment first and confirm all of the following:
 - "Show last label" reopens the last review;
 - a known product code selects the exact model-number variant;
 - an unknown product remains visible but cannot select a catalogue item;
-- a blurred or badly lit serial or product code is marked hard to read;
+- a serial from a code on the label says so and has no warning;
+- a blurred or badly lit serial or product code asks "6 or 5?" or is marked hard
+  to read, with its line of the photo upright beside it;
+- New photo opens the camera again, from the bottom of the review and from the
+  message that nothing was recognised;
 - a serial one character short for its model is flagged (needs five devices
   of that model with serials);
 - a duplicate catalogue code requires an explicit model choice;
@@ -337,7 +392,8 @@ Use the development environment first and confirm all of the following:
 - existing form values are not overwritten without confirmation;
 - duplicate-serial handling still occurs through the normal asset form;
 - manual entry and the existing QR scanner behave as before;
-- two operators can scan at the same time without errors;
+- photos sent at the same moment are read one after the other, and everyone gets
+  an answer;
 - ordinary scans leave no photo or OCR text in persistent storage or logs.
 
 For production, use the self-contained overlay described in

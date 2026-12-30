@@ -33,6 +33,7 @@
     var scanId = 0;
     var upload = null;
     var applyTimer = null;
+    var cutOutLines = [];
 
     function escapeHtml(value) {
         return $('<div>').text(value == null ? '' : String(value)).html();
@@ -43,9 +44,12 @@
     }
 
     function source(candidate) {
-        return '<small class="text-muted device-label-ocr-source">' +
-            escapeHtml(labels.source + ': ' + candidate.source + ' · ' + confidence(candidate)) +
-            '</small>';
+        var text = labels.fromCode;
+        if (!candidate.from_code) {
+            text = (candidate.second_reading ? labels.secondReading : labels.source + ': ' + candidate.source) +
+                ' · ' + confidence(candidate);
+        }
+        return '<small class="text-muted device-label-ocr-source">' + escapeHtml(text) + '</small>';
     }
 
     function section(title, content) {
@@ -61,9 +65,21 @@
             source(candidate) + '</label>';
     }
 
-    function doubtNotice(message) {
+    function doubtNotice(message, choices) {
         return '<div class="alert alert-warning device-label-ocr-doubt">' +
-            '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + escapeHtml(message) + '</div>';
+            '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' +
+            escapeHtml(message).replace(':choices', function () { return choices; }) + '</div>';
+    }
+
+    // The line of the photo that values in doubt were read from, to compare
+    // them with. Each line is shown once; drawCutOuts() fills it in.
+    function cutOut(candidates) {
+        return candidates.map(function (candidate) {
+            if (candidate.line_index == null || cutOutLines.indexOf(candidate.line_index) !== -1) return '';
+            cutOutLines.push(candidate.line_index);
+            return '<canvas class="device-label-ocr-cut-out" role="img" aria-label="' + escapeHtml($preview.attr('alt')) +
+                '" data-index="' + escapeHtml(candidate.line_index) + '" hidden></canvas>';
+        }).join('');
     }
 
     // A serial of an unusual length for the model, or a value read with low
@@ -72,23 +88,67 @@
         if (candidate.expected_length) {
             return doubtNotice(labels.serialLength
                 .replace(':expected', candidate.expected_length)
-                .replace(':count', String(candidate.value).trim().length));
+                .replace(':count', String(candidate.value).trim().length)) + cutOut([candidate]);
         }
-        return candidate.uncertain === 'low_confidence' ? doubtNotice(labels.lowConfidence) : '';
+        return candidate.uncertain === 'low_confidence' ? doubtNotice(labels.lowConfidence) + cutOut([candidate]) : '';
+    }
+
+    // The places where the readings of one value differ, each with the
+    // characters read there. Empty when the readings differ in length or in
+    // more than a few places, as readings of two values do.
+    function differences(candidates) {
+        var values = candidates.filter(function (candidate) {
+            return candidate.uncertain === 'similar_reading';
+        }).map(function (candidate) { return String(candidate.value); });
+        var places = [];
+        if (!values.length || values.some(function (value) { return value.length !== values[0].length; })) {
+            return places;
+        }
+        values[0].split('').forEach(function (unused, position) {
+            var characters = values.map(function (value) { return value.charAt(position); });
+            characters = characters.filter(function (character, index) { return characters.indexOf(character) === index; });
+            if (characters.length > 1) places.push({ position: position, characters: characters });
+        });
+        return places.length <= 3 ? places : [];
+    }
+
+    // "6 or 5", and "letter O or digit 0" for a letter that looks like a digit.
+    function choice(characters) {
+        var digits = characters.filter(function (character) { return /\d/.test(character); }).length;
+        var mixed = digits && digits < characters.length;
+        return characters.map(function (character) {
+            return (mixed ? escapeHtml(/\d/.test(character) ? labels.digit : labels.letter) + ' ' : '') +
+                '<code>' + escapeHtml(character) + '</code>';
+        }).join(' ' + escapeHtml(labels.or) + ' ');
     }
 
     // One value read two ways is said once, above both readings.
-    function readTwoWays(candidates) {
-        return candidates.some(function (candidate) { return candidate.uncertain === 'similar_reading'; }) ?
-            doubtNotice(labels.similarReading) : '';
+    function readTwoWays(candidates, places) {
+        var alike = candidates.filter(function (candidate) { return candidate.uncertain === 'similar_reading'; });
+        if (!alike.length) {
+            return '';
+        }
+        // "6 or 5", and "letter O or digit 0, and 6 or 5" for two places.
+        var choices = places.map(function (place) { return choice(place.characters); }).join(', ' + escapeHtml(labels.and) + ' ');
+        return (choices ? doubtNotice(labels.whichCharacter, choices) : doubtNotice(labels.similarReading)) + cutOut(alike);
+    }
+
+    // The value, with the characters to compare marked.
+    function valueHtml(candidate, places) {
+        var marked = candidate.uncertain === 'similar_reading' ? places.map(function (place) { return place.position; }) : [];
+        return '<code>' + String(candidate.value).split('').map(function (character, position) {
+            return marked.indexOf(position) === -1 ? escapeHtml(character) :
+                '<mark class="device-label-ocr-differs">' + escapeHtml(character) + '</mark>';
+        }).join('') + '</code> ';
     }
 
     function renderProducts(candidates) {
-        var html = readTwoWays(candidates);
+        var places = differences(candidates);
+        var html = readTwoWays(candidates, places);
         candidates.forEach(function (candidate, candidateIndex) {
             if (!candidate.matches.length) {
                 html += radio('device-label-ocr-product', candidateIndex + ':-1',
-                    '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, true, labels.notInCatalogue) +
+                    valueHtml(candidate, places), candidate, true, labels.notInCatalogue) +
                     doubt(candidate);
                 return;
             }
@@ -96,7 +156,7 @@
             candidate.matches.forEach(function (match, matchIndex) {
                 var note = candidate.matches.length > 1 ? labels.ambiguous : '';
                 html += radio('device-label-ocr-product', candidateIndex + ':' + matchIndex,
-                    '<strong>' + escapeHtml(match.display) + '</strong> <code>' + escapeHtml(candidate.value) + '</code> ',
+                    '<strong>' + escapeHtml(match.display) + '</strong> ' + valueHtml(candidate, places),
                     candidate, false, note);
             });
             html += doubt(candidate);
@@ -105,11 +165,12 @@
     }
 
     function renderSimple(title, name, candidates, validateImei) {
-        var html = readTwoWays(candidates);
+        var places = differences(candidates);
+        var html = readTwoWays(candidates, places);
         candidates.forEach(function (candidate, index) {
             var invalid = validateImei && candidate.valid === false;
             var note = candidate.unlabelled ? labels.possibleSerial : (candidate.separate_line ? labels.separateLine : '');
-            html += radio(name, index, '<code>' + escapeHtml(candidate.value) + '</code> ', candidate, invalid,
+            html += radio(name, index, valueHtml(candidate, places), candidate, invalid,
                 invalid ? labels.invalidImei : note);
             if (candidate.existing_url) {
                 html += $('<a>', {
@@ -132,6 +193,10 @@
         var serial = name === 'device-label-ocr-serial' && latest.serial_candidates[0];
         var needsReview = serial && (serial.existing_url || serial.separate_line || serial.unlabelled ||
             serial.uncertain || serial.expected_length);
+        // The catalogue may only have the other reading of a doubtful product code.
+        if (name === 'device-label-ocr-product') {
+            needsReview = latest.product_candidates[parseInt($choices.first().val(), 10)].second_reading;
+        }
         ($choices.length === 1 && !needsReview ? $choices : $skip).prop('checked', true);
     }
 
@@ -182,7 +247,6 @@
             polygon.appendChild(title);
             boxes.appendChild(polygon);
         });
-        checkOverlayFits();
     }
 
     // Hide the boxes if the photo shown is not the one the service measured
@@ -195,7 +259,30 @@
         }
         var shown = element.naturalWidth / element.naturalHeight;
         var measured = image.width / image.height;
-        boxes.style.display = Math.abs(shown - measured) / measured > 0.02 ? 'none' : '';
+        var fits = Math.abs(shown - measured) / measured <= 0.02;
+        boxes.style.display = fits ? '' : 'none';
+        if (fits) drawCutOuts(element, element.naturalWidth / image.width);
+    }
+
+    // Each line in doubt, cut out of the photo and turned upright.
+    function drawCutOuts(photo, scale) {
+        $candidates.find('.device-label-ocr-cut-out').each(function () {
+            var box = ((latest.lines || [])[this.getAttribute('data-index')] || {}).box || [];
+            if (box.length !== 4) return;
+            var across = [box[1][0] - box[0][0], box[1][1] - box[0][1]];
+            var width = Math.hypot(across[0], across[1]) * scale;
+            var height = Math.hypot(box[3][0] - box[0][0], box[3][1] - box[0][1]) * scale;
+            var margin = height * 0.4;
+            var size = Math.min(1, 1200 / (width + 2 * margin));
+            this.width = Math.round((width + 2 * margin) * size);
+            this.height = Math.round((height + 2 * margin) * size);
+            var context = this.getContext('2d');
+            context.scale(size, size);
+            context.translate(margin, margin);
+            context.rotate(-Math.atan2(across[1], across[0]));
+            context.drawImage(photo, -box[0][0] * scale, -box[0][1] * scale);
+            this.hidden = false;
+        });
     }
 
     function customFieldOptions() {
@@ -295,8 +382,10 @@
         var nothing = !(data.serial_candidates || []).length && !products.length &&
             !(data.imei_candidates || []).length && !(data.eid_candidates || []).length;
         if (nothing) {
-            return '<div class="alert alert-warning device-label-ocr-summary" role="status">' +
-                escapeHtml(labels.nothingRecognised) + '</div>';
+            return '<div class="alert alert-warning device-label-ocr-summary" role="status"><p>' +
+                escapeHtml(labels.nothingRecognised) + '</p>' +
+                '<button type="button" class="btn btn-default device-label-ocr-retake">' +
+                '<i class="fas fa-camera" aria-hidden="true"></i> ' + escapeHtml(labels.retake) + '</button></div>';
         }
         if (products.length && products.every(function (candidate) { return !candidate.matches.length; })) {
             var code = products[0].value;
@@ -308,6 +397,7 @@
 
     function render(data) {
         latest = data;
+        cutOutLines = [];
         $('#device-label-ocr-text').prop('open', false);
         renderLines(data);
         $candidates.html(
@@ -321,6 +411,7 @@
         preselect('device-label-ocr-serial');
         preselect('device-label-ocr-imei');
         preselect('device-label-ocr-eid');
+        checkOverlayFits();
         $loading.prop('hidden', true);
         $results.prop('hidden', false);
         updateApply();
@@ -424,9 +515,12 @@
         });
     }
 
-    $('#device-label-ocr-button').on('click', function () {
+    function takePhoto() {
         $file.trigger('click');
-    });
+    }
+
+    $('#device-label-ocr-button').on('click', takePhoto);
+    $modal.on('click', '.device-label-ocr-retake', takePhoto);
 
     $file.on('change', function () {
         var file = this.files && this.files[0];
@@ -465,7 +559,7 @@
             }
         };
         reader.readAsDataURL(file);
-        $modal.modal('show');
+        $modal.modal('show').scrollTop(0);
 
         var formData = new FormData();
         formData.append('image', file);
@@ -477,7 +571,7 @@
         }, 1000);
         upload = $.ajax({
             url: $root.data('endpoint'),
-            timeout: (Number($root.data('timeout')) || 85) * 1000,
+            timeout: (Number($root.data('timeout')) || 120) * 1000,
             dataType: 'json',
             method: 'POST',
             data: formData,

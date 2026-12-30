@@ -76,6 +76,29 @@
   the label next to the text, and let the least certain character decide about the
   warning. Nothing of that is built.
 
+## The Label Scan Reads Codes, Asks "6 of 5?" And Queues Photos (2026-12-30)
+
+- Built what the owner approved after the measurement above: a code on the label goes
+  before the text, the least certain character decides about the warning, one or two
+  doubtful characters are asked with that line of the photo beside them, and there is a
+  button for a new photo.
+- The scan service has one engine instead of two (owner decision). Photos wait their turn,
+  a photo whose sender left is skipped, the app waits up to 100 seconds, and the
+  production image allows 20 PHP workers instead of 5.
+- Measured on 99 pictures of nine real labels, 88 with a serial: wrong serials without a
+  warning from 14 to none, right ones from 34 to 45, all eight photos as taken right.
+- Found on the way: the check in stripes is not enough. On poor pictures wrong texts got
+  through, so stripes now need a second look that reads the same.
+- Two engines with two phone photos at once went over 4 GB and were stopped, before this
+  change too. One engine peaked at 2.8 GB.
+- Tried with the real service on the work laptop: five photos at once, one sender leaving.
+  The window was looked at with made-up labels, at phone and computer size.
+- Tests on the work laptop: all 2,602 pass on SQLite, the 34 of the scan service too.
+  The 116 tests of the scan and the production settings also pass on MariaDB 11.4.7,
+  and on Laravel 12 after a trial merge with the release candidate.
+- Not done: building the scan image with the new package zxing-cpp 3.2.3, a real phone,
+  and production. No migration. Nothing was changed on production.
+
 ## Upgrade Rehearsed On Production's Own Data (2026-12-30)
 
 - Copied the production database, read-only, without passwords, sign-in tokens, names,

@@ -206,7 +206,10 @@ class ProductionHostOverlayConfigurationTest extends TestCase
         $this->assertStringContainsString('DEVICE_LABEL_OCR_SHARE_PHOTOS: "false"', $compose);
         $this->assertStringContainsString('OCR_DETECTION_PASSES: ${DEVICE_LABEL_OCR_DETECTION_PASSES:-3}', $compose);
         $this->assertStringContainsString('DEVICE_LABEL_OCR_ENABLED: ${DEVICE_LABEL_OCR_ENABLED:-false}', $compose);
-        $this->assertStringContainsString('DEVICE_LABEL_OCR_LOW_CONFIDENCE: ${DEVICE_LABEL_OCR_LOW_CONFIDENCE:-0.95}', $compose);
+        $this->assertStringContainsString('DEVICE_LABEL_OCR_LOW_CONFIDENCE: ${DEVICE_LABEL_OCR_LOW_CONFIDENCE:-0.97}', $compose);
+        // One engine; other photos wait their turn, and the app waits for them.
+        $this->assertStringContainsString('OCR_CONCURRENCY: ${DEVICE_LABEL_OCR_CONCURRENCY:-1}', $compose);
+        $this->assertStringContainsString('DEVICE_LABEL_OCR_TIMEOUT: ${DEVICE_LABEL_OCR_TIMEOUT:-100}', $compose);
         $this->assertStringContainsString('file: ${DEVICE_LABEL_OCR_TOKEN_FILE:?', $compose);
 
         $this->assertStringContainsString('file_env DEVICE_LABEL_OCR_TOKEN false', $entrypoint);

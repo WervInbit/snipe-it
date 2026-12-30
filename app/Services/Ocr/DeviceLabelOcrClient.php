@@ -10,7 +10,13 @@ class DeviceLabelOcrClient
 {
     /**
      * @return array{
-     *     lines: array<int, array{text: string, confidence: float, box: array<int, array{0: float, 1: float}>}>,
+     *     lines: array<int, array{
+     *         text: string,
+     *         confidence: float,
+     *         box: array<int, array{0: float, 1: float}>,
+     *         characters: array<int, array{0: float, 1: string, 2: float}>|null
+     *     }>,
+     *     codes: array<int, array{format: string, text: string}>,
      *     image: array{width: int, height: int, rotation: int}|null,
      *     duration_ms: int|null
      * }
@@ -58,14 +64,62 @@ class DeviceLabelOcrClient
                 'text' => mb_substr($text, 0, 500),
                 'confidence' => max(0.0, min(1.0, (float) ($line['confidence'] ?? 0))),
                 'box' => $this->box($line['box'] ?? null),
+                'characters' => $this->characters($line['characters'] ?? null, $line['text']),
             ];
         }
 
         return [
             'lines' => $lines,
+            'codes' => $this->codes($payload['codes'] ?? null),
             'image' => $this->image($payload['image'] ?? null),
             'duration_ms' => isset($payload['duration_ms']) ? max(0, (int) $payload['duration_ms']) : null,
         ];
+    }
+
+    /**
+     * Per character of a line how certain the service was of it, the next
+     * best character and how certain it was of that one. Null when an older
+     * service doesn't say, or when they don't fit the text.
+     *
+     * @return array<int, array{0: float, 1: string, 2: float}>|null
+     */
+    private function characters(mixed $characters, string $text): ?array
+    {
+        if (! is_array($characters) || trim($text) !== $text || count($characters) !== mb_strlen($text)) {
+            return null;
+        }
+
+        $clean = [];
+        foreach ($characters as $character) {
+            if (! is_array($character) || ! is_numeric($character[0] ?? null)) {
+                return null;
+            }
+            $clean[] = [
+                max(0.0, min(1.0, (float) $character[0])),
+                is_string($character[1] ?? null) ? mb_substr($character[1], 0, 1) : '',
+                is_numeric($character[2] ?? null) ? max(0.0, min(1.0, (float) $character[2])) : 0.0,
+            ];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * What the square codes and stripes on the label hold.
+     *
+     * @return array<int, array{format: string, text: string}>
+     */
+    private function codes(mixed $codes): array
+    {
+        $clean = [];
+        foreach (is_array($codes) ? array_slice($codes, 0, 50) : [] as $code) {
+            $text = is_array($code) && is_string($code['text'] ?? null) ? trim($code['text']) : '';
+            if ($text !== '' && is_string($code['format'] ?? null)) {
+                $clean[] = ['format' => $code['format'], 'text' => mb_substr($text, 0, 500)];
+            }
+        }
+
+        return $clean;
     }
 
     /**

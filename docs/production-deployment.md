@@ -289,10 +289,14 @@ minutes). Set `DEVICE_LABEL_OCR_ENABLED=true` only after that:
 
 `DEVICE_LABEL_OCR_CPUS`, `DEVICE_LABEL_OCR_MEMORY`,
 `DEVICE_LABEL_OCR_CPU_THREADS` and `DEVICE_LABEL_OCR_CONCURRENCY` size the
-service for the host; keep threads × concurrency within the CPU limit and leave
-room for the other services on the host. Each photo gets three detection
-passes, and three more when it is tilted; with two workers the service peaks
-at about 3.1 GB, so keep `DEVICE_LABEL_OCR_MEMORY` at 4g or more.
+service for the host; leave room for the other services on it. One engine reads
+the photos one after the other and peaks at 2.8 GB, so keep
+`DEVICE_LABEL_OCR_MEMORY` at 4g. Every further engine needs about 2 GB more, and
+threads × engines must stay within the CPU limit. `DEVICE_LABEL_OCR_TIMEOUT`
+(100 seconds) includes the wait for earlier photos and must stay below the
+120 seconds of the web and edge servers. Scans that wait occupy PHP workers, so the
+app image allows 20 of them (`docker/production/php-fpm.conf`). Each photo gets three
+detection passes, and three more when it is tilted.
 `DEVICE_LABEL_OCR_DETECTION_PASSES=1` trades reading turned and tilted labels
 for speed on a slow host (see
 [detection passes and levelling](device-label-ocr.md#image-and-hardening)).

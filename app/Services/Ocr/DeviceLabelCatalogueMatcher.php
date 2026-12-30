@@ -7,9 +7,13 @@ use Illuminate\Support\Collection;
 
 class DeviceLabelCatalogueMatcher
 {
+    public function __construct(private DeviceLabelDoubtMarker $doubt, private DeviceLabelCodes $codes)
+    {
+    }
+
     /**
-     * @param  array<int, array{text: string, confidence: float, box: array}>  $lines
-     * @param  array<int, array{value: string, confidence: float, line_index: int, source: string}>  $labeledCandidates
+     * @param  array<int, array{text: string, confidence: float, box: array, characters?: array|null}>  $lines
+     * @param  array<int, array{value: string, confidence: float, line_index: int|null, source: string}>  $labeledCandidates
      * @return array<int, array>
      */
     public function match(array $lines, array $labeledCandidates): array
@@ -33,39 +37,45 @@ class DeviceLabelCatalogueMatcher
 
             $candidates[$code] = [
                 'value' => $matches->first()->code,
-                'confidence' => $evidence['confidence'],
-                'line_index' => $evidence['line_index'],
-                'source' => $evidence['source'],
-                'matches' => $matches->map(fn (ModelNumber $number) => $this->serializeMatch($number))->values()->all(),
+                ...$evidence,
+                'matches' => $this->matches($matches),
             ];
         }
 
         foreach ($labeledCandidates as $candidate) {
             $key = $this->normalize($candidate['value']);
             if (isset($candidates[$key])) {
-                if ($candidate['confidence'] > $candidates[$key]['confidence']) {
-                    $candidates[$key]['confidence'] = $candidate['confidence'];
-                    $candidates[$key]['line_index'] = $candidate['line_index'];
-                    $candidates[$key]['source'] = $candidate['source'];
+                if (! empty($candidate['from_code']) || $candidate['confidence'] > $candidates[$key]['confidence']) {
+                    unset($candidates[$key]['characters']);
+                    $candidates[$key] = [...$candidates[$key], ...array_diff_key($candidate, ['value' => true])];
                 }
                 continue;
             }
 
-            /** @var Collection<int, ModelNumber> $exactMatches */
-            $exactMatches = $modelNumbers->filter(fn (ModelNumber $number) => $this->normalize($number->code) === $key);
-            $candidates[$key] = [
-                ...$candidate,
-                'matches' => $exactMatches
-                    ->map(fn (ModelNumber $number) => $this->serializeMatch($number))
-                    ->values()
-                    ->all(),
-            ];
+            $candidates[$key] = [...$candidate, 'matches' => $this->matches($modelNumbersByCode->get($key))];
         }
+
+        $candidates = $this->codes->withoutMisreads(array_values($candidates));
+
+        // The other way to read a doubtful code only counts when the
+        // catalogue has it: nothing else can be chosen.
+        $candidates = array_filter(array_map(
+            fn (array $candidate): array => empty($candidate['second_reading'])
+                ? $candidate
+                : [...$candidate, 'matches' => $this->matches($modelNumbersByCode->get($this->normalize($candidate['value'])))],
+            $this->doubt->withSecondReadings($candidates)
+        ), fn (array $candidate): bool => empty($candidate['second_reading']) || $candidate['matches'] !== []);
 
         return collect($candidates)
             ->sortByDesc('confidence')
             ->values()
             ->all();
+    }
+
+    /** @param  Collection<int, ModelNumber>|null  $numbers */
+    private function matches(?Collection $numbers): array
+    {
+        return ($numbers ?? collect())->map(fn (ModelNumber $number) => $this->serializeMatch($number))->values()->all();
     }
 
     private function findEvidence(array $lines, string $normalizedCode): ?array
@@ -92,11 +102,13 @@ class DeviceLabelCatalogueMatcher
                 continue;
             }
 
-            if ($best === null || $line['confidence'] > $best['confidence']) {
+            $reading = DeviceLabelReading::of(preg_match($pattern, $line['text'], $match) ? $match[0] : '', $line);
+            if ($best === null || $reading['confidence'] > $best['confidence']) {
                 $best = [
-                    'confidence' => round($line['confidence'], 4),
+                    'confidence' => $reading['confidence'],
                     'line_index' => $index,
                     'source' => $line['text'],
+                    'characters' => $reading['characters'],
                 ];
             }
         }

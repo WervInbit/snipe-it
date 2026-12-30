@@ -9,6 +9,7 @@ use App\Services\IdentifierDuplicateService;
 use App\Services\Identifiers\IdentifierResolver;
 use App\Services\Ocr\DeviceLabelCandidateExtractor;
 use App\Services\Ocr\DeviceLabelCatalogueMatcher;
+use App\Services\Ocr\DeviceLabelCodes;
 use App\Services\Ocr\DeviceLabelDoubtMarker;
 use App\Services\Ocr\DeviceLabelOcrClient;
 use App\Services\Ocr\DeviceLabelOcrPhotos;
@@ -29,7 +30,8 @@ class DeviceLabelOcrController extends Controller
         DeviceLabelCatalogueMatcher $catalogue,
         IdentifierResolver $resolver,
         DeviceLabelDoubtMarker $doubt,
-        DeviceLabelSerialLengthCheck $serialLength
+        DeviceLabelSerialLengthCheck $serialLength,
+        DeviceLabelCodes $codes
     ): JsonResponse {
         abort_unless(config('device_label_ocr.enabled'), 404);
         Gate::authorize('create', Asset::class);
@@ -59,6 +61,11 @@ class DeviceLabelOcrController extends Controller
         }
 
         $candidates = $extractor->extract($recognized['lines'], $recognized['image']['rotation'] ?? 0);
+        // A code on the label goes before the text next to it. What is left in
+        // doubt is offered in both readings.
+        $candidates['serial_candidates'] = $doubt->withSecondReadings(
+            $codes->serials($candidates['serial_candidates'], $recognized['codes'])
+        );
         $links = $resolver->existingSerialLinks(array_column($candidates['serial_candidates'], 'value'));
         foreach ($candidates['serial_candidates'] as $index => $candidate) {
             $key = IdentifierDuplicateService::normalize($candidate['value']);
@@ -68,7 +75,7 @@ class DeviceLabelOcrController extends Controller
         }
         $candidates['product_candidates'] = $catalogue->match(
             $recognized['lines'],
-            $candidates['product_label_candidates']
+            [...$codes->products($recognized['codes']), ...$candidates['product_label_candidates']]
         );
         unset($candidates['product_label_candidates']);
         // Say which serials and product codes were hard to read, and which
@@ -79,6 +86,12 @@ class DeviceLabelOcrController extends Controller
             $doubt->mark($candidates['serial_candidates']),
             $serialLength->usualLength($modelIds)
         );
+        foreach (['serial_candidates', 'product_candidates', 'imei_candidates', 'eid_candidates'] as $kind) {
+            $candidates[$kind] = array_map(
+                fn (array $candidate): array => array_diff_key($candidate, ['characters' => true]),
+                $candidates[$kind]
+            );
+        }
 
         $result = [
             ...$candidates,

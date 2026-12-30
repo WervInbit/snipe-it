@@ -24,10 +24,13 @@ below for it. Never build production from a worktree.
 Three sets of code changes followed the rehearsal:
 
 - The OCR service now merges three detection passes and levels tilted photos,
-  and the extractor reads more serial and product forms (see "Changes made
-  during preparation"). This changes no migration and no upgrade or rollback
-  step; it adds `DEVICE_LABEL_OCR_DETECTION_PASSES`, which defaults to 3. Rebuild
-  the OCR image from the final commit and repeat the OCR checks for it.
+  and the extractor reads more serial and product forms. Since 2026-12-30 it also
+  reads the codes on the label, warns on the least certain character, and reads
+  photos one after the other with one engine (see "Changes made during
+  preparation"). This changes no migration and no upgrade or rollback step; it adds
+  `DEVICE_LABEL_OCR_DETECTION_PASSES`, which defaults to 3, and the package zxing-cpp
+  in the OCR image. Rebuild the OCR image from the final commit and repeat the OCR
+  checks for it.
 - Six fixes from the whole-project review (2026-12-26) add a second migration, a
   scheduled command, a rebuild step after the migration and one step after a
   rollback. Those parts were rehearsed separately; see
@@ -327,15 +330,30 @@ components with more than 11,500 of those lines each:
   and no copy offered only a wrong serial or only a misread product. All 11
   rehearsal copies give product and serial through the dev site. One pass
   (`DEVICE_LABEL_OCR_DETECTION_PASSES=1`) returns byte-identical output to the
-  qualified image. A photo takes 1.5 to 3 s on PX13 instead of 0.4 s; two
-  workers peak at about 3.1 GB, within the 4 GB limit; the model files are
-  byte-identical to the rehearsed image.
+  qualified image. The reference label takes 1.5 to 3 s on PX13 instead of 0.4 s;
+  the model files are byte-identical to the rehearsed image.
 - The scan finds an existing catalogue product, says a code is not in the
   catalogue, or reads nothing; it no longer links to adding a product (owner
-  decision). A serial or product code read below
-  `DEVICE_LABEL_OCR_LOW_CONFIDENCE` (0.95), or in two forms one or two
-  characters apart, is marked hard to read. A serial of another length than
-  the matched model's known serials is flagged.
+  decision). A serial of another length than the matched model's known serials is
+  flagged.
+- Better serials, approved by the owner on 2026-12-30 and measured on nine real labels
+  and ten worse versions of each:
+  - the service also reads the codes on the label (HP's square code and stripes, with
+    the new package zxing-cpp 3.2.3), and a code goes before the text;
+  - the least certain character decides about the warning, not the average of the line
+    (`DEVICE_LABEL_OCR_LOW_CONFIDENCE`, now 0.97). With one or two doubtful characters
+    the operator chooses between both readings ("6 of 5?"), with that line of the photo
+    beside them;
+  - a **Nieuwe foto** button opens the camera again.
+
+  Wrong serials without a warning went from 14 of 88 to none, right ones from 34 to 45,
+  and all eight photos as taken are right. The numbers are in
+  [Device Label OCR](../device-label-ocr.md#reviewing-the-suggestions).
+- One scan engine instead of two (owner decision, 2026-12-30). Photos wait their turn,
+  and the app waits up to 100 seconds instead of 45. Two engines with two phone photos
+  at once went over the 4 GB limit and were stopped by the system; one engine stays
+  under 2.8 GB. The app image allows 20 PHP workers instead of 5, so waiting scans don't
+  hold up the rest of the site.
 
 ## Release runbook (deploy from PX13)
 
@@ -345,7 +363,10 @@ Before the maintenance window:
    and record their digests; transfer them as in the previous releases.
 2. On the production host, create the OCR token file (owner UID 10001, mode
    `0400`), add the OCR settings to the production environment with
-   `DEVICE_LABEL_OCR_ENABLED=true`, and select the new digests.
+   `DEVICE_LABEL_OCR_ENABLED=true`, and select the new digests. Take the settings from
+   the current `docker/production.env.example`: one engine
+   (`DEVICE_LABEL_OCR_CONCURRENCY=1`), a memory limit of 4g and a limit of 0.97 for the
+   warning. All three images changed since the last rehearsal.
 3. Run `validate-config.sh` with the deployment's options plus `--ocr`.
 4. Run `migrate:status` against production with the new image: only the three
    migrations named above may be pending.
@@ -366,8 +387,10 @@ php artisan tinker --execute='$progression = app(\App\Services\WorkflowProgressi
 ```
 
 Right after cutover, test OCR on a phone with real labels: product match,
-serial offer, the "not in the catalogue" message for a code that isn't, and
-the hard-to-read mark on a deliberately blurred photo. Also answer one check of
+serial offer, an HP laptop whose serial comes "from the code on the label", the
+"not in the catalogue" message for a code that isn't, the question or the
+hard-to-read mark on a deliberately blurred photo, **Nieuwe foto**, and two phones
+that scan at the same moment. Also answer one check of
 a real workflow on the phone, and look at the device list: finished devices show
 `OK`, and none stays on `Wordt bijgewerkt` for more than a few minutes. Open one
 device whose battery or storage was swapped after its workflows were finished: they
@@ -395,16 +418,13 @@ that the workflows the previous version finished in the meantime stay finished t
 
 ## Known limitations and open items
 
-- OCR on hard photos: on 8 of 38 test copies the serial is not read at all
-  (the operator types it). A tilted photo can add a second, misread reading
-  of the same code next to the right one, shown as an unknown product or an
-  extra possible serial; nothing is preselected among several, and the
-  operator compares them with the photo. The copies are synthetic turns and
-  tilts of one real photo of one label model (an HP ProBook); photograph real
-  labels of the fleet's makes at work, also tilted, before relying on it.
-- The OCR service now needs more time and memory per photo (see above). The
-  production host has 16 GB, of which 9 GB was free with its other services running
-  on 2026-12-30, enough for the 4 GB limit.
+- OCR on hard photos: on 18 of 88 pictures no serial is read, and on 19 only a wrong
+  one, always with a warning. None of these is a photo as it was taken: they are the
+  versions made worse on purpose. Taking a new one from closer by helps most. The photos
+  show nine labels, so other makes can still behave differently.
+- A photo takes seconds, a hard one up to half a minute on PX13, and photos wait for each
+  other. The production host has 16 GB, of which 9 GB was free with its other services
+  running on 2026-12-30, enough for the 4 GB limit.
 - The user guides WF-01, CMP-01, CMP-02 and CMP-04 need a new version for the
   Post-Swap Component Check. What has to change is in their specifications under
   `docs/manuals/operator-guides/guides/`; the PDFs are not made yet.
