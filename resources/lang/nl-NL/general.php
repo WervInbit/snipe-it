@@ -874,6 +874,21 @@ return [
     'create_another_asset' => 'Nog een asset aanmaken',
     'creation_failures' => 'Rijen die niet konden worden aangemaakt',
     'password_requirements' => 'Gebruik minimaal 8 tekens, waaronder één hoofdletter en één cijfer.',
-
-
+    'group' => 'Groep',
+    'items' => 'Items',
+    'manager' => 'Manager',
+    'model' => 'Model',
+    'order' => 'Volgorde',
+    'deprecated' => 'verouderd',
+    'saved' => 'Opgeslagen.',
+    'updated' => 'Bijgewerkt.',
+    'invalid_model' => 'Ongeldig model',
+    'select_accessory' => 'Kies een accessoire',
+    'select_consumable' => 'Kies een verbruiksartikel',
+    'select_license' => 'Kies een licentie',
+    'create_admin_user' => 'Beheerdersaccount aanmaken',
+    'create_admin_success' => 'Het beheerdersaccount is aangemaakt.',
+    'create_admin_redirect' => 'Open Snipe-IT hier:',
+    'setup_migrations' => 'Database instellen',
+    'setup_no_migrations' => 'De database was al ingesteld. Er hoefde niets te veranderen.',
 ];

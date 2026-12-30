@@ -26,6 +26,9 @@ class PostSwapCheckScreensTest extends TestCase
     {
         parent::setUp();
         $this->setUpWorkflows();
+        // These checks read the English words on the screen.
+        $this->refurbisher->update(['locale' => 'en-US']);
+        $this->supervisor->update(['locale' => 'en-US']);
     }
 
     // Who may do it ----------------------------------------------------------

@@ -106,7 +106,7 @@ class StatusLifecycleSemanticsTest extends TestCase
             ->assertStatusMessageIs('error')
             ->assertJsonPath(
                 'payload.component_issue_details.0',
-                'Cracked API display - Damaged'
+                'Cracked API display - Beschadigd'
             );
 
         $this->assertNotSame($ready->id, $asset->fresh()->status_id);

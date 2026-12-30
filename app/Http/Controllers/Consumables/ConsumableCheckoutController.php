@@ -65,7 +65,7 @@ class ConsumableCheckoutController extends Controller
     public function store(Request $request, $consumableId)
     {
         if (is_null($consumable = Consumable::with('users')->find($consumableId))) {
-            return redirect()->route('consumables.index')->with('error', trans('admin/consumables/message.not_found'));
+            return redirect()->route('consumables.index')->with('error', trans('admin/consumables/message.does_not_exist'));
         }
 
         $this->authorize('checkout', $consumable);

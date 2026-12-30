@@ -85,7 +85,7 @@
                 data-id-table="{{ $assetsTableId }}"
                 data-cookie="false"
                 data-addrbar="false"
-                data-search-text="{{ e(request()->query('search', '')) }}"
+                data-search-text="{{ request()->query('search', '') }}"
                 data-side-pagination="server"
                 data-show-footer="true"
                 data-sort-order="asc"

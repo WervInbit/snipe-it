@@ -404,7 +404,7 @@ class UsersController extends Controller
             return redirect()->back()->with('error', trans('general.could_not_restore', ['item_type' => trans('general.user'), 'error' => $user->getErrors()->first()]));
         }
 
-        return redirect()->route('users.index')->with('error', trans('admin/users/message.does_not_exist'));
+        return redirect()->route('users.index')->with('error', trans('admin/users/message.user_not_found'));
     }
 
     /**

@@ -510,5 +510,6 @@ return [
         'notifications'     => 'alerts, email, notifications, audit, threshold, email alerts, cc',
         'test_settings'     => 'tests, test types, templates, tooltip',
     ],
-
+    'qr_text_redundancy' => 'Also print the tag as text next to the QR code',
+    'qr_formats' => 'QR label formats',
 ];

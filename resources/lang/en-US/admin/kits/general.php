@@ -45,4 +45,5 @@ return [
     'kit_model_updated'                 => 'Model was successfully updated',
     'kit_model_detached'                => 'Model was successfully detached',
     'model_already_attached'            => 'Model already attached to kit',
+    'model_removed_success' => 'Model removed from the kit.',
 ];

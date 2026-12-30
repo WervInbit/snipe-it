@@ -5,6 +5,7 @@ return [
     'add'    	                => 'Toevoegen',
     'cancel'                    => 'Annuleren',
     'checkin_and_delete'  	    => 'Check Alles In / Verwijder Gebruiker',
+    'create'                    => 'Aanmaken',
     'delete'  	                => 'Verwijder',
     'edit'    	                => 'Bewerk',
     'clone'    	                => 'Dupliceren',
@@ -31,5 +32,6 @@ return [
         'create'    => 'Nieuw :item_type aanmaken',
         'checkout'  => 'Checkout :item_type',
         'checkin'   => 'Check-in :item_type',
-    ]
+    ],
+    'save' => 'Opslaan',
 ];

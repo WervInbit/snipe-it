@@ -3,7 +3,7 @@
 return [
     'lookup' => 'Tag or serial number',
     'matched' => 'Matched on',
-    'not_found' => 'No exact tag or serial number matched. Check the asset list for partial matches.',
+    'not_found' => 'No tag or serial number contains ":value". The list shows assets that have this text somewhere else, if there are any.',
     'results' => 'Tag and serial number matches',
     'show_all' => 'Show all results (:count)',
     'no_matches' => 'No matching tags or serial numbers.',

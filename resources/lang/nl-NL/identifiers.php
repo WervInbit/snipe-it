@@ -3,7 +3,7 @@
 return [
     'lookup' => 'Tag of serienummer',
     'matched' => 'Gevonden op',
-    'not_found' => 'Geen exacte tag of serienummer gevonden. Controleer de apparatenlijst op gedeeltelijke overeenkomsten.',
+    'not_found' => 'Geen tag of serienummer bevat ":value". De lijst toont assets waar deze tekst ergens anders staat, als die er zijn.',
     'results' => 'Gevonden tags en serienummers',
     'show_all' => 'Alle resultaten tonen (:count)',
     'no_matches' => 'Geen bijpassende tags of serienummers.',

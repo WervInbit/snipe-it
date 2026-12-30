@@ -274,10 +274,10 @@ class ActionlogsTransformer
         if(array_key_exists('company_id', $clean_meta)) {
 
             $oldCompany = $this->resolveChangedInfoName('company_id', $clean_meta['company_id']['old']);
-            $oldCompanyName = $oldCompany !== null ? e($oldCompany) : trans('admin/company/message.deleted');
+            $oldCompanyName = $oldCompany !== null ? e($oldCompany) : trans('admin/companies/message.deleted');
 
             $newCompany = $this->resolveChangedInfoName('company_id', $clean_meta['company_id']['new']);
-            $newCompanyName = $newCompany !== null ? e($newCompany) : trans('admin/company/message.deleted');
+            $newCompanyName = $newCompany !== null ? e($newCompany) : trans('admin/companies/message.deleted');
 
             $clean_meta['company_id']['old'] = $clean_meta['company_id']['old'] ? "[id: ".$clean_meta['company_id']['old']."] ". $oldCompanyName : trans('general.unassigned');
             $clean_meta['company_id']['new'] = $clean_meta['company_id']['new'] ? "[id: ".$clean_meta['company_id']['new']."] ". $newCompanyName : trans('general.unassigned');

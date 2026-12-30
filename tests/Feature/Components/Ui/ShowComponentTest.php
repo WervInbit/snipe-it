@@ -23,7 +23,7 @@ class ShowComponentTest extends TestCase
             'installed_as' => 'DIMM A',
         ]);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs(User::factory()->superuser()->create(['locale' => 'en-US']))
             ->get(route('components.show', $component))
             ->assertOk()
             ->assertSee(route('components.install.create', [$component, 'return_to' => route('components.show', $component)]), false)
@@ -45,7 +45,7 @@ class ShowComponentTest extends TestCase
 
     public function testInstalledComponentDetailPageShowsToTrayModal(): void
     {
-        $user = User::factory()->superuser()->create();
+        $user = User::factory()->superuser()->create(['locale' => 'en-US']);
         $asset = \App\Models\Asset::factory()->create();
         $component = ComponentInstance::factory()->installed($asset->id)->create();
 
@@ -77,7 +77,7 @@ class ShowComponentTest extends TestCase
             'created_at' => now(),
         ]);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs(User::factory()->superuser()->create(['locale' => 'en-US']))
             ->get(route('components.show', $component))
             ->assertOk()
             ->assertSeeText('Status History')
@@ -100,11 +100,52 @@ class ShowComponentTest extends TestCase
             'created_at' => now(),
         ]);
 
-        $this->actingAs(User::factory()->superuser()->create())
+        $this->actingAs(User::factory()->superuser()->create(['locale' => 'en-US']))
             ->get(route('components.show', $component))
             ->assertOk()
             ->assertSee('<a href="'.e(route('hardware.show', $fromAsset)).'">From asset: '.$fromAsset->present()->name().'</a>', false)
             ->assertSee('<a href="'.e(route('hardware.show', $toAsset)).'">To asset: '.$toAsset->present()->name().'</a>', false);
+    }
+
+    public function testFilesCanBeAddedOnlyByWhoMayChangeTheComponent(): void
+    {
+        $component = ComponentInstance::factory()->create();
+        $form = 'action="'.route('ui.files.store', ['object_type' => 'component-instances', 'id' => $component->id]).'"';
+
+        $this->actingAs(User::factory()->create(['permissions' => json_encode([
+            'components.view' => '1', 'components.update' => '1',
+        ])]))->get(route('components.show', $component))->assertOk()
+            ->assertSee('data-target="#uploadFileModal"', false)
+            ->assertSee($form, false)
+            ->assertSee('bootstrap-table.js', false);
+
+        $this->actingAs(User::factory()->create(['permissions' => json_encode(['components.view' => '1'])]))
+            ->get(route('components.show', $component))->assertOk()
+            ->assertDontSee('data-target="#uploadFileModal"', false)
+            ->assertDontSee($form, false)
+            ->assertSee('bootstrap-table.js', false);
+    }
+
+    public function testConditionAndHistoryAreInTheLanguageOfTheUser(): void
+    {
+        $asset = Asset::factory()->create();
+        $component = ComponentInstance::factory()->installed($asset->id)->create([
+            'condition_code' => ComponentInstance::CONDITION_UNKNOWN,
+        ]);
+        ComponentEvent::query()->create([
+            'component_instance_id' => $component->id,
+            'event_type' => 'removed_to_tray',
+            'from_status' => ComponentInstance::STATUS_INSTALLED,
+            'to_status' => ComponentInstance::STATUS_IN_TRANSFER,
+            'from_asset_id' => $asset->id,
+        ]);
+
+        $this->actingAs(User::factory()->superuser()->create(['locale' => 'nl-NL']))
+            ->get(route('components.show', $component))->assertOk()
+            ->assertSeeText('Onbekend')->assertSeeText('Statusgeschiedenis')
+            ->assertSeeText('Naar tray verplaatst')->assertSeeText('Van asset: ')
+            ->assertDontSeeText('Status History')->assertDontSeeText('Removed To Tray')
+            ->assertDontSeeText('From asset: ');
     }
 
     public function testComponentNotesCanBeUpdatedFromDetailPage(): void

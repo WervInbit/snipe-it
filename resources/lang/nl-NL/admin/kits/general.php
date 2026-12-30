@@ -45,4 +45,5 @@ return [
     'kit_model_updated'                 => 'Model is succesvol bijgewerkt',
     'kit_model_detached'                => 'Model is met succes losgekoppeld',
     'model_already_attached'            => 'Model is al gekoppeld aan kit',
+    'model_removed_success' => 'Model uit de kit verwijderd.',
 ];

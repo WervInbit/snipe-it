@@ -876,6 +876,21 @@ return [
     'create_another_asset' => 'Create another asset',
     'creation_failures' => 'Rows that could not be created',
     'password_requirements' => 'Use at least 8 characters, including one uppercase letter and one number.',
-
+    'group' => 'Group',
+    'items' => 'Items',
+    'manager' => 'Manager',
+    'model' => 'Model',
+    'order' => 'Order',
+    'deprecated' => 'deprecated',
+    'saved' => 'Saved.',
+    'updated' => 'Updated.',
+    'invalid_model' => 'Invalid model',
+    'select_accessory' => 'Select an accessory',
+    'select_consumable' => 'Select a consumable',
+    'select_license' => 'Select a license',
+    'create_admin_user' => 'Create the admin account',
+    'create_admin_success' => 'The admin account has been created.',
+    'create_admin_redirect' => 'Open Snipe-IT here:',
+    'setup_migrations' => 'Set up the database',
+    'setup_no_migrations' => 'The database was already set up. Nothing had to change.',
 ];
-

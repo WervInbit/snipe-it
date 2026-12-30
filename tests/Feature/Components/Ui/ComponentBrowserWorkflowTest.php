@@ -68,7 +68,7 @@ class ComponentBrowserWorkflowTest extends TestCase
 
     public function testInstalledComponentCanBeRemovedToTrayAndInstalledIntoAnotherAsset(): void
     {
-        $user = User::factory()->superuser()->create();
+        $user = User::factory()->superuser()->create(['locale' => 'en-US']);
         $sourceAsset = Asset::factory()->create();
         $targetAsset = Asset::factory()->create();
         $component = ComponentInstance::factory()->installed($sourceAsset->id)->create([
@@ -410,7 +410,7 @@ class ComponentBrowserWorkflowTest extends TestCase
 
     public function testLooseComponentCanBeMarkedDefective(): void
     {
-        $user = User::factory()->superuser()->create();
+        $user = User::factory()->superuser()->create(['locale' => 'en-US']);
         $component = ComponentInstance::factory()->inTray($user)->create();
 
         $this->actingAs($user)

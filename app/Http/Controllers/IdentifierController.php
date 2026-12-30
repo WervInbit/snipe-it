@@ -59,7 +59,7 @@ class IdentifierController extends Controller
     public function results(Request $request, IdentifierResolver $resolver)
     {
         $data = $request->validate([
-            'q' => ['required', 'string', 'min:4', 'max:255'],
+            'q' => ['required', 'string', 'max:255'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ]);
         $value = trim($data['q']);

@@ -71,7 +71,7 @@ return [
     'note_cta' => 'Notitie',
     'photo_cta' => 'Foto',
     'no_test_run_recorded' => 'Geen testrun vastgelegd.',
-    'missing_workflow_profiles' => 'Ontbrekende workflowprofiel-runs: :profiles',
+    'missing_workflow_profiles' => 'Deze workflows zijn nog niet geslaagd: :profiles',
     'failed_list' => 'Mislukt: :tests',
     'incomplete_list' => 'Niet uitgevoerd: :tests',
     'status_change_warning' => 'Bevestig statuswijziging',
