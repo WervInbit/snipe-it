@@ -135,7 +135,10 @@ The others:
 - The full suite and the browser tests pass, and the release rehearsal is repeated
   when the database changes.
 - In the copy of the production database: the steps are linked to their part or
-  specification, and it is known which workflows wait for each other.
+  specification, and it is known which workflows wait for each other. Looked at on
+  2026-12-30: two keyboards are not linked yet, and Pre-Sale Check waits for nothing.
+  Both are settings to change right after the release, see "What production's data
+  shows" in the release document.
 - Updated: `docs/fork-notes.md`, "Which Finished Checks Still Count" in
   `docs/workflow-migration-upgrade.md`, the release document, and new versions of
   the user guides WF-01, CMP-01, CMP-02 and CMP-04.

@@ -4,12 +4,11 @@
 
 **Not released yet.** The agreed
 [check for swapped components](../plans/part-swap-follow-up-check-2026-12-26.md),
-which held this branch up, is built and tested (2026-12-30). Before the release
-the last fixes have to be rehearsed (see the note at the
-[third rehearsal](#third-rehearsal-the-post-swap-component-check-2026-12-29)), the
-owner still has to see its screens and settle the open choices in that plan, and
-the points under [Before the release](#before-the-release-look-at-a-copy-of-production)
-have to be looked at on a copy of production.
+which held this branch up, is built, tested and rehearsed, also on a copy of
+production's own data (2026-12-30, see the
+[fourth rehearsal](#fourth-rehearsal-productions-own-data-2026-12-30)). Before the
+release the owner still has to see its screens and settle the open choices in that
+plan.
 
 This is a preparation checkpoint, not a deployment record. No production
 image, database, permission, service, printer or user data was changed while
@@ -53,14 +52,35 @@ The release adds:
   when it is stored; see
   [Which Finished Checks Still Count](../workflow-migration-upgrade.md#which-finished-checks-still-count).
 
-## Before the release, look at a copy of production
+## What production's data shows (2026-12-30)
 
-- Which steps are linked to a component category, a component definition or a
-  specification. A swap asks nothing for a step without such a link.
-- Which workflows are set to wait for each other. Only those wait for the check.
-- How many devices have a component that was swapped after its workflows were
-  finished. They now say "Changed - new run needed"; after the upgrade their
-  workflows are finished and the check is open. Tell the people who work with them.
+Read from production without changing anything, and tried on a copy.
+
+- **Links between steps and components.** 19 of the 22 steps in Standard Diagnostics are
+  linked. The other three (Processor, Behuizing, Geschiedenis wissen) belong to the
+  whole laptop. A motherboard gets the steps of the ports that are built into it.
+- **Two keyboards are not linked:** "Keyboard US International - Backlit" and
+  "Keyboard US International - Non-backlit". Laptops with one of these are not asked
+  for a keyboard test, and a keyboard swap gives no check. Link both to the step
+  Toetsenbord **after** the release. On the version that production runs now, changing
+  the links of a step makes the finished work of every device count as changed, so no
+  device is ready any more; with this version nothing changes for finished devices.
+  "Wireless - 802.11ax" has the same gap for Wifi and Bluetooth, on a variant without
+  devices.
+- **Programeerbare toets is asked for nowhere.** The step is linked to a component that
+  no model has yet. Adding that component to a model has to wait for the release as
+  well: on the running version the finished laptops of that model are no longer ready
+  then, with this version they stay finished.
+- **Which workflows wait.** Windows waits for Laptop wipen, Standard Diagnostics for
+  Windows, Cleaning for Standard Diagnostics and Shipping Laptop for Pre-Sale Check.
+  Pre-Sale Check waits for nothing, so it can be started while a check for a swapped
+  component is open. The agreed flow needs it to wait for Cleaning. Tried on the copy:
+  it then waits for the check, and no device changes by the setting, on either version.
+- **Who may do what.** Pre-Sale Check is for a senior refurbisher or higher. Every step
+  that is linked to a component is in Standard Diagnostics, so a refurbisher can do
+  every check for a swapped component.
+- **Swapped components.** No device has a component that was swapped after its workflows
+  were finished, so no check is open after the upgrade.
 
 ## Data retention
 
@@ -222,10 +242,38 @@ both on a throwaway MariaDB 11.4.7. Images of the new version were not built.
    the laptop that was finished in the old version: all six workflows stayed finished
    and the check appeared.
 
-**To repeat before the release.** Two more reviews came after this rehearsal. Their
-fixes add the column `workflow_results.stand_in_components` to the third migration and
-change how Custom Components are recognised. The test suite passes with them (see
-`PROGRESS.md`), but this rehearsal has not been repeated with them yet.
+Repeated on 2026-12-30 with the final code (`ea93c7e01`), which has one more column in
+the third migration: the same outcome in every step.
+
+## Fourth rehearsal: production's own data (2026-12-30)
+
+On a copy of the production database without passwords, sign-in tokens, names, contact
+details and device notes, from `e614545d1b` to `ea93c7e01`, on MariaDB 11.4.7:
+
+- Three pending migrations, each within 30 ms. Fingerprints of all 95 tables before and
+  after: only `migrations` differs.
+- Working out the list state of every device takes 3 seconds; the old version needs 10.
+- Every device is as ready as before, except one that is ready again. On three laptops
+  the old version said that finished work had changed and had to be done again; there it
+  counts again. Three lists that an older version had marked as finished while required
+  steps were open do not count as finished.
+- In the first minute the server finishes one list by itself: all its steps had passed,
+  but it had no finish time.
+- 515 pages opened as refurbisher, senior refurbisher, supervisor and admin: no errors.
+- As refurbisher, every component of the two laptop variants that are for sale was
+  taken out and replaced by a new one from the catalogue. Each swap gave the check for
+  that component; several swaps in one laptop gave one check. After it passed the new
+  component was "Good" and the laptop as ready as before. Exceptions: a keyboard without
+  a link, and a laptop that has not started its workflows, which is asked for the
+  component in the workflow itself.
+- Back to `e614545d1b` on the upgraded database: every device as before the upgrade, no
+  page with an error. Forward again: as after the upgrade.
+
+One thing on production makes pages heavy, in both versions: the reminder for components
+in a tray writes a line every 15 minutes, and the pages of such a component and of the
+device it came from show all of them. The heaviest device page is 50 MB and takes 230 of
+the 512 MB of memory a page may use. The same reminder sets a component that was marked
+as defective back to "Unknown" once it lies in a tray for a day. Not changed yet.
 
 ## Changes made during preparation
 
@@ -309,6 +357,13 @@ a real workflow on the phone, and look at the device list: finished devices show
 device whose battery or storage was swapped after its workflows were finished: they
 are still finished, and the Post-Swap Component Check stands below them.
 
+When all of that is right, change the two settings in Admin: under Workflow Items, add
+both keyboards to the component definitions of the step Toetsenbord; under Workflow
+Profiles, add Cleaning to the dependencies of Pre-Sale Check. See
+[What production's data shows](#what-productions-data-shows-2026-12-30). After a rollback
+the first one makes every finished device count as changed; taking the links away
+again brings them back (tried on the copy).
+
 Rollback: keep the database, select the previous app and web digests, start
 them with the previous Compose files, stop `device-label-ocr`, recreate `web`
 and the edge. Then run `workflow:refresh-readiness-cache` once with the previous
@@ -331,8 +386,8 @@ that the workflows the previous version finished in the meantime stay finished t
   tilts of one real photo of one label model (an HP ProBook); photograph real
   labels of the fleet's makes at work, also tilted, before relying on it.
 - The OCR service now needs more time and memory per photo (see above). The
-  production host has 16 GB; check how much of it its other services leave free
-  before the release.
+  production host has 16 GB, of which 9 GB was free with its other services running
+  on 2026-12-30, enough for the 4 GB limit.
 - The user guides WF-01, CMP-01, CMP-02 and CMP-04 need a new version for the
   Post-Swap Component Check. What has to change is in their specifications under
   `docs/manuals/operator-guides/guides/`; the PDFs are not made yet.
@@ -340,6 +395,4 @@ that the workflows the previous version finished in the meantime stay finished t
   test: `php artisan dusk --env=example` reads `.env.example`, which has
   `APP_URL=null`. The same command fails that way on PX13. Setting `APP_URL` in the
   job's `env` solves it; the workflow file has not been changed.
-- At work: CPU and memory headroom on the production host with its other
-  services (to size the OCR limits), production `migrate:status`, the CI build
-  step, and phone acceptance.
+- At work: the CI build step and phone acceptance.

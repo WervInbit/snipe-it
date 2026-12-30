@@ -1,5 +1,29 @@
 # Session Progress (2026-12-12)
 
+## Upgrade Rehearsed On Production's Own Data (2026-12-30)
+
+- Copied the production database, read-only, without passwords, sign-in tokens, names,
+  contact details and device notes. The copy stays outside Git. Nothing on production
+  was changed.
+- Upgraded that copy from `e614545d1b` to `ea93c7e01`: only `migrations` differs, every
+  page opens for the four roles, and going back and forward again changes nothing. Every
+  device is as ready as before, except one that is ready again because its finished work
+  counts again. No device gets an open check. See the fourth rehearsal in
+  `docs/releases/device-label-ocr-production-preparation-2026-12-21.md`.
+- Swapped every component of the two laptop variants that are for sale, as refurbisher.
+  Each swap gave the right check, the new component became "Good", and the laptop was
+  ready again. Only a keyboard that is not linked to a step gave no check.
+- Repeated the third rehearsal, with data made by the old version: the same outcome.
+- Two settings on production have to change, both after the release: link two keyboards
+  to the keyboard step, and let Pre-Sale Check wait for Cleaning. The release document
+  says why.
+- Found, not changed yet: `components:age-tray` treats every component that lies in a
+  tray for more than a day as new, every 15 minutes. It writes the same history line
+  each time, and the pages of that component and of the device it came from show all of
+  them, so they get slower every day. It also sets a component that someone marked as
+  defective back to "Unknown". Tried on the copy; production does the same.
+- No application code changed.
+
 ## Post-Swap Component Check Built (2026-12-29)
 
 - Built what was agreed in `docs/plans/part-swap-follow-up-check-2026-12-26.md`:
@@ -33,8 +57,8 @@
 - Tests on the committed version (`ea93c7e01`, 2026-12-30): 2,563 on in-memory SQLite
   (the 2 for MariaDB only are skipped there) and on MariaDB 11.4.7, 21 Node tests and
   the three browser tests. All passed.
-- **Still to do:** the rehearsal again. It has not run since the second review, which
-  added a column to the third migration.
+- The rehearsal was repeated on 2026-12-30 with the column that the second review added,
+  see above.
 - Not done: a real phone, production, images of the new version, and new versions of
   the user guides WF-01, CMP-01, CMP-02 and CMP-04 (what has to change is in their
   specifications).
