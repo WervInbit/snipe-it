@@ -571,7 +571,7 @@
         }, 1000);
         upload = $.ajax({
             url: $root.data('endpoint'),
-            timeout: (Number($root.data('timeout')) || 85) * 1000,
+            timeout: (Number($root.data('timeout')) || 120) * 1000,
             dataType: 'json',
             method: 'POST',
             data: formData,

@@ -353,9 +353,10 @@ class ProductionContainerConfigurationTest extends TestCase
         $this->assertStringContainsString('if [ "${1:-}" = "php-fpm" ]; then', $entrypoint);
         $this->assertStringContainsString('exec "$@"', $entrypoint);
         $this->assertStringContainsString('exec gosu www-data "$@"', $entrypoint);
-        $this->assertStringContainsString('user = www-data', file_get_contents(
-            $this->basePath.'/docker/production/php-fpm.conf'
-        ));
+        $workers = file_get_contents($this->basePath.'/docker/production/php-fpm.conf');
+        $this->assertStringContainsString('user = www-data', $workers);
+        // Label scans that wait their turn must leave workers for everyone else.
+        $this->assertStringContainsString('pm.max_children = 20', $workers);
         $this->assertStringNotContainsString('composer install', $entrypoint);
         $this->assertStringNotContainsString('artisan migrate', $entrypoint);
         $this->assertStringNotContainsString('passport:keys', $entrypoint);

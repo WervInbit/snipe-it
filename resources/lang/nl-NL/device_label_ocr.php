@@ -10,7 +10,7 @@ return [
     'action' => 'Apparaatlabel scannen',
     'help' => 'Maak of kies een duidelijke foto van het fabrikantlabel. Er wordt niets opgeslagen totdat je het resultaat controleert en het assetformulier opslaat.',
     'title' => 'Apparaatlabel controleren',
-    'loading' => 'Het label wordt gelezen. Grote foto\'s kunnen meer tijd kosten.',
+    'loading' => 'Het label wordt gelezen. Komen er meer foto\'s tegelijk binnen, dan worden ze na elkaar gelezen.',
     'elapsed' => 'Verstreken tijd · :seconds s',
     'timeout' => 'Het lezen duurde te lang. Maak een foto van dichterbij of voer de gegevens handmatig in.',
     'download' => 'Originele foto downloaden',

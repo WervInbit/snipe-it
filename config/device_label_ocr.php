@@ -5,7 +5,8 @@ return [
     'share_photos' => filter_var(env('DEVICE_LABEL_OCR_SHARE_PHOTOS', false), FILTER_VALIDATE_BOOLEAN),
     'url' => rtrim((string) env('DEVICE_LABEL_OCR_URL', 'http://device-label-ocr:8000'), '/'),
     'token' => (string) env('DEVICE_LABEL_OCR_TOKEN', ''),
-    'timeout' => max(1, (int) env('DEVICE_LABEL_OCR_TIMEOUT', 45)),
+    // Photos are read one at a time, so this includes the wait for earlier ones.
+    'timeout' => max(1, (int) env('DEVICE_LABEL_OCR_TIMEOUT', 100)),
     'connect_timeout' => max(1, (int) env('DEVICE_LABEL_OCR_CONNECT_TIMEOUT', 2)),
     'rate_limit' => max(1, (int) env('DEVICE_LABEL_OCR_RATE_LIMIT', 10)),
     // A serial or product code with a character read with less certainty is

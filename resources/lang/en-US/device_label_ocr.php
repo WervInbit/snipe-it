@@ -10,7 +10,7 @@ return [
     'action' => 'Scan device label',
     'help' => 'Take or choose a clear photo of the manufacturer label. Nothing is saved until you review the result and save the asset form.',
     'title' => 'Review device label',
-    'loading' => 'Reading the label. Larger photos can take longer.',
+    'loading' => 'Reading the label. When several photos come in at once, they are read one after the other.',
     'elapsed' => 'Elapsed time · :seconds s',
     'timeout' => 'Reading the label took too long. Try a closer photo of the label or enter the details manually.',
     'download' => 'Download original photo',

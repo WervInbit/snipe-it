@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import io
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
+import httpx
 import numpy as np
+import uvicorn
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
+from uvicorn.protocols.http import h11_impl
 
 from app import main
 from app.engine import character_certainty
@@ -155,6 +161,81 @@ def test_one_detection_pass_when_configured(monkeypatch) -> None:
     engine.recognize(photo())
 
     assert len(detector.calls) == 1
+
+
+def post_label(client: TestClient):
+    return client.post(
+        "/v1/ocr",
+        headers={"Authorization": "Bearer test-token"},
+        files={"image": ("label.png", image_bytes(), "image/png")},
+    )
+
+
+def test_photos_are_read_one_at_a_time(monkeypatch) -> None:
+    monkeypatch.setenv("OCR_PRELOAD", "false")
+    monkeypatch.setenv("OCR_SERVICE_TOKEN", "test-token")
+    busy, at_once = [], []
+
+    def read(contents: bytes) -> dict:
+        busy.append(True)
+        at_once.append(len(busy))
+        time.sleep(0.05)
+        busy.pop()
+        return {"lines": [], "codes": [], "image": {"width": 10, "height": 10, "rotation": 0}}
+
+    assert len(main.engines) == 1
+    monkeypatch.setattr(main.engines[0], "recognize", read)
+    with TestClient(main.app) as client, ThreadPoolExecutor(4) as people:
+        responses = list(people.map(lambda _: post_label(client), range(4)))
+
+    assert [response.status_code for response in responses] == [200] * 4
+    assert at_once == [1] * 4
+
+
+def test_a_photo_whose_sender_left_does_not_hold_up_the_next(monkeypatch) -> None:
+    """On a real server, which stops listening to a connection once a large piece of a photo came in."""
+    monkeypatch.setenv("OCR_PRELOAD", "false")
+    monkeypatch.setenv("OCR_SERVICE_TOKEN", "test-token")
+    # From 64 KB on, and only if the last piece is that large. Here: always.
+    monkeypatch.setattr(h11_impl, "HIGH_WATER_LIMIT", 0)
+    read = []
+
+    def recognize(contents: bytes) -> dict:
+        read.append(contents[:1])
+        time.sleep(0.6)
+        return {"lines": [], "codes": [], "image": {"width": 10, "height": 10, "rotation": 0}}
+
+    monkeypatch.setattr(main.engines[0], "recognize", recognize)
+    server = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=0, http="h11", log_level="warning"))
+    running = threading.Thread(target=server.run)
+    running.start()
+    try:
+        while not server.started:
+            assert running.is_alive()
+            time.sleep(0.01)
+        address = "http://127.0.0.1:%d/v1/ocr" % server.servers[0].sockets[0].getsockname()[1]
+
+        def send(photo: bytes, patience: float) -> int | None:
+            try:
+                return httpx.post(
+                    address,
+                    headers={"Authorization": "Bearer test-token"},
+                    files={"image": ("label.jpg", photo, "image/jpeg")},
+                    timeout=patience,
+                ).status_code
+            except httpx.ReadTimeout:
+                return None
+
+        with ThreadPoolExecutor(3) as people:
+            answers = []
+            for photo, patience in ((b"1", 10), (b"2", 0.2), (b"3", 10)):
+                answers.append(people.submit(send, photo, patience))
+                time.sleep(0.1)
+            assert [answer.result() for answer in answers] == [200, None, 200]
+        assert read == [b"1", b"3"]
+    finally:
+        server.should_exit = True
+        running.join()
 
 
 def test_rejects_non_image(monkeypatch) -> None:
