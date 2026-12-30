@@ -48,6 +48,8 @@ Placement and condition are separate:
 
 Damaged, needs-attention, and sold/returned components are warning-confirmed, not hard-blocked, for normal install/attach flows. Selling-state asset transitions also warn when attached damaged or needs-attention parts remain present, then allow confirmation.
 
+A component that lies in a tray for more than 24 hours is set to "Unknown" once per stay, with one history line by the system (`components:age-tray`, every 15 minutes). It leaves alone what is known: a component that is poor or broken, and any condition that someone set, or a check that someone confirmed, during that stay. Taking the component out of the tray ends the stay; the next one starts a new day. Until December 2026 the reminder wrote its line again on every run. Those lines stay in the database; the pages and the API show the first one of each stay, and the pages say how often it was repeated.
+
 Destroyed or destruction-pending components are terminal/locked for normal reinstall and reattach flows. Destruction must carry audit evidence through the destruction workflow.
 
 ## Specs And Attributes

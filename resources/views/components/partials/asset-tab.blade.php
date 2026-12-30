@@ -151,7 +151,7 @@
                                         <td>{{ $event->actionLabel() }}</td>
                                         <td>{{ $event->toStorageLocation?->name ?: $event->fromStorageLocation?->name ?: trans('general.none') }}</td>
                                         <td>{{ $event->performedBy ? $event->performedBy->present()->fullName() : trans('general.system') }}</td>
-                                        <td>{{ $event->note ?: trans('general.none') }}</td>
+                                        <td>{{ collect([$event->note, $event->repeatNote()])->filter()->implode(' ') ?: trans('general.none') }}</td>
                                     </tr>
                                 @endforeach
                                 </tbody>
@@ -185,8 +185,8 @@
                                     <div class="asset-component-history-card__meta">
                                         {{ __('By') }}: {{ $event->performedBy ? $event->performedBy->present()->fullName() : trans('general.system') }}
                                     </div>
-                                    @if($event->note)
-                                        <div class="asset-component-history-card__note">{{ $event->note }}</div>
+                                    @if($event->note || $event->repeats)
+                                        <div class="asset-component-history-card__note">{{ collect([$event->note, $event->repeatNote()])->filter()->implode(' ') }}</div>
                                     @endif
                                 </article>
                             @endforeach

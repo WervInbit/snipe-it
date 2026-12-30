@@ -271,11 +271,19 @@ details and device notes, from `e614545d1b` to `ea93c7e01`, on MariaDB 11.4.7:
 - Back to `e614545d1b` on the upgraded database: every device as before the upgrade, no
   page with an error. Forward again: as after the upgrade.
 
-One thing on production makes pages heavy, in both versions: the reminder for components
-in a tray writes a line every 15 minutes, and the pages of such a component and of the
-device it came from show all of them. The heaviest device page is 50 MB and takes 230 of
-the 512 MB of memory a page may use. The same reminder sets a component that was marked
-as defective back to "Unknown" once it lies in a tray for a day. Not changed yet.
+One thing on production made pages heavy: the reminder for components in a tray wrote a
+line every 15 minutes, and the pages of such a component and of the device it came from
+showed all of them. The same reminder set a component that was marked as defective back
+to "Unknown" once it lay in a tray for a day. Corrected on 2026-12-30, without a
+migration; the old lines stay in the database. Measured on the same copy, which has two
+components with more than 11,500 of those lines each:
+
+| | Before | After |
+| --- | --- | --- |
+| Page of the device they came from | 52 MB, 230 MB of memory | 1.5 MB, 30 MB of memory |
+| Page of one of the components | 17 MB | 0.1 MB |
+| Lines the reminder adds in three runs | 6 | 0 |
+| A component marked as defective, after the reminder | "Unknown" | Still "Broken" |
 
 ## Changes made during preparation
 

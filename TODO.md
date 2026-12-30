@@ -11,6 +11,11 @@ Work the owner has accepted. The sections below it are the older backlog.
   on 18 of those the serial was wrong or missing. Not tried yet. Keep it only if
   it clearly helps: more serials right and none lost. The test copies have to be
   remade from the original photo, outside the repository.
+  **Tried on 2026-12-30: it does not help.** On 88 pictures made from eight real
+  labels the serial was never missing when the product code was found. Reading its
+  line twelve more times, in different versions, gave the right serial in most of
+  those readings for only 1 of the 32 that were wrong or doubtful. The owner decides
+  whether this item can go.
 
 ### From the whole-project review (accepted 2026-12-26)
 
@@ -38,6 +43,30 @@ deployment.
 - [x] **5. Each warning shows once.**
 - [x] **6. The sale window closes after saving**, with and without a reason, and
   the new status shows.
+
+### From production's own data (2026-12-30)
+
+Found while rehearsing the upgrade on a copy of production's data. The owner wants
+them fixed; how each one gets fixed still needs a yes.
+
+- [x] **The tray reminder flags a component once per stay.** It wrote the same line
+  every 15 minutes and set poor and broken components back to "Unknown". The old
+  lines stay and show as one. See the 2026-12-30 section of
+  [the fork notes](docs/fork-notes.md).
+- [ ] **Searching a number that does not exist shows every device.** The page with
+  the message should search for that number and say that nothing was found.
+- [ ] **"Create another asset" opens an empty form.** Fill in the status and the
+  location of the asset that was just made; the model stays empty.
+- [ ] **The warning about missing workflows reads like a computer message.** It should
+  say which workflows have not passed yet.
+- [ ] **The file box on a component has no button to add a file.** The page misses two
+  parts that other pages do load; the page of a model number has the same gap.
+- [ ] **English words in the Dutch workflow list**, and in the condition and the history
+  of a component.
+- [ ] **Names are cut off in "All workflows" on a phone** for people who can delete.
+- [ ] **More than 40 places show a code such as `button.save` instead of a text**, among
+  them the start page and the page after adding an asset. Add the texts in English and
+  Dutch, and a test that finds the next one.
 
 ## Legacy Workflow Evidence - 2026-11-10
 

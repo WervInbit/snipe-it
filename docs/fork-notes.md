@@ -4,6 +4,20 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-30
+
+The tray reminder flags a component once. Not deployed yet.
+
+- A component that lies in a tray for a day becomes "Unknown" once, with one line in its
+  history. The reminder used to do this again every 15 minutes, so the pages of the
+  component and of its device kept growing.
+- Poor and Broken stay, and so does a condition that someone set while the component was
+  in the tray. The reminder used to overwrite both.
+- The repeated lines of before stay in the database and show as one line that says how
+  often it was repeated. No migration and no setting.
+- Lines that the system wrote say "System" instead of `general.system`.
+- "My tray" and its labels are the same as before.
+
 ### 2026-12-29
 
 Post-Swap Component Check. Not deployed yet. What was finished stays finished; a

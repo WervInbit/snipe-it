@@ -12,6 +12,7 @@ use App\Models\ComponentDefinitionSubcomponentTemplate;
 use App\Models\ComponentInstance;
 use App\Models\Supplier;
 use App\Services\Components\ComponentExpectedSubcomponentService;
+use App\Services\Components\ComponentHistoryService;
 use App\Services\ComponentLifecycleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,7 +93,7 @@ class ComponentsController extends Controller
             ->with('success', __('Component registered.'));
     }
 
-    public function show(ComponentInstance $component_id): View
+    public function show(ComponentInstance $component_id, ComponentHistoryService $history): View
     {
         $this->authorize('view', $component_id);
 
@@ -116,15 +117,9 @@ class ComponentsController extends Controller
             'supplier',
             'createdBy',
             'updatedBy',
-            'events.performedBy',
-            'events.fromAsset.model',
-            'events.toAsset.model',
-            'events.fromStorageLocation',
-            'events.toStorageLocation',
-            'events.relatedWorkOrder',
-            'events.relatedWorkOrderTask.workOrder',
             'uploads.adminuser',
         ]);
+        $component->setRelation('events', $history->forComponent($component));
 
         $removedExpectedSubcomponents = ComponentInstance::query()
             ->with([

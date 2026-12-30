@@ -1466,6 +1466,7 @@ class ComponentsController extends Controller
             'supplier',
             'createdBy',
             'updatedBy',
+            'events' => fn ($query) => $query->withoutTrayReminderRepeats(),
             'events.performedBy',
             'events.fromAsset.model',
             'events.toAsset.model',
