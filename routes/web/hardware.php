@@ -7,6 +7,7 @@ use App\Http\Controllers\Assets\AssetLabelPrintController;
 use App\Http\Controllers\Assets\BulkAssetsController;
 use App\Http\Controllers\Assets\DeviceLabelOcrController;
 use App\Http\Controllers\Assets\LegacyWorkflowAttestationController;
+use App\Http\Controllers\PostSwapCheckController;
 use App\Http\Controllers\TestRunController;
 use App\Http\Controllers\TestResultController;
 use App\Http\Controllers\AssetTestController;
@@ -120,6 +121,8 @@ Route::group(
             );
         Route::post('{asset}/tests', [TestRunController::class, 'store'])
             ->name('test-runs.store');
+        Route::post('{asset}/tests/component-check', [PostSwapCheckController::class, 'store'])
+            ->name('test-runs.component-check');
         Route::delete('{asset}/tests/{testRun}', [TestRunController::class, 'destroy'])
             ->name('test-runs.destroy');
         Route::get('{asset}/tests/{testRun}/results/edit', [TestResultController::class, 'edit'])

@@ -29,7 +29,8 @@ class WorkflowRunDefinitionService
      * @return array{
      *     resolved_attributes: Collection<int, ResolvedAttribute>,
      *     roster_rows: Collection,
-     *     applicable_item_ids: array<int, int>
+     *     applicable_item_ids: array<int, int>,
+     *     validity: WorkflowCheckValidity
      * }
      */
     public function describeDevice(Asset $asset): array
@@ -46,14 +47,36 @@ class WorkflowRunDefinitionService
             }
         }
 
+        $resolvedAttributes = $this->attributeResolver->resolveForAsset($asset);
+        $rosterRows = $this->rosterService->buildForAsset($asset)->rows;
+
         return [
-            'resolved_attributes' => $this->attributeResolver->resolveForAsset($asset),
-            'roster_rows' => $this->rosterService->buildForAsset($asset)->rows,
+            'resolved_attributes' => $resolvedAttributes,
+            'roster_rows' => $rosterRows,
             'applicable_item_ids' => TestType::query()
                 ->forAsset($asset)
                 ->pluck('id')
                 ->map(fn ($id): int => (int) $id)
                 ->all(),
+            // Every workflow asks which parts moved, so look that up once.
+            'validity' => new WorkflowCheckValidity($asset, $rosterRows),
+        ];
+    }
+
+    /**
+     * The part of a definition that does not depend on a workflow.
+     *
+     * @param array<string, mixed> $device
+     * @return array{resolved_by_definition: Collection, roster_rows: Collection, validity: WorkflowCheckValidity}
+     */
+    public function forDevice(array $device): array
+    {
+        return [
+            'resolved_by_definition' => $device['resolved_attributes']->keyBy(
+                fn (ResolvedAttribute $attribute): int => (int) $attribute->definition->id
+            ),
+            'roster_rows' => $device['roster_rows'],
+            'validity' => $device['validity'],
         ];
     }
 
@@ -63,10 +86,12 @@ class WorkflowRunDefinitionService
      * @param array<string, mixed>|null $device The described device when the caller already has it.
      * @return array{
      *     profile_items: Collection<int, WorkflowProfileItem>,
+     *     roster_rows: Collection<int, AssetComponentRosterRow>,
      *     resolved_attributes: Collection,
      *     resolved_by_definition: Collection,
      *     readiness_context_hash: string,
-     *     profile_item_context_hashes: Collection<int, string>
+     *     profile_item_context_hashes: Collection<int, string>,
+     *     validity: WorkflowCheckValidity
      * }
      */
     public function forProfile(Asset $asset, WorkflowProfile $profile, ?array $device = null): array
@@ -216,6 +241,7 @@ class WorkflowRunDefinitionService
 
         return [
             'profile_items' => $profileItems,
+            'roster_rows' => $device['roster_rows'],
             'resolved_attributes' => $resolved,
             'resolved_by_definition' => $resolvedByDefinition,
             'readiness_context_hash' => hash(
@@ -223,6 +249,7 @@ class WorkflowRunDefinitionService
                 json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
             ),
             'profile_item_context_hashes' => $profileItemContextHashes,
+            'validity' => $device['validity'],
         ];
     }
 

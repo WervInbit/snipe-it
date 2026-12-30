@@ -31,7 +31,8 @@ class LegacyWorkflowAttestationService
         string $sourceNote,
         ?string $sourceTestedAt,
         User $actor,
-        string $validationKey = 'legacy_profile_item_ids'
+        string $validationKey = 'legacy_profile_item_ids',
+        bool $wholeWorkflows = false
     ): Collection {
         $requestedIds = collect($profileItemIds)
             ->map(fn ($id): int => (int) $id)
@@ -52,9 +53,11 @@ class LegacyWorkflowAttestationService
             ->ordered()
             ->get();
         $applicable = collect();
+        $componentSnapshot = null;
 
         foreach ($profiles as $profile) {
             $definition = $this->definitions->forProfile($lockedAsset, $profile);
+            $componentSnapshot ??= $definition['validity']->snapshot();
             foreach ($definition['profile_items'] as $profileItem) {
                 $applicable->put((int) $profileItem->id, [
                     'profile' => $profile,
@@ -72,7 +75,6 @@ class LegacyWorkflowAttestationService
             ]);
         }
 
-        $componentSnapshot = (new WorkflowCheckValidity($lockedAsset))->snapshot();
         $evidenceSet = (string) Str::uuid();
         $acceptedAt = now();
         $actorName = $this->actorName($actor);
@@ -104,6 +106,7 @@ class LegacyWorkflowAttestationService
                 'accepted_by_name_snapshot' => $actorName,
                 'accepted_at' => $acceptedAt,
                 'active_slot' => 1,
+                'whole_workflow' => $wholeWorkflows,
             ]));
         }
 
@@ -165,7 +168,8 @@ class LegacyWorkflowAttestationService
             $sourceNote,
             $sourceTestedAt,
             $actor,
-            'legacy_profile_ids'
+            'legacy_profile_ids',
+            wholeWorkflows: true
         );
     }
 

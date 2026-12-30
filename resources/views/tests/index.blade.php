@@ -185,18 +185,15 @@
         'testSummary' => $testSummary,
     ])
 
-    @php
-        $reopenedResultIds = $workflowProgression->flatMap(fn (array $row) => $row['reopened_result_ids']);
-    @endphp
     <div class="tests-run-list">
         @foreach ($runs as $run)
             @php
                 $detailId = 'test-run-details-' . $run->id;
-                $countedResults = $run->results->whereNotIn('id', $reopenedResultIds);
+                // A replaced component has a newer line in the same list.
+                $countedResults = $run->results->whereNull('replaced_at');
                 $passes = $countedResults->where('status', 'pass')->count();
                 $fails = $countedResults->where('status', 'fail')->count();
                 $nvts = $countedResults->where('status', 'nvt')->count();
-                $reopened = $run->results->count() - $countedResults->count();
             @endphp
             <div class="test-run-row" data-testid="test-run-row">
                 <div class="test-run-row__header" data-test-run-header>
@@ -227,9 +224,6 @@
                             {{ $fails }} {{ trans('tests.fail') }}
                             @if($nvts)
                                 &middot; {{ $nvts }} {{ trans('tests.nvt') }}
-                            @endif
-                            @if($reopened)
-                                &middot; {{ $reopened }} {{ mb_strtolower(trans('tests.check_again')) }}
                             @endif
                         </span>
                         <span class="test-run-row__chevron" aria-hidden="true">
@@ -272,7 +266,10 @@
                                                 <i class="fas fa-info-circle" data-tooltip="true" title="{{ $instructions }}"></i>
                                             @endif
                                         </div>
-                                        <div class="test-result-status">{{ $reopenedResultIds->contains($result->id) ? trans('tests.check_again') : trans('tests.' . $result->status) }}</div>
+                                        <div class="test-result-status">{{ trans('tests.' . $result->status) }}</div>
+                                        @if ($resultNotes->has($result->id))
+                                            <div class="test-result-note" data-testid="result-notice">{{ $resultNotes->get($result->id) }}</div>
+                                        @endif
                                         @if ($result->note)
                                             <div class="test-result-note">{{ $result->note }}</div>
                                         @endif

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Asset;
+use App\Services\PostSwapCheckService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -80,7 +81,12 @@ class RefreshWorkflowReadinessCache extends Command
     private function refreshAsset(int $assetId): void
     {
         DB::transaction(function () use ($assetId): void {
-            Asset::query()->lockForUpdate()->find($assetId)?->refreshTestCompletionFlag(quiet: true);
+            $asset = Asset::query()->lockForUpdate()->find($assetId);
+
+            if ($asset) {
+                app(PostSwapCheckService::class)->settle($asset);
+                $asset->refreshTestCompletionFlag(quiet: true);
+            }
         }, attempts: 3);
     }
 }

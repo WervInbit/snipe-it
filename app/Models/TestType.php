@@ -263,46 +263,9 @@ class TestType extends SnipeModel
      */
     private function componentApplicabilityIdsForAsset(Asset $asset): array
     {
-        $definitions = collect();
-        $roster = app(AssetComponentRosterService::class)->buildForAsset($asset);
-
-        foreach ($roster->rows as $row) {
-            if (!$row instanceof AssetComponentRosterRow || $row->isRemoved()) {
-                continue;
-            }
-
-            $definition = $row->component?->componentDefinition
-                ?? $row->template?->componentDefinition;
-
-            if (!$definition) {
-                continue;
-            }
-
-            $definitions->push($definition);
-
-            $stateByTemplate = $row->component
-                ? $row->component->expectedSubcomponentStates
-                    ->keyBy('component_definition_subcomponent_template_id')
-                : collect();
-
-            foreach ($definition->subcomponentTemplates as $subcomponentTemplate) {
-                $state = $stateByTemplate->get($subcomponentTemplate->id);
-                $remainingQty = max(1, (int) $subcomponentTemplate->expected_qty);
-
-                if ($row->component) {
-                    $remainingQty = max(
-                        0,
-                        $remainingQty
-                            - max(0, (int) ($state?->materialized_qty ?? 0))
-                            - max(0, (int) ($state?->removed_qty ?? 0))
-                    );
-                }
-
-                if ($remainingQty > 0 && $subcomponentTemplate->childComponentDefinition) {
-                    $definitions->push($subcomponentTemplate->childComponentDefinition);
-                }
-            }
-        }
+        $definitions = app(AssetComponentRosterService::class)->buildForAsset($asset)->rows
+            ->filter(fn ($row): bool => $row instanceof AssetComponentRosterRow && !$row->isRemoved())
+            ->flatMap(fn (AssetComponentRosterRow $row) => $row->definitions());
 
         return [
             $definitions->pluck('id')->filter()->unique()->values()->all(),

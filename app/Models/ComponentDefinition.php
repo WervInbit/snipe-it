@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -142,6 +143,32 @@ class ComponentDefinition extends SnipeModel
     public function usedAsSubcomponentTemplates(): HasMany
     {
         return $this->hasMany(ComponentDefinitionSubcomponentTemplate::class, 'child_component_definition_id');
+    }
+
+    /**
+     * What a component of this definition consists of: itself and what is still
+     * built into it. Something that was taken out of it, or that has a record
+     * of its own, is not.
+     *
+     * @param Collection<int, ComponentExpectedSubcomponentState> $states What happened to the parts of that component.
+     * @return Collection<int, ComponentDefinition>
+     */
+    public function withBuiltInParts(Collection $states): Collection
+    {
+        $states = $states->keyBy('component_definition_subcomponent_template_id');
+
+        return collect([$this])
+            ->concat($this->subcomponentTemplates
+                ->filter(function (ComponentDefinitionSubcomponentTemplate $template) use ($states): bool {
+                    $state = $states->get($template->id);
+
+                    return max(1, (int) $template->expected_qty)
+                        > max(0, (int) $state?->materialized_qty) + max(0, (int) $state?->removed_qty);
+                })
+                ->map(fn (ComponentDefinitionSubcomponentTemplate $template): ?ComponentDefinition =>
+                    $template->childComponentDefinition))
+            ->filter()
+            ->values();
     }
 
     public function attributeContributions(): HasMany

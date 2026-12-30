@@ -9,8 +9,9 @@ use App\Models\TestResult;
 use App\Models\TestResultPhoto;
 use App\Models\TestRun;
 use App\Models\WorkflowProfileItem;
-use App\Services\WorkflowCheckValidity;
+use App\Services\PostSwapCheckService;
 use App\Services\WorkflowEvidencePhotoService;
+use App\Services\WorkflowLineNotes;
 use App\Services\WorkflowProgressionService;
 use App\Services\LegacyWorkflowAttestationService;
 use App\Services\WorkflowItemEvidenceService;
@@ -32,11 +33,14 @@ class TestResultController extends Controller
     public function __construct(
         private readonly WorkflowEvidencePhotoService $workflowEvidencePhotos,
         private readonly LegacyWorkflowAttestationService $legacyAttestations,
-        private readonly WorkflowItemEvidenceService $itemEvidence
+        private readonly WorkflowItemEvidenceService $itemEvidence,
+        private readonly WorkflowProgressionService $progression,
+        private readonly PostSwapCheckService $postSwapChecks,
+        private readonly WorkflowLineNotes $lineNotes
     ) {
     }
 
-    public function active(Asset $asset, WorkflowProgressionService $progressionService)
+    public function active(Asset $asset)
     {
         $this->authorize('view', $asset);
 
@@ -63,7 +67,7 @@ class TestResultController extends Controller
         $canStartRun = Gate::allows('tests.execute') && Gate::allows('view', $asset);
         $canOverrideWorkflowGuards = Gate::allows('tests.override_dependencies');
         $canStartNewRun = Gate::allows('tests.start_new_run');
-        $workflowProgression = $progressionService->forAsset($asset);
+        $overview = $this->progression->overview($asset);
 
         if (!$run) {
             return view('tests.active', [
@@ -82,53 +86,74 @@ class TestResultController extends Controller
                 'canUpdate' => $canUpdateResults,
                 'canStartRun' => $canStartRun,
                 'canViewAudit' => Gate::allows('audits.view'),
-                'workflowProgression' => $workflowProgression,
+                'workflowProgression' => $overview['workflows'],
+                'componentChecks' => $overview['component_checks'],
                 'canOverrideWorkflowGuards' => $canOverrideWorkflowGuards,
                 'canStartNewRun' => $canStartNewRun,
             ]);
         }
 
-        $resolvedEvidence = $run->profile
-            ? $this->itemEvidence->forProfile($asset, $run->profile, $run)
-            : null;
-        $isLatestRun = $run->isLatest();
-        if (
-            $canUpdateResults
-            && $isLatestRun
-            && $resolvedEvidence
-            && $this->itemEvidence->addMissingResults($asset, $run, $resolvedEvidence)
-        ) {
-            $run->load($withResults);
-            $resolvedEvidence = $this->itemEvidence->forProfile(
-                $asset,
-                $run->profile,
-                $run,
-                $resolvedEvidence['definition']
-            );
+        // A run that a newer one replaced is shown as it was recorded.
+        $evidence = $this->evidenceOf($asset, $run, $overview);
+        $canUpdateResults = $canUpdateResults && $this->mayFillIn($evidence);
+
+        if ($canUpdateResults && $this->bringUpToDate($asset, $run, $evidence)) {
+            $run = $asset->tests()
+                ->with([...$withResults, 'profile', 'user', 'guardOverrideUser'])
+                ->whereKey($run->id)
+                ->first();
+
+            if (!$run) {
+                // The same part went back in before anyone filled anything in.
+                return redirect()->to(route('hardware.show', $asset).'#tests')
+                    ->with('info', trans('tests.component_check_not_needed'));
+            }
+
+            $overview = $this->progression->overview($asset);
+            $evidence = $this->evidenceOf($asset, $run, $overview);
+            $canUpdateResults = Gate::allows('update', $run) && $this->mayFillIn($evidence);
         }
 
-        // A replaced run is shown as it was recorded.
-        $entries = $this->entriesByResult($isLatestRun ? $resolvedEvidence : null);
-        $dropped = $this->resultsOutsideWorkflow($run, $isLatestRun ? $resolvedEvidence : null);
-        $position = $entries->keys()->flip();
+        $entries = $this->entriesByResult($evidence);
+        $dropped = $this->resultsOutsideWorkflow($run, $evidence);
+        $locked = $this->itemEvidence->lockedLines($run, $evidence);
+        $notes = $this->lineNotes->forRun($run, $evidence);
+        $unneededIds = $this->unneededLines($run, $evidence)->pluck('id');
+        // The answer about the previous part comes right before the new line.
+        $position = ($evidence['entries'] ?? collect())
+            ->map(fn (array $entry): int => (int) $entry['item']->id)
+            ->flip();
         $shownResults = $run->results
-            ->reject(fn (TestResult $result): bool => $dropped->has($result->id) && !$this->hasRecordedWork($result))
-            ->sortBy(fn (TestResult $result): int => $position->get($result->id, PHP_INT_MAX));
+            ->reject(fn (TestResult $result): bool => $unneededIds->contains($result->id)
+                || ($dropped->has($result->id) && !$result->hasRecordedWork()))
+            ->sortBy([
+                fn (TestResult $a, TestResult $b): int => $position->get((int) $a->workflow_item_id, PHP_INT_MAX)
+                    <=> $position->get((int) $b->workflow_item_id, PHP_INT_MAX),
+                fn (TestResult $a, TestResult $b): int => $a->sort_order <=> $b->sort_order,
+                fn (TestResult $a, TestResult $b): int => $a->id <=> $b->id,
+            ]);
 
-        $results = $shownResults->map(function (TestResult $result) use ($asset, $run, $entries, $dropped) {
+        $results = $shownResults->map(function (TestResult $result) use (
+            $asset,
+            $run,
+            $entries,
+            $dropped,
+            $locked,
+            $notes,
+            $canUpdateResults
+        ) {
             $definition = $result->attributeDefinition;
             $type = $result->type;
             $entry = $entries->get($result->id);
             $isRequired = $entry ? $entry['required'] : ($result->is_required && !$dropped->has($result->id));
             $labelMode = ($entry ? $entry['profile_item']->result_label_mode : $result->result_label_mode)
                 ?: WorkflowProfileItem::LABEL_MODE_PASS_FAIL;
-            $reopened = $entry && in_array($entry['source'], WorkflowItemEvidenceService::REOPENED_SOURCES, true);
 
             $label = $definition?->label ?? $type?->name ?? trans('general.unknown');
             $slug = $type?->slug ?? Str::slug($label ?? 'result');
             $instructions = trim((string)($type?->instructions ?: $definition?->instructions ?: $definition?->help_text ?: ''));
             // An open check is about the device as it is now.
-            $expected = $entry && ($reopened || $result->status === TestResult::STATUS_NVT)
+            $expected = $entry && $result->status === TestResult::STATUS_NVT
                 ? $entry['expected_value']
                 : $result->expected_value;
 
@@ -136,11 +161,8 @@ class TestResultController extends Controller
                 $expected = $expected === '1' ? trans('general.yes') : trans('general.no');
             }
 
-            $notice = match (true) {
-                $reopened => $this->reopenedNotice($entry),
-                $dropped->has($result->id) => trans('tests.check_no_longer_applies'),
-                default => null,
-            };
+            $notice = $notes->get($result->id)
+                ?? ($dropped->has($result->id) ? trans('tests.check_no_longer_applies') : null);
 
             $photos = $result->photos->map(function (TestResultPhoto $photo) use ($asset, $run, $result) {
                 return [
@@ -151,8 +173,11 @@ class TestResultController extends Controller
 
             return [
                 'id' => $result->id,
-                'status' => $reopened ? TestResult::STATUS_NVT : $result->status,
+                'status' => $result->status,
                 'notice' => $notice,
+                'can_update' => $canUpdateResults && !$locked->has($result->id),
+                'is_locked' => $locked->has($result->id),
+                'is_replaced' => $locked->get($result->id)['replaced'] ?? false,
                 'label' => $label,
                 'slug' => $slug,
                 'note' => $result->note,
@@ -172,17 +197,18 @@ class TestResultController extends Controller
             ];
         })->values();
 
-        $legacyEntries = collect($resolvedEvidence['entries'] ?? [])
+        $legacyEntries = collect($evidence['entries'] ?? [])
             ->where('state', WorkflowItemEvidenceService::STATE_LEGACY_ACCEPTED)
             ->values();
 
-        $requiredResults = $results->where('is_required', true);
-        $optionalResults = $results->where('is_required', false);
+        $countedResults = $results->where('is_replaced', false);
+        $requiredResults = $countedResults->where('is_required', true);
+        $optionalResults = $countedResults->where('is_required', false);
 
         $legacyRequiredCount = $legacyEntries->where('required', true)->count();
         $total = $requiredResults->count() + $legacyRequiredCount;
         if ($total === 0) {
-            $total = $results->count() + $legacyEntries->count();
+            $total = $countedResults->count() + $legacyEntries->count();
         }
         $requiredFailCount = $requiredResults->where('status', TestResult::STATUS_FAIL)->count();
         $optionalFailCount = $optionalResults->where('status', TestResult::STATUS_FAIL)->count();
@@ -190,9 +216,18 @@ class TestResultController extends Controller
         $everyCheckCounts = $requiredResults->isEmpty() && $legacyRequiredCount === 0;
         $results = $results->map(fn (array $result): array => [
             ...$result,
-            'counts' => $everyCheckCounts || $result['is_required'],
+            'counts' => !$result['is_replaced'] && ($everyCheckCounts || $result['is_required']),
         ]);
-        $openCount = $results->where('counts', true)->where('status', TestResult::STATUS_NVT)->count();
+        $openLines = $results->where('counts', true)->where('status', TestResult::STATUS_NVT);
+        // Only someone who may change the list gets a line for a new part.
+        $openWithoutLine = $evidence && $evidence['run_is_current']
+            ? $evidence['gating_entries']
+                ->filter(fn (array $entry): bool => WorkflowItemEvidenceService::isOpen($entry['state'])
+                    && $openLines->doesntContain('id', $entry['result']?->id))
+                ->count()
+            : 0;
+        $openCount = $openLines->count() + $openWithoutLine;
+        $total += $openWithoutLine;
 
         $progress = [
             'total' => $total,
@@ -204,6 +239,7 @@ class TestResultController extends Controller
         ];
 
         $failingLabels = $results
+            ->where('is_replaced', false)
             ->where('status', TestResult::STATUS_FAIL)
             ->pluck('label');
 
@@ -217,7 +253,9 @@ class TestResultController extends Controller
             'canUpdate' => $canUpdateResults,
             'canStartRun' => $canStartRun,
             'canViewAudit' => Gate::allows('audits.view'),
-            'workflowProgression' => $workflowProgression,
+            'workflowProgression' => $overview['workflows'],
+            'componentChecks' => $overview['component_checks'],
+            'checkDetails' => $this->checkDetails($evidence),
             'canOverrideWorkflowGuards' => $canOverrideWorkflowGuards,
             'canStartNewRun' => $canStartNewRun,
         ]);
@@ -270,11 +308,23 @@ class TestResultController extends Controller
                 &$obsoletePaths
             ): void {
                 [$lockedAsset, $lockedRun, $evidence] = $this->lockRun($asset, $testRun);
+                abort_unless($this->mayFillIn($evidence), 403);
+                $locked = $this->itemEvidence->lockedLines($lockedRun, $evidence);
 
                 foreach ($lockedRun->results()->with('photos')->get() as $result) {
+                    if ($locked->has((int) $result->id)) {
+                        // It is about a part that was replaced, so it stays.
+                        $obsoletePaths = array_merge(
+                            $obsoletePaths,
+                            array_filter([$storedPaths[$result->id] ?? null])
+                        );
+
+                        continue;
+                    }
+
                     $status = $request->input('status.'.$result->id);
                     if (in_array($status, TestResult::STATUSES, true)) {
-                        $this->answer($result, $status, $lockedAsset, $evidence);
+                        $this->answer($result, $status, $evidence);
                     }
                     $result->note = $request->input('note.'.$result->id);
 
@@ -294,9 +344,7 @@ class TestResultController extends Controller
                     }
 
                     $result->save();
-                    if ($result->status !== TestResult::STATUS_NVT) {
-                        $this->legacyAttestations->supersedeForResult($lockedAsset, $result);
-                    }
+                    $this->replaceEarlierWork($lockedAsset, $lockedRun, $result);
                 }
 
                 $this->finishSaving($lockedAsset, $lockedRun, $evidence);
@@ -487,6 +535,7 @@ class TestResultController extends Controller
             throw $exception;
         }
 
+        $refusal = null;
         $updated = false;
         $response = [];
         $obsoletePaths = [];
@@ -501,6 +550,7 @@ class TestResultController extends Controller
                 $storedPaths,
                 $photoKey,
                 $arrivedBefore,
+                &$refusal,
                 &$updated,
                 &$response,
                 &$obsoletePaths,
@@ -508,6 +558,21 @@ class TestResultController extends Controller
             ): void {
                 [$lockedAsset, $lockedRun, $evidence] = $this->lockRun($asset, $testRun);
                 $result = $lockedRun->results()->with('photos')->findOrFail($result->id);
+                // A part was taken out or replaced while this page was open.
+                $refusal = match (true) {
+                    !$this->mayFillIn($evidence) => trans('tests.check_restricted', [
+                        'level' => $this->levelOf($evidence),
+                    ]),
+                    $this->itemEvidence->lockedLines($lockedRun, $evidence)->has((int) $result->id)
+                        => trans('tests.line_locked'),
+                    default => null,
+                };
+
+                if ($refusal) {
+                    $obsoletePaths = $storedPaths;
+
+                    return;
+                }
 
                 if ($photo = $arrivedBefore($result)) {
                     $newPhotoIds[] = $photo->id;
@@ -519,7 +584,7 @@ class TestResultController extends Controller
                 if ($request->has('status')) {
                     $status = $request->input('status') ?: TestResult::STATUS_NVT;
                     if (in_array($status, TestResult::STATUSES, true)) {
-                        $this->answer($result, $status, $lockedAsset, $evidence);
+                        $this->answer($result, $status, $evidence);
                         $response['status'] = $status;
                         $updated = true;
                     }
@@ -576,9 +641,7 @@ class TestResultController extends Controller
 
                 if ($updated) {
                     $result->save();
-                    if ($result->status !== TestResult::STATUS_NVT) {
-                        $this->legacyAttestations->supersedeForResult($lockedAsset, $result);
-                    }
+                    $this->replaceEarlierWork($lockedAsset, $lockedRun, $result);
                     $this->finishSaving($lockedAsset, $lockedRun, $evidence);
                 }
             });
@@ -588,6 +651,10 @@ class TestResultController extends Controller
         }
 
         $this->deleteEvidencePaths($obsoletePaths);
+
+        if ($refusal) {
+            return response()->json(['message' => $refusal], 409);
+        }
 
         $result->unsetRelation('photos');
         $result->load('photos');
@@ -641,13 +708,132 @@ class TestResultController extends Controller
         $lockedRun = TestRun::query()->with(['profile', 'results'])->findOrFail($testRun->id);
         $lockedRun->setRelation('asset', $lockedAsset);
 
-        return [
-            $lockedAsset,
-            $lockedRun,
-            $lockedRun->profile && $lockedRun->isLatest()
-                ? $this->itemEvidence->forProfile($lockedAsset, $lockedRun->profile, $lockedRun)
-                : null,
-        ];
+        return [$lockedAsset, $lockedRun, $this->evidenceOf($lockedAsset, $lockedRun)];
+    }
+
+    /**
+     * How a run is judged for the device as it is now, or null for a run that a
+     * newer one replaced.
+     *
+     * @param array<string, mixed>|null $overview The progression when the caller already has it.
+     * @return array<string, mixed>|null
+     */
+    private function evidenceOf(Asset $asset, TestRun $run, ?array $overview = null): ?array
+    {
+        return match (true) {
+            $run->isComponentCheck() => $this->postSwapChecks->evidenceFor(
+                $asset,
+                $run,
+                $overview ?? $this->progression->overview($asset)
+            ),
+            $run->profile !== null && $run->isLatest() => $this->itemEvidence->forProfile(
+                $asset,
+                $run->profile,
+                $run
+            ),
+            default => null,
+        };
+    }
+
+    /**
+     * A check can have got a step that this user may not do.
+     *
+     * @param array<string, mixed>|null $evidence
+     */
+    private function mayFillIn(?array $evidence): bool
+    {
+        return $this->postSwapChecks->canBeFilledInBy(request()->user(), $evidence);
+    }
+
+    /**
+     * What a check is about, and who may do it when that is someone else.
+     *
+     * @param array<string, mixed>|null $evidence
+     * @return Collection<int, string>
+     */
+    private function checkDetails(?array $evidence): Collection
+    {
+        $check = $evidence['check'] ?? null;
+
+        return collect($check['details'] ?? [])->when(
+            !$this->mayFillIn($evidence),
+            fn (Collection $details): Collection => $details->push(__('Restricted to :level users.', [
+                'level' => $this->levelOf($evidence),
+            ]))
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $evidence
+     */
+    private function levelOf(array $evidence): string
+    {
+        return ucfirst($evidence['check']['strictest_profile']->execution_level);
+    }
+
+    /**
+     * Before someone fills in a list: take away the lines it no longer needs
+     * and add the ones that are missing.
+     *
+     * @param array<string, mixed>|null $evidence
+     */
+    private function bringUpToDate(Asset $asset, TestRun $run, ?array $evidence): bool
+    {
+        if (!$evidence || !$evidence['run_is_current'] || $this->itemEvidence->hasLeft($asset)) {
+            return false;
+        }
+
+        $isTidied = $this->needsTidying($run, $evidence);
+
+        if ($isTidied) {
+            DB::transaction(fn () => $this->postSwapChecks->settle(
+                Asset::query()->lockForUpdate()->findOrFail($asset->id)
+            ));
+        }
+
+        $hasNewLines = $run->isComponentCheck()
+            ? $this->postSwapChecks->addLinesTo($asset, $run, $evidence)
+            : $this->itemEvidence->addMissingResults($asset, $run, $evidence);
+
+        return $isTidied || $hasNewLines;
+    }
+
+    /**
+     * @param array<string, mixed>|null $evidence
+     */
+    private function needsTidying(TestRun $run, ?array $evidence): bool
+    {
+        return $evidence
+            && $evidence['run_is_current']
+            && ($this->unneededLines($run, $evidence)->isNotEmpty()
+                || ($run->isComponentCheck()
+                    && $this->postSwapChecks->linesNoLongerNeeded($run, $evidence)->isNotEmpty()));
+    }
+
+    /**
+     * Open lines that nobody has to fill in, because the same part is back.
+     *
+     * @param array<string, mixed>|null $evidence
+     * @return Collection<int, TestResult>
+     */
+    private function unneededLines(TestRun $run, ?array $evidence): Collection
+    {
+        if (!$evidence || !$evidence['run_is_current'] || $run->finished_at !== null) {
+            return collect();
+        }
+
+        $entries = $evidence['entries']->keyBy(fn (array $entry): int => (int) $entry['item']->id);
+
+        return $run->results
+            ->whereNull('replaced_at')
+            ->where('status', TestResult::STATUS_NVT)
+            ->filter(function (TestResult $line) use ($run, $entries): bool {
+                $counting = $entries->get((int) $line->workflow_item_id)['result'] ?? null;
+
+                return $run->isComponentCheck()
+                    ? $counting === null || (int) $counting->id !== (int) $line->id
+                    : $line->workflow_profile_item_id !== null && $counting?->replaced_at !== null;
+            });
     }
 
     /**
@@ -655,20 +841,33 @@ class TestResultController extends Controller
      *
      * @param array<string, mixed>|null $evidence
      */
-    private function answer(TestResult $result, string $status, Asset $asset, ?array $evidence): void
+    private function answer(TestResult $result, string $status, ?array $evidence): void
     {
         if ($evidence && $evidence['run_is_current'] && $status !== TestResult::STATUS_NVT) {
-            if ($evidence['reopened']->has((int) $result->id)) {
-                // Show in the audit trail that the old answer was replaced,
-                // also when the new one happens to be the same.
-                $result->status = TestResult::STATUS_NVT;
-                $result->save();
-            }
+            // The steps of a check stay known after they passed.
+            $step = ($evidence['steps'] ?? $evidence['entries'])->first(
+                fn (array $entry): bool => (int) $entry['item']->id === (int) $result->workflow_item_id
+            );
 
-            $this->itemEvidence->rememberContext($result, $asset, $evidence['definition']);
+            $this->itemEvidence->rememberContext(
+                $result,
+                $evidence['definition'],
+                $step['earlier_changes'] ?? collect()
+            );
         }
 
         $result->status = $status;
+    }
+
+    /**
+     * A real answer replaces accepted work from before Snipe-IT. A Post-Swap
+     * Component Check does not: what was accepted for the workflow stays.
+     */
+    private function replaceEarlierWork(Asset $asset, TestRun $run, TestResult $result): void
+    {
+        if ($result->status !== TestResult::STATUS_NVT && !$run->isComponentCheck()) {
+            $this->legacyAttestations->supersedeForResult($asset, $result);
+        }
     }
 
     /**
@@ -676,13 +875,19 @@ class TestResultController extends Controller
      */
     private function finishSaving(Asset $asset, TestRun $run, ?array $evidence): void
     {
-        if ($evidence && $evidence['reopened']->isNotEmpty()) {
-            // A run with checks that had to be done again finishes anew.
-            $run->finished_at = null;
+        $run->unsetRelation('results');
+
+        if ($run->isComponentCheck() && $this->needsTidying($run, $evidence)) {
+            $this->postSwapChecks->settle($asset);
+            $run->refresh();
         }
 
-        $run->unsetRelation('results');
         $this->itemEvidence->syncRunFinishedAt($run, $evidence['definition'] ?? null);
+
+        if ($run->isComponentCheck() || $run->results->whereNotNull('replaced_at')->isNotEmpty()) {
+            $this->postSwapChecks->updateConditions($asset, request()->user());
+        }
+
         $asset->refreshTestCompletionFlag();
     }
 
@@ -711,7 +916,7 @@ class TestResultController extends Controller
      */
     private function resultsOutsideWorkflow(TestRun $run, ?array $evidence): Collection
     {
-        if (!$evidence || !$evidence['run_is_current']) {
+        if (!$evidence || !$evidence['run_is_current'] || $run->isComponentCheck()) {
             return collect();
         }
 
@@ -732,25 +937,6 @@ class TestResultController extends Controller
                 ? $removedSteps->contains((int) $result->id)
                 : !$applicable->contains((int) $result->workflow_profile_item_id))
             ->mapWithKeys(fn (TestResult $result): array => [(int) $result->id => true]);
-    }
-
-    private function hasRecordedWork(TestResult $result): bool
-    {
-        return $result->status !== TestResult::STATUS_NVT
-            || trim((string) $result->note) !== ''
-            || $result->photos->isNotEmpty();
-    }
-
-    /**
-     * @param array<string, mixed> $entry
-     */
-    private function reopenedNotice(array $entry): string
-    {
-        if ($entry['source'] === WorkflowCheckValidity::CHANGED_COMPONENT) {
-            return trans('tests.check_again_component');
-        }
-
-        return trans('tests.check_again_specification');
     }
 
     /**

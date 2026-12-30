@@ -56,6 +56,24 @@
         box-shadow: 0 14px 32px rgba(22, 101, 52, 0.12);
     }
 
+    /* The answer about a component that was replaced since. */
+    .testing-card--replaced,
+    .testing-card--replaced.testing-card--completed {
+        background: #f1f3f5;
+        border-color: #d8dde3;
+        box-shadow: none;
+    }
+
+    .testing-check {
+        margin-bottom: var(--testing-space-lg);
+    }
+
+    .testing-check h2 {
+        margin: 0 0 0.25rem;
+        font-size: 1.6rem;
+        font-weight: 600;
+    }
+
     .testing-complete {
         margin-top: 1.5rem;
         text-align: right;
@@ -382,6 +400,14 @@
             </div>
         @else
             <main>
+                @if ($run->isComponentCheck())
+                    <header class="testing-check" data-testid="component-check-heading">
+                        <h2>{{ $run->display_name }}</h2>
+                        @foreach ($checkDetails as $detail)
+                            <div class="text-muted">{{ $detail }}</div>
+                        @endforeach
+                    </header>
+                @endif
                 <div id="testGrid" class="testing-grid" data-mode="one">
                     @foreach ($legacyEntries as $entry)
                         <article class="testing-card" data-testid="legacy-workflow-card">

@@ -34,6 +34,14 @@ class ResolvedAttribute
         return $this->formatValue($this->meta['display_value'] ?? $this->value, $this->option);
     }
 
+    /**
+     * Another value of this specification, for example the one it had before.
+     */
+    public function formatted(?string $value): ?string
+    {
+        return $this->formatValue($value, $this->optionForValue($value));
+    }
+
     public function formattedModelValue(): ?string
     {
         return $this->formatValue($this->meta['model_display_value'] ?? $this->modelValue);

@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
 use App\Services\WorkflowRunDefinitionService;
-use App\Services\WorkflowCheckValidity;
 use App\Services\WorkflowReadinessService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
@@ -205,7 +204,11 @@ class WorkflowReadinessIntegrityTest extends TestCase
                 ->forProfile($asset, $profile)['readiness_context_hash'];
             $run = $this->createWorkflowRun($asset, $profile, $hash);
             $result = $this->createWorkflowResult($run, $profileItems[0], TestResult::STATUS_PASS);
-            $result->update(['component_snapshot' => (new WorkflowCheckValidity($asset))->snapshot()]);
+            $result->update([
+                'component_snapshot' => app(WorkflowRunDefinitionService::class)
+                    ->describeDevice($asset)['validity']
+                    ->snapshot(),
+            ]);
 
             if ($scenario === 'condition') {
                 $component->update([

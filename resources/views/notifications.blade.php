@@ -30,6 +30,7 @@
         <i class="fas fa-check faa-pulse animated"></i>
         <strong>{{ trans('general.notification_success') }}: </strong>
         {{ $message }}
+        @include('partials.component-check-button')
     </div>
 </div>
 @include ('partials.confetti-js')

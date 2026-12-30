@@ -9,9 +9,11 @@
     $isRequired = $result['is_required'] ?? true;
     $passLabel = $result['pass_label'] ?? trans('tests.status_pass');
     $failLabel = $result['fail_label'] ?? trans('tests.status_fail');
+    $canChange = $result['can_update'] ?? $canUpdate ?? false;
+    $isReplaced = $result['is_replaced'] ?? false;
 @endphp
 
-<article class="testing-card{{ $status === TestResult::STATUS_PASS ? ' testing-card--completed' : '' }}"
+<article class="testing-card{{ $status === TestResult::STATUS_PASS ? ' testing-card--completed' : '' }}{{ $isReplaced ? ' testing-card--replaced' : '' }}"
          id="test-{{ $result['id'] }}"
          data-result-id="{{ $result['id'] }}"
          data-testid="test-item-{{ $result['slug'] }}"
@@ -20,6 +22,7 @@
          data-initial-status="{{ $status }}"
          data-is-required="{{ $isRequired ? '1' : '0' }}"
          data-counts="{{ ($result['counts'] ?? $isRequired) ? '1' : '0' }}"
+         data-locked="{{ ($result['is_locked'] ?? false) ? '1' : '0' }}"
          data-status-pass-label="{{ $passLabel }}"
          data-status-fail-label="{{ $failLabel }}">
     <div class="testing-card__body">
@@ -54,14 +57,14 @@
                     class="btn btn-outline-success"
                     data-action="set-pass"
                     aria-pressed="{{ $status === TestResult::STATUS_PASS ? 'true' : 'false' }}"
-                    {{ ($canUpdate ?? false) ? '' : 'disabled' }}>
+                    {{ $canChange ? '' : 'disabled' }}>
                 <i class="fas fa-check me-1" aria-hidden="true"></i>{{ $passLabel }}
             </button>
             <button type="button"
                     class="btn btn-outline-danger"
                     data-action="set-fail"
                     aria-pressed="{{ $status === TestResult::STATUS_FAIL ? 'true' : 'false' }}"
-                    {{ ($canUpdate ?? false) ? '' : 'disabled' }}>
+                    {{ $canChange ? '' : 'disabled' }}>
                 <i class="fas fa-xmark me-1" aria-hidden="true"></i>{{ $failLabel }}
             </button>
         </div>
@@ -117,7 +120,7 @@
                       rows="3"
                       maxlength="2000"
                       data-bind="note"
-                      {{ ($canUpdate ?? false) ? '' : 'readonly' }}>{{ $note }}</textarea>
+                      {{ $canChange ? '' : 'readonly' }}>{{ $note }}</textarea>
             <small class="text-muted d-block mt-1" data-note-saved>
                 @if($result['note_saved_at'])
                     {{ trans('tests.note_saved_at', ['time' => $result['note_saved_at']]) }}
@@ -136,7 +139,7 @@
                     @forelse($photos as $photo)
                         <div class="testing-photos-thumb" data-photo-node="true" data-photo-id="{{ $photo['id'] }}">
                             <img src="{{ $photo['url'] }}" alt="{{ trans('tests.photo_thumbnail_alt') }}" data-action="open-photo" data-photo-id="{{ $photo['id'] }}">
-                            @if(($canUpdate ?? false) && !empty($photo['id']))
+                            @if($canChange && !empty($photo['id']))
                                 <button type="button" class="btn btn-link text-danger p-0 small mt-1" data-action="confirm-remove-photo" data-photo-id="{{ $photo['id'] }}">
                                     {{ trans('tests.remove_photo') }}
                                 </button>
@@ -145,7 +148,7 @@
                     @empty
                         <span class="text-muted small" data-photo-empty>{{ trans('tests.photo_drawer_empty') }}</span>
                     @endforelse
-                    @if($canUpdate ?? false)
+                    @if($canChange)
                         <label class="btn btn-outline-secondary btn-sm mb-0">
                             <i class="fas fa-camera me-1" aria-hidden="true"></i>{{ trans('tests.add_photo_cta') }}
                             <input type="file"

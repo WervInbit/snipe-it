@@ -4,6 +4,15 @@
     $saleRows = $workflowSaleProgression ?? collect();
     $visibleRows = $saleRows->take(6);
     $hiddenRows = $saleRows->slice(6);
+    // What was replaced after its workflow was finished, at the place where the device is now.
+    $openCheck = $testSummary['component_check'] ?? null;
+    $checkAfterProfileId = ($componentChecks ?? collect())->firstWhere('finished_at', null)['after_profile_id'] ?? null;
+    $checkRowIndex = $openCheck
+        ? $visibleRows->search(fn (array $row): bool => (int) $row['profile']->id === (int) $checkAfterProfileId)
+        : false;
+    if ($openCheck && $checkRowIndex === false) {
+        $checkRowIndex = $visibleRows->keys()->last();
+    }
     $renderSaleRow = function (array $row) {
         $state = $row['state'];
         if ($row['configuration_blocked']) {
@@ -55,6 +64,18 @@
                             <small class="text-muted">{{ __('prerequisite') }}</small>
                         @endif
                     </li>
+                    @if($loop->index === $checkRowIndex)
+                        <li data-testid="sale-component-check">
+                            <strong>{{ $openCheck['title'] }}</strong>
+                            <span class="label {{ $openCheck['state'] === WorkflowProgressionService::STATE_COMPLETED_WITH_ISSUES ? 'label-warning' : 'label-default' }}">
+                                {{ match ($openCheck['state']) {
+                                    WorkflowProgressionService::STATE_COMPLETED_WITH_ISSUES => __('Completed with issues'),
+                                    WorkflowProgressionService::STATE_IN_PROGRESS => __('In progress'),
+                                    default => __('Not started'),
+                                } }}
+                            </span>
+                        </li>
+                    @endif
                 @endforeach
             </ol>
 

@@ -41,6 +41,7 @@ class WorkflowLegacyAttestation extends SnipeModel
         'revoked_at',
         'revocation_reason',
         'active_slot',
+        'whole_workflow',
     ];
 
     protected array $auditFields = [
@@ -69,6 +70,8 @@ class WorkflowLegacyAttestation extends SnipeModel
         'superseded_at' => 'datetime',
         'revoked_at' => 'datetime',
         'active_slot' => 'int',
+        // Accepted together with every other step of its workflow.
+        'whole_workflow' => 'bool',
     ];
 
     public function scopeActive(Builder $query): Builder
@@ -77,6 +80,13 @@ class WorkflowLegacyAttestation extends SnipeModel
             ->whereNull('revoked_at')
             ->whereNull('superseded_at')
             ->where('active_slot', 1);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->revoked_at === null
+            && $this->superseded_at === null
+            && (int) $this->active_slot === 1;
     }
 
     public function scopeForAsset(Builder $query, Asset $asset): Builder

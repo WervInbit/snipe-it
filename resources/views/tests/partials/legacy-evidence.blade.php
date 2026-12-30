@@ -48,6 +48,9 @@
                                             @else
                                                 <span class="label label-danger">{{ trans('tests.legacy_revoked') }}</span>
                                             @endif
+                                            @if ($state === 'active' && isset($acceptedWorkNotes[$attestation->id]))
+                                                <br><small class="text-muted" data-testid="accepted-work-notice">{{ $acceptedWorkNotes[$attestation->id] }}</small>
+                                            @endif
                                         </td>
                                         <td>{{ optional($attestation->source_tested_at)->format('Y-m-d') ?: trans('tests.legacy_unknown') }}</td>
                                         <td>

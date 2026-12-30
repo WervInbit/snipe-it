@@ -435,6 +435,10 @@ const bootTestsActiveUI = () => {
 
     cards.forEach((card) => {
         const noteField = noteFieldOf(card);
+        if (card.dataset.locked === '1') {
+            // Nothing can be saved here any more, so do not keep offering it.
+            store.write(card.dataset.resultId, null);
+        }
         saver.add(card.dataset.resultId, {
             status: card.dataset.initialStatus || 'nvt',
             note: noteField?.value ?? '',
@@ -455,7 +459,7 @@ const bootTestsActiveUI = () => {
     const getCompletionIssues = () => {
         const failed = [];
         const incomplete = [];
-        cards.forEach((card) => {
+        cards.filter((card) => card.dataset.locked !== '1').forEach((card) => {
             const status = card.dataset.currentStatus || 'nvt';
             const isRequired = card.dataset.isRequired !== '0';
             const label = card.dataset.testLabel || '';

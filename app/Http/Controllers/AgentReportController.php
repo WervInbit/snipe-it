@@ -8,7 +8,6 @@ use App\Models\TestResult;
 use App\Models\TestType;
 use App\Models\User;
 use App\Models\WorkflowProfile;
-use App\Services\WorkflowCheckValidity;
 use App\Services\WorkflowProgressionService;
 use App\Services\WorkflowRunDefinitionService;
 use App\Services\WorkflowItemEvidenceService;
@@ -173,6 +172,7 @@ class AgentReportController extends Controller
         $legacyEvidence = app(WorkflowItemEvidenceService::class)->forProfile($asset, $profile);
         $legacySlugs = $legacyEvidence['entries']
             ->where('state', WorkflowItemEvidenceService::STATE_LEGACY_ACCEPTED)
+            ->whereNull('change')
             ->pluck('item.slug')
             ->filter()
             ->values();
@@ -281,7 +281,8 @@ class AgentReportController extends Controller
             $run->started_at = now();
             $run->finished_at = null;
             $run->save();
-            $componentSnapshot = (new WorkflowCheckValidity($lockedAsset))->snapshot();
+            $validity = $lockedDefinition['validity'];
+            $componentSnapshot = $validity->snapshot();
 
             foreach ($types as $slug => $payload) {
                 /** @var \App\Services\ModelAttributes\ResolvedAttribute $attribute */
@@ -310,6 +311,7 @@ class AgentReportController extends Controller
                     'expected_value' => $attribute?->value,
                     'expected_raw_value' => $attribute?->rawValue,
                     'component_snapshot' => $componentSnapshot,
+                    'stand_in_components' => $validity->standInsNow($type, collect()),
                     'is_required' => $profileItem->is_required,
                     'result_label_mode' => $profileItem->result_label_mode
                         ?: \App\Models\WorkflowProfileItem::LABEL_MODE_PASS_FAIL,

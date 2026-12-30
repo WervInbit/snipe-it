@@ -2,8 +2,10 @@
 
 namespace App\Services\Components;
 
+use App\Models\ComponentDefinition;
 use App\Models\ComponentInstance;
 use App\Models\ModelNumberComponentTemplate;
+use Illuminate\Support\Collection;
 
 class AssetComponentRosterRow
 {
@@ -42,6 +44,19 @@ class AssetComponentRosterRow
     public function isRemoved(): bool
     {
         return $this->classification === 'removed';
+    }
+
+    /**
+     * What this component is and what is still built into it.
+     *
+     * @return Collection<int, ComponentDefinition>
+     */
+    public function definitions(): Collection
+    {
+        $definition = $this->component?->componentDefinition ?? $this->template?->componentDefinition;
+
+        return $definition?->withBuiltInParts($this->component?->expectedSubcomponentStates ?? collect())
+            ?? collect();
     }
 
     public function displayName(): string

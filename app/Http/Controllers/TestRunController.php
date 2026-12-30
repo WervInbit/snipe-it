@@ -9,6 +9,7 @@ use App\Models\TestType;
 use App\Models\WorkflowProfile;
 use App\Models\WorkflowProfileItem;
 use App\Services\WorkflowEvidencePhotoService;
+use App\Services\WorkflowLineNotes;
 use App\Services\WorkflowProgressionService;
 use App\Services\WorkflowRunDefinitionService;
 use App\Services\WorkflowItemEvidenceService;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 class TestRunController extends Controller
 {
-    public function index(Asset $asset, WorkflowProgressionService $progression)
+    public function index(Asset $asset, WorkflowProgressionService $progression, WorkflowLineNotes $lineNotes)
     {
         $this->authorize('view', $asset);
         $runs = $asset->tests()
@@ -34,7 +35,11 @@ class TestRunController extends Controller
         $manualWorkflowItems = TestType::query()
             ->ordered()
             ->get();
-        $workflowProgression = $progression->forAsset($asset);
+        $overview = $progression->overview($asset);
+        $workflowProgression = $overview['workflows'];
+        $componentChecks = $overview['component_checks'];
+        $resultNotes = $lineNotes->forRuns($asset, $runs, $overview);
+        $acceptedWorkNotes = $lineNotes->forAcceptedWork($overview);
         $canStartRun = Gate::allows('tests.execute') && Gate::allows('view', $asset);
         $canOverrideWorkflowGuards = Gate::allows('tests.override_dependencies');
         $canStartNewRun = Gate::allows('tests.start_new_run');
@@ -44,6 +49,9 @@ class TestRunController extends Controller
             'runs',
             'manualWorkflowItems',
             'workflowProgression',
+            'componentChecks',
+            'resultNotes',
+            'acceptedWorkNotes',
             'canStartRun',
             'canOverrideWorkflowGuards',
             'canStartNewRun',

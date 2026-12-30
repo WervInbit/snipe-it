@@ -9,8 +9,10 @@ use Illuminate\Support\Collection;
 
 class WorkflowReadinessService
 {
-    public function __construct(private readonly WorkflowItemEvidenceService $evidence)
-    {
+    public function __construct(
+        private readonly WorkflowItemEvidenceService $evidence,
+        private readonly PostSwapCheckResolver $postSwapChecks
+    ) {
     }
 
     /**
@@ -45,11 +47,8 @@ class WorkflowReadinessService
             foreach ($resolved['gating_entries'] as $entry) {
                 if ($entry['state'] === WorkflowItemEvidenceService::STATE_FAILED) {
                     $failed->push($entry['label']);
-                } elseif (in_array($entry['state'], [
-                    WorkflowItemEvidenceService::STATE_PENDING,
-                    WorkflowItemEvidenceService::STATE_LEGACY_STALE,
-                ], true)) {
-                    $incomplete->push($entry['label']);
+                } elseif (WorkflowItemEvidenceService::isOpen($entry['state'])) {
+                    $incomplete->push(self::label($entry));
                 }
             }
 
@@ -58,9 +57,20 @@ class WorkflowReadinessService
             }
         }
 
+        // A finished workflow stays finished. What was replaced since then has
+        // a check of its own, and that one is named instead of the workflow.
+        $checks = $this->postSwapChecks->resolve($asset, $profileEvidence->values());
+
+        foreach ($checks['open']['open_entries'] ?? [] as $entry) {
+            $entry['state'] === WorkflowItemEvidenceService::STATE_FAILED
+                ? $failed->push($entry['label'])
+                : $incomplete->push(self::label($entry));
+        }
+
+        $runs = $runs->concat($checks['done']->pluck('run'))->push($checks['open']['run'] ?? null)->filter()->values();
         $legacyAccepted = $itemStates->where('state', WorkflowItemEvidenceService::STATE_LEGACY_ACCEPTED)->values();
         $legacyStale = $itemStates->where('state', WorkflowItemEvidenceService::STATE_LEGACY_STALE)->values();
-        $hasActual = $itemStates->contains(fn (array $entry): bool => in_array(
+        $hasActual = $itemStates->concat($checks['steps'])->contains(fn (array $entry): bool => in_array(
             $entry['state'],
             [WorkflowItemEvidenceService::STATE_PASSED, WorkflowItemEvidenceService::STATE_FAILED],
             true
@@ -91,7 +101,18 @@ class WorkflowReadinessService
             'legacy_stale' => $legacyStale,
             'evidence_basis' => $basis,
             'profile_evidence' => $profileEvidence,
+            'component_check' => $checks['open'],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private static function label(array $entry): string
+    {
+        return $entry['component_missing']
+            ? trans('tests.component_missing_label', ['check' => $entry['label']])
+            : $entry['label'];
     }
 
     public function isReady(Asset $asset, Collection $profiles): bool

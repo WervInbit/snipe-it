@@ -14,6 +14,7 @@ use App\Models\ComponentStorageLocation;
 use App\Models\ModelNumberComponentTemplate;
 use App\Services\Components\AssetExpectedComponentService;
 use App\Services\ComponentLifecycleService;
+use App\Services\PostSwapCheckService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class AssetComponentsController extends Controller
     public function __construct(
         protected ComponentLifecycleService $lifecycle,
         protected AssetExpectedComponentService $expectedComponents,
+        protected PostSwapCheckService $postSwapChecks,
     ) {
     }
 
@@ -82,7 +84,9 @@ class AssetComponentsController extends Controller
                 return redirect()->back()->withInput()->with('error', $exception->getMessage());
             }
 
-            return redirect()->route('hardware.show', $asset)->with('success', trans('general.component_installed'));
+            return redirect()->route('hardware.show', $asset)
+                ->with('success', trans('general.component_installed'))
+                ->with('component_check', $this->postSwapChecks->nextStepFor($asset, $component, $request->user()));
         }
 
         return redirect()->back()->withInput()->with('error', trans('general.only_tray_or_storage_components_installable'));
@@ -134,7 +138,7 @@ class AssetComponentsController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($asset, $data, $request): void {
+            $component = DB::transaction(function () use ($asset, $data, $request): ComponentInstance {
                 $component = $this->lifecycle->createInstance([
                     'component_definition_id' => $data['component_definition_id'] ?? null,
                     'display_name' => $data['display_name'] ?? null,
@@ -146,7 +150,7 @@ class AssetComponentsController extends Controller
                     'notes' => $data['note'] ?? null,
                 ], $request->user());
 
-                $this->lifecycle->installIntoAsset($component, $asset, [
+                return $this->lifecycle->installIntoAsset($component, $asset, [
                     'performed_by' => $request->user(),
                     'condition_warning_confirmed' => $request->boolean('condition_warning_confirmed'),
                     'lifecycle_warning_confirmed' => $request->boolean('lifecycle_warning_confirmed'),
@@ -161,7 +165,9 @@ class AssetComponentsController extends Controller
             return redirect()->back()->withInput()->with('error', $exception->getMessage());
         }
 
-        return redirect()->route('hardware.show', $asset)->with('success', trans('general.component_created_and_installed'));
+        return redirect()->route('hardware.show', $asset)
+            ->with('success', trans('general.component_created_and_installed'))
+            ->with('component_check', $this->postSwapChecks->nextStepFor($asset, $component, $request->user()));
     }
 
     public function updateCondition(Request $request, Asset $asset, ComponentInstance $component): RedirectResponse
@@ -401,7 +407,13 @@ class AssetComponentsController extends Controller
             return redirect()->back()->withInput()->with('error', $exception->getMessage());
         }
 
-        return redirect()->route('hardware.show', $destinationAsset)->with('success', trans('general.component_moved_to_destination_asset'));
+        return redirect()->route('hardware.show', $destinationAsset)
+            ->with('success', trans('general.component_moved_to_destination_asset'))
+            ->with('component_check', $this->postSwapChecks->nextStepFor(
+                $destinationAsset,
+                $component,
+                $request->user()
+            ));
     }
 
     public function createExpectedTransfer(Request $request, Asset $asset, ModelNumberComponentTemplate $template): View
@@ -440,7 +452,7 @@ class AssetComponentsController extends Controller
         }
 
         try {
-            $this->expectedComponents->materializeToAsset($asset, $template, $destinationAsset, $request->user(), [
+            $component = $this->expectedComponents->materializeToAsset($asset, $template, $destinationAsset, $request->user(), [
                 'condition_warning_confirmed' => $request->boolean('condition_warning_confirmed'),
                 'lifecycle_warning_confirmed' => $request->boolean('lifecycle_warning_confirmed'),
                 'note' => $data['note'] ?? null,
@@ -453,7 +465,13 @@ class AssetComponentsController extends Controller
             return redirect()->back()->withInput()->with('error', $exception->getMessage());
         }
 
-        return redirect()->route('hardware.show', $destinationAsset)->with('success', trans('general.expected_component_moved_to_destination_asset'));
+        return redirect()->route('hardware.show', $destinationAsset)
+            ->with('success', trans('general.expected_component_moved_to_destination_asset'))
+            ->with('component_check', $this->postSwapChecks->nextStepFor(
+                $destinationAsset,
+                $component,
+                $request->user()
+            ));
     }
 
     private function trayComponents(Request $request)

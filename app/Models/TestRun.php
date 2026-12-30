@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use App\Models\ModelNumber;
+use Illuminate\Support\Collection;
 
 /**
  * Represents a workflow execution on an asset.
@@ -21,6 +22,9 @@ class TestRun extends SnipeModel
 {
     use HasFactory;
     use TestAuditable;
+
+    /** A check of what was replaced after its workflow was finished. It has no workflow of its own. */
+    public const PURPOSE_COMPONENT_CHECK = 'component_check';
 
     protected $table = 'workflow_runs';
 
@@ -41,6 +45,9 @@ class TestRun extends SnipeModel
         'guard_override_details',
         'started_at',
         'finished_at',
+        'finished_steps',
+        'passed_at',
+        'purpose',
     ];
 
     protected array $auditFields = [
@@ -70,6 +77,11 @@ class TestRun extends SnipeModel
         'legacy_attestation_snapshot' => 'array',
         'guard_override_at' => 'datetime',
         'guard_override_details' => 'array',
+        // The steps the list was filled in for, and whether each one was required.
+        'finished_steps' => 'array',
+        // When every required step had passed for the first time. From then on
+        // the work of this workflow is done, whatever is replaced afterwards.
+        'passed_at' => 'datetime',
     ];
 
     /**
@@ -108,6 +120,24 @@ class TestRun extends SnipeModel
         return $query->orderByDesc('started_at')->orderByDesc('id');
     }
 
+    public function scopeComponentChecks(Builder $query): Builder
+    {
+        return $query->where('purpose', self::PURPOSE_COMPONENT_CHECK);
+    }
+
+    /**
+     * Runs of a workflow, without the checks of what was replaced afterwards.
+     */
+    public function scopeOfWorkflows(Builder $query): Builder
+    {
+        return $query->whereNull('purpose');
+    }
+
+    public function isComponentCheck(): bool
+    {
+        return $this->purpose === self::PURPOSE_COMPONENT_CHECK;
+    }
+
     /**
      * Whether this run counts for its workflow, or a newer one replaced it.
      */
@@ -116,6 +146,7 @@ class TestRun extends SnipeModel
         return (int) static::query()
             ->where('asset_id', $this->asset_id)
             ->where('workflow_profile_id', $this->workflow_profile_id)
+            ->where('purpose', $this->purpose)
             ->currentFirst()
             ->value('id') === (int) $this->id;
     }
@@ -131,6 +162,28 @@ class TestRun extends SnipeModel
     public function profile(): BelongsTo
     {
         return $this->belongsTo(WorkflowProfile::class, 'workflow_profile_id');
+    }
+
+    /**
+     * The workflows this work belongs to. A check of a replaced part belongs to
+     * every workflow its steps come from.
+     *
+     * @param bool $withReplaced Also for lines about a part that was replaced since.
+     * @return Collection<int, WorkflowProfile>
+     */
+    public function workflows(bool $withReplaced = true): Collection
+    {
+        if (!$this->isComponentCheck()) {
+            return collect([$this->profile])->filter()->values();
+        }
+
+        return $this->results
+            ->filter(fn (TestResult $result): bool => $withReplaced || $result->replaced_at === null)
+            ->loadMissing('profileItem.profile')
+            ->map(fn (TestResult $result): ?WorkflowProfile => $result->profileItem?->profile)
+            ->filter()
+            ->unique('id')
+            ->values();
     }
 
     public function getDisplayNameAttribute(): string

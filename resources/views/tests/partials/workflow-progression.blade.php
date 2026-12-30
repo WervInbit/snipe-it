@@ -3,6 +3,7 @@
 
     $workflowContext = $workflowContext ?? 'workflow';
     $workflowRows = $workflowProgression ?? collect();
+    $checksByProfile = ($componentChecks ?? collect())->groupBy(fn (array $check): int => (int) $check['after_profile_id']);
     $manualItems = $manualWorkflowItems ?? collect();
     $normalFormId = $workflowContext . '-workflow-start-form';
     $overrideModalId = $workflowContext . '-workflow-override-modal';
@@ -147,6 +148,9 @@
         @endif
 
         <ol class="workflow-progression__list">
+            @foreach($checksByProfile->get(0, []) as $check)
+                @include('tests.partials.component-check-step', ['check' => $check])
+            @endforeach
             @foreach($workflowRows as $row)
                 @php
                     $profile = $row['profile'];
@@ -289,14 +293,18 @@
                         @endif
                     </div>
                 </li>
+                @foreach($checksByProfile->get((int) $profile->id, []) as $check)
+                    @include('tests.partials.component-check-step', ['check' => $check])
+                @endforeach
             @endforeach
             @php
-                $allAvailableWorkflowsDone = $workflowRows->isNotEmpty()
-                    && $workflowRows->every(fn (array $row): bool => in_array($row['state'], [
-                        WorkflowProgressionService::STATE_COMPLETED_SUCCESSFULLY,
-                        WorkflowProgressionService::STATE_COMPLETED_WITH_ISSUES,
-                        WorkflowProgressionService::STATE_COMPLETED_WITH_LEGACY_EVIDENCE,
-                    ], true));
+                $allAvailableWorkflowsDone = $workflowRows
+                    ->concat($componentChecks ?? [])
+                    ->every(fn (array $row): bool => in_array(
+                        $row['state'],
+                        WorkflowProgressionService::COMPLETED_STATES,
+                        true
+                    ));
             @endphp
             @if($allAvailableWorkflowsDone)
                 <li class="alert alert-success mb-0" data-testid="all-workflows-completed">

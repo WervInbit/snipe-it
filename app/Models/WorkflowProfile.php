@@ -164,6 +164,14 @@ class WorkflowProfile extends SnipeModel
         };
     }
 
+    /**
+     * How much is asked of whoever does this workflow, to compare workflows.
+     */
+    public function executionRank(): int
+    {
+        return (int) array_search($this->execution_level, self::EXECUTION_LEVELS, true);
+    }
+
     public function canBeExecutedBy(User $user): bool
     {
         if ($user->isAdmin()) {

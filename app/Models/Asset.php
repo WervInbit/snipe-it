@@ -18,7 +18,6 @@ use App\Models\Traits\Searchable;
 use App\Presenters\AssetPresenter;
 use App\Presenters\Presentable;
 use App\Services\Assets\AssetStatusTransitionGuardService;
-use App\Services\WorkflowItemEvidenceService;
 use App\Services\WorkflowReadinessService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -465,11 +464,8 @@ class Asset extends Depreciable
                         Statuslabel::find($asset->getOriginal('status_id'))
                     );
 
-                    if ($leaves && !$hadLeft) {
-                        // Checks that are still open must stay visible as open.
-                        app(WorkflowItemEvidenceService::class)->syncFinishedRuns($asset);
-                    } elseif ($hadLeft && !$leaves) {
-                        // Back in the workshop: steps added since then count again.
+                    if ($hadLeft && !$leaves) {
+                        // Back in the workshop: what changed since then counts again.
                         $asset->tests_completed_ok = false;
                         $asset->workflow_readiness_checked_at = null;
                         $asset->workflow_readiness_basis = null;
@@ -1584,6 +1580,7 @@ class Asset extends Depreciable
     private function latestSingleRunIssueSummary(): array
     {
         $latestRun = $this->tests()
+            ->ofWorkflows()
             ->with(['profile', 'results.type', 'results.attributeDefinition'])
             ->first();
 

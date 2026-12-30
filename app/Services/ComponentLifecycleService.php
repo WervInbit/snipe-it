@@ -779,6 +779,8 @@ class ComponentLifecycleService
                     'to_condition_code' => $conditionCode,
                     'from_condition_status' => $fromConditionStatus,
                     'to_condition_status' => $toConditionStatus,
+                    // Set when it follows from a check instead of a choice.
+                    ...(isset($context['source']) ? ['source' => $context['source']] : []),
                 ],
             ]);
 

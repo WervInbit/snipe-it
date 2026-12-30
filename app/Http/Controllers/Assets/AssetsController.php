@@ -563,7 +563,9 @@ class AssetsController extends Controller
                 ->get()
                 ->groupBy('ancestry_parent_component_instance_id');
             $testSummary = $asset->latestTestIssueSummary();
-            $workflowProgression = app(\App\Services\WorkflowProgressionService::class)->forAsset($asset);
+            $workflowOverview = app(\App\Services\WorkflowProgressionService::class)->overview($asset);
+            $workflowProgression = $workflowOverview['workflows'];
+            $lineNotes = app(\App\Services\WorkflowLineNotes::class);
             $saleWorkflowIds = $asset->blockingSaleReadinessProfiles()->pluck('id')->map(fn ($id): int => (int) $id);
             $workflowSaleProgression = $workflowProgression
                 ->filter(fn (array $row): bool => $saleWorkflowIds->contains((int) $row['profile']->id))
@@ -587,6 +589,9 @@ class AssetsController extends Controller
                 ->with('audit_log', $audit_log)
                 ->with('testSummary', $testSummary)
                 ->with('workflowProgression', $workflowProgression)
+                ->with('componentChecks', $workflowOverview['component_checks'])
+                ->with('resultNotes', $lineNotes->forRuns($asset, $asset->tests, $workflowOverview))
+                ->with('acceptedWorkNotes', $lineNotes->forAcceptedWork($workflowOverview))
                 ->with('workflowSaleProgression', $workflowSaleProgression)
                 ->with('canStartRun', $canStartRun)
                 ->with('canOverrideWorkflowGuards', $canOverrideWorkflowGuards)

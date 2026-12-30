@@ -11,6 +11,7 @@ use App\Models\Asset;
 use App\Models\ComponentInstance;
 use App\Models\ComponentStorageLocation;
 use App\Services\ComponentLifecycleService;
+use App\Services\PostSwapCheckService;
 use App\Support\SameOriginRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class ComponentWorkflowController extends Controller
 
     public function __construct(
         protected ComponentLifecycleService $lifecycle,
+        protected PostSwapCheckService $postSwapChecks,
     ) {
     }
 
@@ -129,7 +131,9 @@ class ComponentWorkflowController extends Controller
             return redirect()->back()->withInput()->with('error', $exception->getMessage());
         }
 
-        return redirect()->to($this->returnTo($request, $component_id))->with('success', trans('general.component_installed'));
+        return redirect()->to($this->returnTo($request, $component_id))
+            ->with('success', trans('general.component_installed'))
+            ->with('component_check', $this->postSwapChecks->nextStepFor($asset, $component_id, $request->user()));
     }
 
     public function createMoveToStock(Request $request, ComponentInstance $component_id): View

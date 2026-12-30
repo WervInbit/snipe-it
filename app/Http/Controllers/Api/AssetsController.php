@@ -170,6 +170,7 @@ class AssetsController extends Controller
             ]); // it might be tempting to add 'assetlog' here, but don't. It blows up update-heavy users.
 
         $latestRunIdSub = TestRun::query()
+            ->ofWorkflows()
             ->select('id')
             ->whereColumn('asset_id', 'assets.id')
             ->orderByDesc('started_at')
@@ -180,13 +181,16 @@ class AssetsController extends Controller
             'latest_test_run_id' => $latestRunIdSub,
             'latest_tests_total' => TestResult::query()
                 ->selectRaw('count(*)')
+                ->whereNull('replaced_at')
                 ->where('workflow_run_id', clone $latestRunIdSub),
             'latest_tests_completed' => TestResult::query()
                 ->selectRaw('count(*)')
+                ->whereNull('replaced_at')
                 ->where('workflow_run_id', clone $latestRunIdSub)
                 ->where('status', '!=', TestResult::STATUS_NVT),
             'latest_tests_failed' => TestResult::query()
                 ->selectRaw('count(*)')
+                ->whereNull('replaced_at')
                 ->where('workflow_run_id', clone $latestRunIdSub)
                 ->where('status', TestResult::STATUS_FAIL),
         ]);
@@ -529,6 +533,7 @@ class AssetsController extends Controller
         $missingProfiles = collect($summary['missing_profiles'] ?? []);
         $gatingEntries = collect($summary['profile_evidence'] ?? [])
             ->flatMap(fn (array $profileEvidence) => $profileEvidence['gating_entries'])
+            ->concat($summary['component_check']['open_entries'] ?? [])
             ->values();
         $profileOnlyMissingIds = collect($summary['profile_evidence'] ?? [])
             ->filter(fn (array $profileEvidence): bool =>
@@ -547,16 +552,16 @@ class AssetsController extends Controller
                 return ['label' => $entry['label'], 'type' => 'workflow_item'];
             })->values();
         $missingPayload = $gatingEntries
-            ->reject(fn (array $entry): bool => $profileOnlyMissingIds->contains((int) $entry['profile']->id))
-            ->filter(fn (array $entry): bool => in_array($entry['state'], [
-                \App\Services\WorkflowItemEvidenceService::STATE_PENDING,
-                \App\Services\WorkflowItemEvidenceService::STATE_LEGACY_STALE,
-            ], true))
+            ->reject(fn (array $entry): bool => $profileOnlyMissingIds->contains((int) ($entry['profile']->id ?? 0)))
+            ->filter(fn (array $entry): bool => \App\Services\WorkflowItemEvidenceService::isOpen($entry['state']))
             ->map(fn (array $entry): array => [
                 'label' => $entry['label'],
-                'type' => $entry['state'] === \App\Services\WorkflowItemEvidenceService::STATE_LEGACY_STALE
-                    ? 'legacy_stale'
-                    : 'workflow_item',
+                'type' => match (true) {
+                    // A check of a replaced part belongs to no single workflow.
+                    !isset($entry['profile']) => 'component_check',
+                    $entry['state'] === \App\Services\WorkflowItemEvidenceService::STATE_LEGACY_STALE => 'legacy_stale',
+                    default => 'workflow_item',
+                },
             ])->values()
             ->concat(collect($summary['profile_evidence'] ?? [])
                 ->filter(fn (array $profileEvidence, $profileId): bool =>

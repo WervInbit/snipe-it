@@ -50,9 +50,11 @@ class TestResult extends SnipeModel
         'expected_value',
         'expected_raw_value',
         'component_snapshot',
+        'stand_in_components',
         'is_required',
         'result_label_mode',
         'sort_order',
+        'replaced_at',
     ];
 
     protected array $auditFields = [
@@ -71,8 +73,14 @@ class TestResult extends SnipeModel
 
     protected $casts = [
         'component_snapshot' => 'array',
+        // Components the answer was given for although the catalogue does not
+        // link them to the step. Null for answers from before this was kept.
+        'stand_in_components' => 'array',
         'is_required' => 'bool',
         'sort_order' => 'int',
+        // Set when the part or specification this answer is about was replaced
+        // and the same list has a newer line for it.
+        'replaced_at' => 'datetime',
     ];
 
     public function testRun(): BelongsTo
@@ -106,5 +114,15 @@ class TestResult extends SnipeModel
     public function photos(): HasMany
     {
         return $this->hasMany(TestResultPhoto::class, 'workflow_result_id');
+    }
+
+    /**
+     * Whether anyone filled something in here.
+     */
+    public function hasRecordedWork(): bool
+    {
+        return $this->status !== self::STATUS_NVT
+            || trim((string) $this->note) !== ''
+            || $this->photos->isNotEmpty();
     }
 }

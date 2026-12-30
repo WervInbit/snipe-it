@@ -16,16 +16,50 @@ class WorkflowProgressionService
     public const STATE_COMPLETED_WITH_LEGACY_EVIDENCE = 'completed_with_legacy_evidence';
     public const STATE_STALE = 'stale';
 
+    /** States of a workflow that was filled in completely. */
+    public const COMPLETED_STATES = [
+        self::STATE_COMPLETED_WITH_ISSUES,
+        self::STATE_COMPLETED_SUCCESSFULLY,
+        self::STATE_COMPLETED_WITH_LEGACY_EVIDENCE,
+    ];
+
+    /** States of a workflow that other workflows were waiting for. */
+    private const SATISFYING_STATES = [
+        self::STATE_COMPLETED_SUCCESSFULLY,
+        self::STATE_COMPLETED_WITH_LEGACY_EVIDENCE,
+    ];
+
     public function __construct(
         private readonly WorkflowItemEvidenceService $evidence,
-        private readonly WorkflowRunDefinitionService $definitions
+        private readonly WorkflowRunDefinitionService $definitions,
+        private readonly PostSwapCheckResolver $postSwapChecks
     ) {
     }
 
     /**
+     * The workflows of a device in their order.
+     *
      * @param array<string, mixed>|null $device The described device when the caller already has it.
      */
     public function forAsset(Asset $asset, ?array $device = null): Collection
+    {
+        return $this->overview($asset, $device)['workflows'];
+    }
+
+    /**
+     * The workflows of a device in their order, and the Post-Swap Component
+     * Checks with the workflow that each one comes after.
+     *
+     * @param array<string, mixed>|null $device The described device when the caller already has it.
+     * @return array{
+     *     workflows: Collection<int, array<string, mixed>>,
+     *     open_check: array<string, mixed>|null,
+     *     component_checks: Collection<int, array<string, mixed>>,
+     *     checked_steps: Collection<int, array<string, mixed>>,
+     *     definition: array<string, mixed>
+     * }
+     */
+    public function overview(Asset $asset, ?array $device = null): array
     {
         $profiles = WorkflowProfile::query()
             ->active()
@@ -63,8 +97,8 @@ class WorkflowProgressionService
                 'position' => $index + 1,
                 'profile' => $profile,
                 'run' => $run,
+                'evidence' => $resolved,
                 'state' => $this->runState($resolved, $run),
-                'reopened_result_ids' => $resolved['reopened']->keys()->all(),
                 'has_applicable_items' => $profile->items->contains(
                     fn ($profileItem): bool => $profileItem->item !== null
                         && $applicableItemIds->has((int) $profileItem->workflow_item_id)
@@ -72,6 +106,8 @@ class WorkflowProgressionService
             ];
         });
 
+        $checks = $this->postSwapChecks->resolve($asset, $rows->pluck('evidence'));
+        $openCheck = $checks['open'];
         $resolvedRows = collect();
         $resolvedRowsByProfile = collect();
         $rowProfileIds = $rows
@@ -81,7 +117,8 @@ class WorkflowProgressionService
         foreach ($rows as $row) {
             /** @var WorkflowProfile $profile */
             $profile = $row['profile'];
-            $row['configuration_blocked'] = !$row['has_applicable_items'];
+            // A finished list still counts when its last part was taken out.
+            $row['configuration_blocked'] = !$row['has_applicable_items'] && !$row['evidence']['finished'];
             $prerequisites = $profile->prerequisites->map(function (
                 WorkflowProfile $prerequisite
             ) use ($resolvedRowsByProfile, $rowProfileIds): array {
@@ -112,10 +149,7 @@ class WorkflowProgressionService
                     : $prerequisiteRow['state'];
                 $prerequisiteChainSatisfied = $prerequisiteRow['dependencies_satisfied'];
                 $satisfied = !$prerequisiteRow['configuration_blocked']
-                    && in_array($actualState, [
-                        self::STATE_COMPLETED_SUCCESSFULLY,
-                        self::STATE_COMPLETED_WITH_LEGACY_EVIDENCE,
-                    ], true)
+                    && in_array($actualState, self::SATISFYING_STATES, true)
                     && $prerequisiteChainSatisfied;
 
                 return [
@@ -127,6 +161,31 @@ class WorkflowProgressionService
                     'satisfied' => $satisfied,
                 ];
             })->values();
+
+            // Whatever builds on a workflow that needs a Post-Swap Component
+            // Check waits for it. Work that is under way can go on.
+            $buildsOnCheck = $openCheck !== null && $profile->prerequisites->contains(
+                function (WorkflowProfile $prerequisite) use ($resolvedRowsByProfile): bool {
+                    $prerequisiteRow = $resolvedRowsByProfile->get($prerequisite->id);
+
+                    return $prerequisiteRow !== null
+                        && in_array($prerequisiteRow['state'], self::SATISFYING_STATES, true)
+                        && $prerequisiteRow['leads_to_check'];
+                }
+            );
+            $row['leads_to_check'] = $openCheck !== null
+                && ($buildsOnCheck || $openCheck['profiles']->contains('id', $profile->id));
+
+            if ($buildsOnCheck && $row['state'] === self::STATE_NOT_STARTED) {
+                $prerequisites->push([
+                    'profile_id' => null,
+                    'profile_name' => $openCheck['title'],
+                    'actual_state' => $openCheck['state'],
+                    'satisfying_run_id' => null,
+                    'prerequisites_satisfied' => true,
+                    'satisfied' => false,
+                ]);
+            }
 
             $blockers = $prerequisites->where('satisfied', false)->values();
             $hasExistingRun = $row['run'] !== null;
@@ -143,7 +202,7 @@ class WorkflowProgressionService
                 && !$row['can_continue']
                 && $profile->repeat_policy === WorkflowProfile::REPEAT_NEVER;
             $row['can_start'] = !$row['can_continue']
-                && !$row['configuration_blocked']
+                && $row['has_applicable_items']
                 && !$row['dependency_override_required']
                 && !$row['repeat_override_required']
                 && !$row['repeat_forbidden'];
@@ -153,7 +212,42 @@ class WorkflowProgressionService
             $resolvedRowsByProfile->put((int) $profile->id, $row);
         }
 
-        return $resolvedRows->values();
+        return [
+            'workflows' => $resolvedRows->values(),
+            'open_check' => $openCheck,
+            'component_checks' => $this->placeChecks($checks, $resolvedRows),
+            'checked_steps' => $checks['steps'],
+            'definition' => $this->definitions->forDevice($device),
+        ];
+    }
+
+    /**
+     * An open check comes after the last workflow that was filled in, because
+     * that is where the device is now. A check that passed stays where it was.
+     *
+     * @param array{open: array<string, mixed>|null, done: Collection<int, array<string, mixed>>} $checks
+     * @param Collection<int, array<string, mixed>> $rows
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function placeChecks(array $checks, Collection $rows): Collection
+    {
+        $completed = $rows->filter(fn (array $row): bool => in_array($row['state'], self::COMPLETED_STATES, true));
+        $lastBefore = fn (array $check): ?array => $completed->last(
+            fn (array $row): bool => $check['finished_at'] === null
+                || $row['run'] === null
+                || $check['profiles']->contains('id', $row['profile']->id)
+                || ($row['run']->finished_at !== null
+                    && $row['run']->finished_at->lessThanOrEqualTo($check['finished_at']))
+        );
+
+        return $checks['done']
+            ->concat([$checks['open']])
+            ->filter()
+            ->map(fn (array $check): array => [
+                ...$check,
+                'after_profile_id' => $lastBefore($check)['profile']->id ?? null,
+            ])
+            ->values();
     }
 
     /**
