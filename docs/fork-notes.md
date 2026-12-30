@@ -4,6 +4,21 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ## Update Log
 
+### 2026-12-30
+
+Laravel 12 instead of 11, the version upstream Snipe-IT uses too. Not deployed yet.
+Nothing changes in how pages or workflows behave.
+
+- Laravel 12.78 contains the three fixes that this fork patched into Laravel 11, so the
+  patches and their audit exceptions are gone. The patch mechanism itself stays.
+- New major versions come along: the backup package 9, the SAML library 4 and, for
+  development only, PHPUnit 11 and Larastan 3. User provisioning (SCIM) uses the
+  Laravel 12 branch of the same package, with the same code.
+- Encrypted custom fields for numbers and yes/no pass an extra argument that Laravel now
+  requires. All encrypted field rules have a test.
+- Backups stay unencrypted, as before. `config/backup.php` now says so with an empty
+  password, because the new package no longer accepts an empty encryption setting.
+
 ### 2026-12-29
 
 Post-Swap Component Check. Not deployed yet. What was finished stays finished; a

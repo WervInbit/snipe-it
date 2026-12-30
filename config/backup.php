@@ -107,8 +107,9 @@ return [
          */
         'temporary_directory' => storage_path('app/backup-temp'),
 
-        //'encryption' => \ZipArchive::EM_AES_256,
-        'encryption' => null,
+        // Backups are not encrypted: that only happens with a password.
+        'password' => null,
+        'encryption' => 'default',
     ],
 
     /*
@@ -136,7 +137,9 @@ return [
         'notifiable' => \Spatie\Backup\Notifications\Notifiable::class,
 
         'mail' => [
-            'to' => env('MAIL_BACKUP_NOTIFICATION_ADDRESS', null),
+            // The package refuses to start without a valid address. Without
+            // MAIL_BACKUP_NOTIFICATION_DRIVER nothing is ever sent to it.
+            'to' => env('MAIL_BACKUP_NOTIFICATION_ADDRESS') ?: 'hello@example.com',
 
             'from' => [
                 'address' => env('MAIL_FROM_ADDR', 'hello@example.com'),

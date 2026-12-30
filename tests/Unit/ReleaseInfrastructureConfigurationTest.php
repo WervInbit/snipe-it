@@ -193,13 +193,10 @@ class ReleaseInfrastructureConfigurationTest extends TestCase
         $this->assertStringContainsString('output: web-image-security-report.json', $workflow);
         $this->assertGreaterThanOrEqual(2, substr_count($workflow, 'ignore-unfixed: true'));
 
-        foreach ([
-            'CVE-2026-48019',
-            'GHSA-5vg9-5847-vvmq',
-            'GHSA-crmm-hgp2-wgrp',
-        ] as $advisory) {
-            $this->assertStringContainsString('- id: '.$advisory, $trivyIgnore);
-        }
+        // Every exception says why it is there and when it ends.
+        $exceptions = preg_match_all('/^  - id: /m', $trivyIgnore);
+        $this->assertSame($exceptions, substr_count($trivyIgnore, '    statement: '));
+        $this->assertSame($exceptions, substr_count($trivyIgnore, '    expired_at: '));
 
         $this->assertStringContainsString('command -v git', $imageVerifier);
         $this->assertStringContainsString(
@@ -208,7 +205,7 @@ class ReleaseInfrastructureConfigurationTest extends TestCase
         );
         $this->assertStringContainsString('vendor/laravelcollective', $imageVerifier);
         $this->assertStringContainsString('Email addresses may not contain line break characters.', $imageVerifier);
-        $this->assertStringContainsString('strtr(rawurlencode(', $imageVerifier);
+        $this->assertStringContainsString("const VERSION = '12", $imageVerifier);
         $this->assertStringContainsString('storage/private_uploads', $imageVerifier);
         $this->assertStringContainsString('storage/oauth-private.key', $imageVerifier);
         $this->assertStringContainsString('storage/oauth-public.key', $imageVerifier);

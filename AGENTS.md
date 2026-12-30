@@ -75,7 +75,7 @@ This guide keeps automation agents and human contributors aligned on the expecta
 ## Repository Guidelines
 
 ### Project Structure & Module Organization
-- `app/` hosts Laravel 11 application logic (controllers, jobs, models), with HTTP entry points declared in `routes/`.
+- `app/` hosts Laravel 12 application logic (controllers, jobs, models), with HTTP entry points declared in `routes/`.
 - `resources/` contains Blade views, JavaScript, and LESS; compiled assets output to `public/` via Laravel Mix.
 - `database/` holds migrations, seeders, and factories; demo CSVs live in `sample_csvs/` and scripts in `scripts/`.
 - `tests/` splits into `Feature/`, `Unit/`, `Concerns/`, and `Support/`; mirror production namespaces when adding coverage.

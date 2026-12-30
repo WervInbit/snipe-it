@@ -38,7 +38,7 @@ class MailAddressSecurityTest extends TestCase
         $this->assertTrue($validator->fails());
     }
 
-    public function test_patched_framework_layers_reject_line_break_injection_without_application_listener(): void
+    public function test_framework_layers_reject_line_break_injection_without_application_listener(): void
     {
         $frameworkValidator = new class
         {
@@ -146,7 +146,7 @@ class MailAddressSecurityTest extends TestCase
         $this->assertSame([], $storageRoutes->values()->all());
     }
 
-    public function test_patched_local_temporary_url_keeps_reserved_delimiters_inside_the_signed_path(): void
+    public function test_local_temporary_url_keeps_reserved_delimiters_inside_the_signed_path(): void
     {
         Route::get('/security-storage/{path}', fn () => 'unused')
             ->where('path', '.*')
@@ -170,7 +170,7 @@ class MailAddressSecurityTest extends TestCase
         $parts = parse_url($url);
 
         $this->assertSame(
-            '/security-storage/nested/file.txt%3Fpad%3Dx%23fragment',
+            '/security-storage/nested/file.txt%3Fpad=x%23fragment',
             $parts['path'] ?? null
         );
         $this->assertStringNotContainsString('pad=x', $parts['query'] ?? '');

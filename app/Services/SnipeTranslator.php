@@ -55,7 +55,8 @@ class SnipeTranslator extends Translator {
         // Here we try our best to handle that.
         foreach (self::$legacy_translation_namespaces as $namespace) {
             if (preg_match("/^$namespace/", $key)) {
-                $modified_locale = Helper::mapBackToLegacyLocale($locale);
+                // The package names its folders pt_BR and zh_CN.
+                $modified_locale = str_replace('-', '_', (string) Helper::mapBackToLegacyLocale($locale));
                 $changed_fallback = true;
                 $this->fallback = 'en'; //TODO - should this be 'env-able'? Or do we just put our foot down and say 'en'?
                 break;

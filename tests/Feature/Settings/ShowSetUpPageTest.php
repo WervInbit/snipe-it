@@ -19,6 +19,7 @@ use Illuminate\Testing\TestResponse;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Mockery;
 use PDOException;
+use Monolog\Handler\NullHandler;
 use Tests\TestCase;
 
 class ShowSetUpPageTest extends TestCase
@@ -236,6 +237,11 @@ class ShowSetUpPageTest extends TestCase
 
         Http::fake([URL::to('.env') => fn () => throw new ConnectionException('Some curl error message.')]);
 
+        // Laravel only reports messages that the log accepts, so use one that accepts all.
+        config([
+            'logging.default' => 'accepts-all',
+            'logging.channels.accepts-all' => ['driver' => 'monolog', 'handler' => NullHandler::class],
+        ]);
         Log::setEventDispatcher(Event::fake());
 
         $this->getSetUpPageResponse()->assertOk();

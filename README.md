@@ -177,10 +177,10 @@ maps each finding to its repair or remaining release gate.
 ## Supported V1.0.0 Boundary
 
 - PHP 8.2
-- Laravel 11
+- Laravel 12
 - MariaDB/MySQL, using the exact version proven in the release rehearsal
 - Redis for production cache/session/queue operation
-- PHPUnit 10
+- PHPUnit 11
 - Laravel Mix with the inherited AdminLTE/Bootstrap front end
 - Docker Compose v2 for the documented local and production container profiles
 
@@ -323,12 +323,10 @@ immutable digest, and deployed with:
 
 ## Dependency Policy
 
-Production Composer audits currently report no unmitigated advisories and no
-abandoned packages. Three Laravel 11 advisory identifiers remain explicitly
-listed as ignored only because the exact official fixes are stored under
-`patches/`, checksum-pinned in `patches.lock.json`, applied during production
-builds, and covered by framework-level regressions. Changing the Laravel lock
-or either patch requires revalidating those assumptions.
+The Composer audit still names two packages, the SAML library and TCPDF, because no
+version of them passes it yet. There are no abandoned packages. Laravel 12.78 contains the fixes that used to be patched into
+Laravel 11, so `patches/` is empty and no Laravel advisory is ignored. The patch
+mechanism stays available: see `patches/README.md`.
 
 The JavaScript production graph currently has no critical/high findings; its
 remaining moderate/low Bootstrap and inherited browser-build-chain debt is

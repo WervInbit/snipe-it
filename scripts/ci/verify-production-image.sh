@@ -111,13 +111,13 @@ if [ -f "$root/artisan" ]; then
         || fail "Laravel mail address implementation is missing"
     grep -F "Email addresses may not contain line break characters." \
         "$root/vendor/laravel/framework/src/Illuminate/Mail/Mailables/Address.php" >/dev/null \
-        || fail "the CRLF email security backport is missing"
-    grep -F "strtr(rawurlencode(" \
-        "$root/vendor/laravel/framework/src/Illuminate/Filesystem/LocalFilesystemAdapter.php" >/dev/null \
-        || fail "the local temporary-URL security backport is missing"
+        || fail "Laravel does not refuse line breaks in mail addresses"
+    grep -E "const VERSION = '12\.(7[89]|[89][0-9]|[0-9]{3})\." \
+        "$root/vendor/laravel/framework/src/Illuminate/Foundation/Application.php" >/dev/null \
+        || fail "Laravel is older than 12.78"
     grep -F 'protected $maxKeyBytes = 20 * 1024 * 1024;' \
         "$root/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php" >/dev/null \
-        || fail "the request key-budget security backport is missing"
+        || fail "Laravel does not limit the size of request keys"
 
     upload_files="$(
         find "$root/public/uploads" -type f 2>/dev/null \

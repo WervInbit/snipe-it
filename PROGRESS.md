@@ -29,6 +29,27 @@
 - Not done: a rehearsal with these packages on a copy of real data, a real mail server,
   a real label printer, a real phone, and sign-in through SAML, LDAP or Google.
 
+## Laravel 12 (2026-12-30)
+
+- Moved from Laravel 11.57 to 12.78, on the owner's choice for the coming release. The
+  three fixes that were patched into Laravel 11 are part of it, so those patches and all
+  audit exceptions for Laravel are gone.
+- Changed for it: two encrypted field rules that Laravel now calls with an extra
+  argument (saving such a field would have failed), the settings of the new backup
+  package and the folder names of its translations. Every encrypted field rule now has
+  a test.
+- The build tools under Laravel Mix are current as well. The built files are identical.
+- Tests with a fresh install, with the settings and flags of the workflows: 2,574 on
+  SQLite, 2,576 on MariaDB 11.4.7, three browser tests and 21 Node tests. All passed.
+- On the copy of production's data: upgrade, back to `e614545d1b` and forward again give
+  the same result as the fourth rehearsal, and all pages of all devices open for the
+  four roles.
+- Opened all 331 addresses that only show something, as admin and with an API key made
+  on `e614545d1b`, on Laravel 11 and on Laravel 12 with the same data. Same status, same
+  redirects, same content, same files.
+- The package audit in the quality gate still names two packages, the SAML library and
+  TCPDF. No version of them passes it yet, so the owner decides on an exception.
+
 ## Upgrade Rehearsed On Production's Own Data (2026-12-30)
 
 - Copied the production database, read-only, without passwords, sign-in tokens, names,

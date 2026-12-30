@@ -46,7 +46,7 @@ $config = [
         'local' => [
             'driver' => 'local',
             'root' => storage_path(),
-            // Laravel 11 has no patched local temporary-URL implementation.
+            // Laravel must not hand out these files by itself.
             // Private local files are streamed through authorized controllers.
             'serve' => false,
         ],
