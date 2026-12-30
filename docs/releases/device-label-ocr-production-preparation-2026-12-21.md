@@ -391,8 +391,7 @@ that the workflows the previous version finished in the meantime stay finished t
 - The user guides WF-01, CMP-01, CMP-02 and CMP-04 need a new version for the
   Post-Swap Component Check. What has to change is in their specifications under
   `docs/manuals/operator-guides/guides/`; the PDFs are not made yet.
-- The browser check in GitHub (`tests-browser.yml`) will stop before its first
-  test: `php artisan dusk --env=example` reads `.env.example`, which has
-  `APP_URL=null`. The same command fails that way on PX13. Setting `APP_URL` in the
-  job's `env` solves it; the workflow file has not been changed.
-- At work: the CI build step and phone acceptance.
+- The test runs in GitHub are repaired on branch `claude/github-build-fix` (2026-12-30,
+  see `PROGRESS.md`) and have not run in GitHub yet. The package audit in
+  `v1-quality-gate.yml` fails until packages are updated.
+- At work: phone acceptance.

@@ -94,6 +94,26 @@
   release now has two migrations and a rebuild step.
 - Not tried: a real phone and production.
 
+## GitHub Test Runs Repaired Locally (2026-12-30)
+
+- The test runs in GitHub never passed in this fork. Branch `claude/github-build-fix`
+  repairs them; it is local, not pushed, and changes nothing in the application.
+- The database suites build the front end first: `public/mix-manifest.json` and the
+  built scripts are not in the repository, so every page test failed without them.
+- Composer 2.11 instead of 2.8, which reports a correct `composer.lock` as out of date
+  because it does not know the policy settings in `composer.json`.
+- The two MariaDB-only tests use the port GitHub assigns, and are left out of the
+  SQLite and PostgreSQL runs, where a skipped test counts as a failure.
+- The browser run gets an address and the time zone name `America/New_York`.
+- Twenty built stylesheets now have Unix line endings, without other changes, so the
+  check on reproducible files passes.
+- Run on PX13 with the settings and flags of the workflows, a fresh `composer install`
+  and a fresh front-end build: 2,563 tests on SQLite, 2,565 on MariaDB 11.4.7 on another
+  port, three browser tests and 21 Node tests. All passed.
+- Still open: the package audit in the quality gate fails and needs package updates, so
+  the image builds after it do not run. The source scan after the audit was not tried.
+  PostgreSQL (manual only) was not run. Nothing has run in GitHub yet.
+
 ## Programmable Key Is Production Content (2026-12-26)
 
 - Owner: the programmable key is just a step that can be added to a workflow,
