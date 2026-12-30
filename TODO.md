@@ -49,26 +49,28 @@ deployment.
 ### From production's own data (2026-12-30)
 
 Found while rehearsing the upgrade on a copy of production's data. The owner wants
-them fixed; how each one gets fixed still needs a yes.
+them fixed and agreed how on 2026-12-30.
 
 - [x] **The tray reminder flags a component once per stay.** It wrote the same line
   every 15 minutes and set poor and broken components back to "Unknown". The old
   lines stay and show as one. See the 2026-12-30 section of
   [the fork notes](docs/fork-notes.md).
-- [ ] **Searching a number that does not exist shows every device.** The page with
-  the message should search for that number and say that nothing was found.
-- [ ] **"Create another asset" opens an empty form.** Fill in the status and the
-  location of the asset that was just made; the model stays empty.
-- [ ] **The warning about missing workflows reads like a computer message.** It should
-  say which workflows have not passed yet.
-- [ ] **The file box on a component has no button to add a file.** The page misses two
-  parts that other pages do load; the page of a model number has the same gap.
-- [ ] **English words in the Dutch workflow list**, and in the condition and the history
-  of a component.
-- [ ] **Names are cut off in "All workflows" on a phone** for people who can delete.
-- [ ] **More than 40 places show a code such as `button.save` instead of a text**, among
-  them the start page and the page after adding an asset. Add the texts in English and
-  Dutch, and a test that finds the next one.
+- [x] **Searching a number that does not exist showed every device.** Part of a number
+  now lists the devices and components that contain it. When there are none, the device
+  list searches for the text and says that nothing has that number.
+- [x] **"Create another asset" opens an empty form.** Stays as it is: the owner decided
+  on 2026-12-30 that the next device can differ in anything.
+- [x] **The warning about missing workflows** says which workflows have not passed yet.
+- [x] **The file box on a component** has its button to add a file, and the list of files
+  loads there and on the page of a model number.
+- [x] **The workflow list, and the condition and history of a component, are Dutch** for
+  people who use Dutch.
+- [x] **Names in "All workflows" on a phone** are shown in full, above the buttons.
+- [x] **Places that showed a code such as `button.save` instead of a text** have a text in
+  English and Dutch. `TranslationKeysTest` finds the next one.
+
+Still to do for all of them: look at them on a real phone and a computer after the
+deployment. Not part of this: about 700 other texts that are English for everyone.
 
 ## Legacy Workflow Evidence - 2026-11-10
 

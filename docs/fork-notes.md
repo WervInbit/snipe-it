@@ -49,6 +49,21 @@ yet. No migration. See [Device Label OCR](device-label-ocr.md#reviewing-the-sugg
   other pages.
 - A new package in the scan image: zxing-cpp 3.2.3, for the codes.
 
+Six small things that turned up on a copy of production's data. Not deployed yet. No
+migration and no setting.
+
+- Searching part of a tag or serial, also fewer than four characters, opens the list of
+  devices and components that contain it. When there are none, the device list searches
+  for the text and says so. Before, it showed every device. An ampersand or a quote in
+  the search text no longer gets garbled.
+- The warning about missing workflows says which ones have not passed yet.
+- People who may change a component see the button to add a file on its page. The list of
+  files loads there and on the page of a model number.
+- `resources/lang/nl-NL.json` is new: Dutch for the workflow list and for the condition,
+  status and history of a component. Notes that were saved in English stay English.
+- "All workflows" on a phone shows the whole name, with the buttons below it.
+- Every text that the code asks for by name exists. `TranslationKeysTest` checks this.
+
 ### 2026-12-29
 
 Post-Swap Component Check. Not deployed yet. What was finished stays finished; a

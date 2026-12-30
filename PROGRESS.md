@@ -76,6 +76,18 @@
   the label next to the text, and let the least certain character decide about the
   warning. Nothing of that is built.
 
+## Six Small Fixes, And Everything In One Branch (2026-12-30)
+
+- `claude/release-candidate` now holds all work for the next release: the post-swap check,
+  the tray fix, the package updates, Laravel 12, the new label scan and six small fixes.
+  What changed for the user is in the 2026-12-30 section of
+  [the fork notes](docs/fork-notes.md).
+- Decided by the owner: "Create another asset" stays empty. A device that is finished
+  stays finished when an optional step is added later; this can change after testing.
+- The factory gives test users Dutch as their language. Tests that read English words on
+  the component pages now use a user with English.
+- Not pushed and not deployed. Both need the owner's own yes.
+
 ## The Label Scan Reads Codes, Asks "6 of 5?" And Queues Photos (2026-12-30)
 
 - Built what the owner approved after the measurement above: a code on the label goes
