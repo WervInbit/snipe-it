@@ -6,7 +6,11 @@ Maintain this log to highlight differences between this fork and upstream Snipe-
 
 ### 2026-12-30
 
-Laravel 12 instead of 11, the version upstream Snipe-IT uses too. Not deployed yet.
+Everything from the section of 2026-12-15 up to this one went live on 2026-12-30 with
+release `da88b9d305`; see
+[the production record](releases/device-label-ocr-production-2026-12-30.md).
+
+Laravel 12 instead of 11, the version upstream Snipe-IT uses too. Live since 2026-12-30.
 Nothing changes in how pages or workflows behave.
 
 - Laravel 12.78 contains the three fixes that this fork patched into Laravel 11, so the
@@ -19,7 +23,7 @@ Nothing changes in how pages or workflows behave.
 - Backups stay unencrypted, as before. `config/backup.php` now says so with an empty
   password, because the new package no longer accepts an empty encryption setting.
 
-The tray reminder flags a component once. Not deployed yet.
+The tray reminder flags a component once. Live since 2026-12-30.
 
 - A component that lies in a tray for a day becomes "Unknown" once, with one line in its
   history. The reminder used to do this again every 15 minutes, so the pages of the
@@ -31,8 +35,8 @@ The tray reminder flags a component once. Not deployed yet.
 - Lines that the system wrote say "System" instead of `general.system`.
 - "My tray" and its labels are the same as before.
 
-The label scan reads more serials right and no longer hides a doubtful one. Not deployed
-yet. No migration. See [Device Label OCR](device-label-ocr.md#reviewing-the-suggestions).
+The label scan reads more serials right and no longer hides a doubtful one. Live since
+2026-12-30. No migration. See [Device Label OCR](device-label-ocr.md#reviewing-the-suggestions).
 
 - The scan also reads the code on the label: HP's small square code, or the stripes that
   belong to the serial. That value goes first, says where it comes from and gets no
@@ -49,7 +53,7 @@ yet. No migration. See [Device Label OCR](device-label-ocr.md#reviewing-the-sugg
   other pages.
 - A new package in the scan image: zxing-cpp 3.2.3, for the codes.
 
-Six small things that turned up on a copy of production's data. Not deployed yet. No
+Six small things that turned up on a copy of production's data. Live since 2026-12-30. No
 migration and no setting.
 
 - Searching part of a tag or serial, also fewer than four characters, opens the list of
@@ -66,7 +70,7 @@ migration and no setting.
 
 ### 2026-12-29
 
-Post-Swap Component Check. Not deployed yet. What was finished stays finished; a
+Post-Swap Component Check. Live since 2026-12-30. What was finished stays finished; a
 component that is swapped afterwards gets its own new step, where the device is now.
 
 - After a swap the workflow list shows "Post-Swap Component Check: " with the steps
@@ -92,7 +96,7 @@ component that is swapped afterwards gets its own new step, where the device is 
 
 ### 2026-12-26
 
-Six fixes from the whole-project review. Not deployed yet.
+Six fixes from the whole-project review. Live since 2026-12-30.
 
 - Finished checks stay finished. Each check is judged by itself instead of by one
   hash of the whole workflow, so editing a step, its order or a component's

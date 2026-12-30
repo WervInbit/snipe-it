@@ -16,15 +16,13 @@ Work the owner has accepted. The sections below it are the older backlog.
 
   On the same pictures no wrong serial goes without a warning any more (it was 14), and
   45 are right instead of 34. See
-  [Device Label OCR](docs/device-label-ocr.md#reviewing-the-suggestions). Still to do: try
-  it on a real phone after the deployment.
+  [Device Label OCR](docs/device-label-ocr.md#reviewing-the-suggestions). Live since
+  2026-12-30. Still to do: try it on a real phone.
 
 ### From the whole-project review (accepted 2026-12-26)
 
-The numbers are those of the review. All are fixed on this branch and tried through
-the screens on a test copy; release `e614545d1b` still has them until the next
-deployment. Still to do for all of them: try them on a real phone after that
-deployment.
+The numbers are those of the review. All are fixed, tried through the screens on a test
+copy, and live since 2026-12-30. Still to do for all of them: try them on a real phone.
 
 - [x] **1. A check only turns green when it is really saved.** When saving fails
   the check says so, keeps what was entered, and sends it again after signing in
@@ -69,13 +67,26 @@ them fixed and agreed how on 2026-12-30.
 - [x] **Places that showed a code such as `button.save` instead of a text** have a text in
   English and Dutch. `TranslationKeysTest` finds the next one.
 
-Still to do for all of them: look at them on a real phone and a computer after the
-deployment. Not part of this: about 700 other texts that are English for everyone.
+All are live since 2026-12-30. Still to do for all of them: look at them on a real phone
+and a computer. Not part of this: about 700 other texts that are English for everyone.
 
 Two addresses give an error page, on the version before this release too. Nothing on the
 site links to them, so this can wait: `/hardware/{id}/asset-tests`, the old test list, and
 `/help/api-compatibility`, whose text is left out of the production image. The API does
 name that second address in its answers about old calls.
+
+### After the release of 2026-12-30
+
+Release `da88b9d305` runs on production; see
+[the production record](docs/releases/device-label-ocr-production-2026-12-30.md).
+
+- [ ] Try it at work: sign in, scan real labels, answer a check, print one label.
+- [ ] Change the three settings in Admin that are described at the end of the
+  [release runbook](docs/releases/device-label-ocr-production-preparation-2026-12-21.md#release-runbook-deploy-from-px13).
+- [ ] Security as a block of its own (owner, 2026-12-30): scan the images for known
+  weaknesses and update what needs it.
+- [ ] Three of the four label printers in the settings are not shared by the print server,
+  so the application can't reach them. That was so before this release too.
 
 ## Legacy Workflow Evidence - 2026-11-10
 
@@ -144,8 +155,8 @@ name that second address in its answers about old calls.
   from the production catalogue. Replaying the photo selects the exact
   variant and serial without a code-specific rule.
 - [ ] Try real phone photos, rotated and large images, existing devices,
-  ambiguous products, LTE fields and manual fallback. Check service capacity
-  and agree on production configuration before enabling OCR. It defaults off.
+  ambiguous products, LTE fields and manual fallback. The scan is on in production since
+  2026-12-30, with one engine, four processors and 4 GB. The code's default stays off.
 - [x] Decided 2026-12-21 (owner): no manufacturer or model-family
   suggestions. The label scan finds an existing catalogue product, says the
   code is not in the catalogue, or says the photo could not be read. Adding a

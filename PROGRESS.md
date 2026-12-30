@@ -126,6 +126,19 @@
 - Not done: the vulnerability scan of the images that GitHub does (it needs a current
   list of known weaknesses), a real phone, a real label printer, the push and production.
 
+## The Release Runs On Production (2026-12-30)
+
+- On the owner's request pushed `claude/release-candidate`, built the final images from
+  the pushed `da88b9d30` and put them on production. Maintenance took 92 seconds. A checked
+  backup came first, the three migrations changed nothing but the migration list, and every
+  device has the list state the rehearsal predicted.
+- The label scan is on. The live app read real label photos: every sharp serial right, a
+  blurred one offered as a choice with a warning, 3 to 18 seconds per photo.
+- The record, with the way back and what is still to be tried, is
+  `docs/releases/device-label-ocr-production-2026-12-30.md`.
+- Not done, on the owner's decision: the security scan of the images, which becomes a block
+  of its own. No pull request was opened yet.
+
 ## One Line Per Replaced Component In The Workflow List (2026-12-30)
 
 - On the owner's request the lines below a Post-Swap Component Check are short enough for

@@ -2,20 +2,16 @@
 
 ## State and release boundary
 
-**Not released yet.** The agreed
-[check for swapped components](../plans/part-swap-follow-up-check-2026-12-26.md),
-which held this branch up, is built, tested and rehearsed. The finished images were
-rehearsed on a copy of production's own data (2026-12-30, see the
-[fifth rehearsal](#fifth-rehearsal-the-finished-images-2026-12-30)). The owner saw
-its screens on 2026-12-30 and agreed, and settled the two open choices in that plan:
-both stay as built.
+**Released on 2026-12-30** as `da88b9d305`; see the
+[production record](device-label-ocr-production-2026-12-30.md) for the images, the
+backup, the cutover and what is still to be tried. This document is the preparation that
+led to it, and "production" below is the state before the release.
 
-This is a preparation checkpoint, not a deployment record. No production
-image, database, permission, service, printer or user data was changed while
-producing it. Production remains on application commit `e614545d1b`
-(deployed 2026-12-10).
+The owner saw the screens of the
+[check for swapped components](../plans/part-swap-follow-up-check-2026-12-26.md) on
+2026-12-30 and agreed, and settled the two open choices in that plan: both stay as built.
 
-The candidate branch is `claude/release-candidate`, which contains
+The release branch is `claude/release-candidate`, which contains
 `codex/ocr-serial-search`. The rehearsed commit is `1356ec9c7`; the first rehearsal
 was of `b89087006`. Markdown files are part of the application image, so a later
 commit that only changes documentation still changes the app and web digests:
