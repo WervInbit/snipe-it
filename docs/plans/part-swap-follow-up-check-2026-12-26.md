@@ -3,8 +3,9 @@
 Date: 2026-12-26
 
 Status: agreed with the owner on 2026-12-26 and built on 2026-12-28 and 29, not
-released. The owner still has to see the screens and confirm the
-[choices made while building](#choices-made-while-building). How it works now is in
+released. The owner still has to see the screens. The two
+[choices made while building](#choices-made-while-building) that needed an answer were
+settled on 2026-12-30. How it works now is in
 [Which Finished Checks Still Count](../workflow-migration-upgrade.md#which-finished-checks-still-count).
 
 ## The Rule
@@ -70,18 +71,17 @@ after its check passed.
 
 ## Choices Made While Building
 
-The table above does not settle these. They follow its rule; the owner has not
-confirmed them yet.
+The table above does not settle these. They follow its rule.
 
-Two need an answer:
+The owner answered two on 2026-12-30. Both stay as built:
 
 - An optional step that is added to a workflow: lists that are finished do not get
-  it, the same as a required step.
+  it, the same as a required step. This may still change after the owner has tested it.
 - A component that was placed before its workflow started keeps the condition
   "Unknown" after its check passes there, as in production. Only a component from a
   swap becomes "Good".
 
-The others:
+The others, not confirmed one by one:
 
 - A workflow is done from the first time all its required steps passed. Correcting
   one answer later opens only that step.
