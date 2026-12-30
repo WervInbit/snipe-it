@@ -35,7 +35,7 @@ deployment.
   new step "Post-Swap Component Check" stands after the last finished workflow and
   holds only the steps of what was swapped. Built on 2026-12-29 as agreed in
   [the plan](docs/plans/part-swap-follow-up-check-2026-12-26.md), which also lists the
-  choices made while building. The owner still has to see the screens.
+  choices made while building. The owner saw the screens on 2026-12-30 and agreed.
 - [x] **3. Editing a step leaves finished checks alone.** Changing text or order
   cancels nothing, a new required step only asks for that step, the device list
   refreshes itself every minute, and checks finished before the update still

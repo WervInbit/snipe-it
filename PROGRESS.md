@@ -123,6 +123,7 @@
 - Played through with three swaps at once and three times two swaps, with and without
   finishing the check in between. The outcome is in
   `docs/plans/part-swap-follow-up-check-2026-12-26.md`.
+- The owner saw the screens of the check and agreed with it for the release.
 
 ## Two Choices About Swapped Components Settled (2026-12-30)
 

@@ -6,9 +6,9 @@
 [check for swapped components](../plans/part-swap-follow-up-check-2026-12-26.md),
 which held this branch up, is built, tested and rehearsed, also on a copy of
 production's own data (2026-12-30, see the
-[fourth rehearsal](#fourth-rehearsal-productions-own-data-2026-12-30)). Before the
-release the owner still has to see its screens. The two open choices in that plan were
-settled on 2026-12-30: both stay as built.
+[fourth rehearsal](#fourth-rehearsal-productions-own-data-2026-12-30)). The owner saw
+its screens on 2026-12-30 and agreed, and settled the two open choices in that plan:
+both stay as built.
 
 This is a preparation checkpoint, not a deployment record. No production
 image, database, permission, service, printer or user data was changed while

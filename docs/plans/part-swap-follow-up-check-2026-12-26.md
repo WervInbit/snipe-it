@@ -3,9 +3,9 @@
 Date: 2026-12-26
 
 Status: agreed with the owner on 2026-12-26 and built on 2026-12-28 and 29, not
-released. The owner still has to see the screens. The two
+released. The owner saw the screens on 2026-12-30 and agreed. The two
 [choices made while building](#choices-made-while-building) that needed an answer were
-settled on 2026-12-30. How it works now is in
+settled that day too. How it works now is in
 [Which Finished Checks Still Count](../workflow-migration-upgrade.md#which-finished-checks-still-count).
 
 ## The Rule
