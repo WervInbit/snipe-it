@@ -1,5 +1,30 @@
 # Session Progress (2026-12-12)
 
+## The Tray Reminder Flags A Component Once (2026-12-30)
+
+- `components:age-tray` now sets a component that lies in a tray for a day to "Unknown"
+  once per stay, with one history line. It leaves poor and broken components alone, and
+  every condition that someone set or checked during that stay.
+- The old repeated lines stay in the database. The pages of a component and of its
+  device show the first line of each stay with how often it was repeated, and the API
+  leaves the repeats out. No migration and no setting. Lines by the system say so
+  instead of `general.system`.
+- Measured on the copy of production's data: the page of the heaviest device went from
+  52 MB to 1.5 MB, the pages of its two components from 17 MB to 0.1 MB, and three runs
+  of the reminder added 0 lines instead of 6.
+- On production the two components that caused it were moved from the tray to storage,
+  at the owner's request: two rows and two history lines, nothing else. The reminder has
+  written nothing since.
+- Tests, run on the work laptop with production's PHP version: all 2,573 pass on SQLite.
+  On MariaDB all passed just before the last text changes, and the 211 tests around
+  components and device pages passed again after them.
+- Tried the "closer second look" of the Fix List on worse versions of the real label
+  photos: it does not help. The numbers are in `TODO.md`, and so are seven smaller bugs
+  that wait for the owner's yes.
+- Measured what does help the label scan, and proposed it to the owner: read the code on
+  the label next to the text, and let the least certain character decide about the
+  warning. Nothing of that is built.
+
 ## Upgrade Rehearsed On Production's Own Data (2026-12-30)
 
 - Copied the production database, read-only, without passwords, sign-in tokens, names,
