@@ -856,7 +856,7 @@
                                 <td>{{ \App\Models\ComponentInstance::statusLabel($event->from_status) ?? trans('general.none') }}</td>
                                 <td>{{ \App\Models\ComponentInstance::statusLabel($event->to_status) ?? trans('general.none') }}</td>
                                 <td>{{ $event->performedBy?->present()->fullName() ?? trans('general.system') }}</td>
-                                <td>{{ $event->note ?: trans('general.none') }}</td>
+                                <td>{{ collect([$event->note, $event->repeatNote('Y-m-d H:i')])->filter()->implode(' ') ?: trans('general.none') }}</td>
                             </tr>
                         @endforeach
                         </tbody>
@@ -897,6 +897,7 @@
                                         $event->relatedWorkOrderTask ? 'Task: '.$event->relatedWorkOrderTask->title : null,
                                         $event->isAutoAgedVerificationEscalation() ? 'Triggered automatically by tray aging.' : null,
                                         $event->note,
+                                        $event->repeatNote('Y-m-d H:i'),
                                     ])->filter()->values();
                                 @endphp
                                 @if($details->isEmpty())

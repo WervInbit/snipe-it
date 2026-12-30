@@ -845,6 +845,8 @@ return [
     'unknown' => 'Unknown',
     'aging' => 'Aging',
     'fresh' => 'Fresh',
+    'system' => 'System',
+    'tray_reminder_repeated' => 'Repeated :times more times, last on :date.',
     'component_moved_to_tray' => 'Component moved to tray.',
     'component_installed' => 'Component installed.',
     'component_moved_to_stock' => 'Component moved to stock.',

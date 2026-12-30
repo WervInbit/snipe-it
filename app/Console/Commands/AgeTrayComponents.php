@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ComponentEvent;
 use App\Models\ComponentInstance;
 use App\Services\ComponentLifecycleService;
 use Carbon\Carbon;
@@ -26,11 +27,18 @@ class AgeTrayComponents extends Command
             ->where('transfer_started_at', '<=', $now->copy()->subHours($reminderThreshold))
             ->count();
 
+        // Once per stay in a tray. A part that was flagged or judged since it came in keeps that condition,
+        // and one known to be poor or broken does not become "unknown" by lying in a tray.
         $toEscalate = ComponentInstance::query()
             ->inTray()
             ->whereNotNull('transfer_started_at')
             ->where('transfer_started_at', '<=', $now->copy()->subHours($verificationThreshold))
-            ->get();
+            ->whereDoesntHave('events', fn ($query) => $query
+                ->whereIn('event_type', ComponentEvent::CONDITION_EVENT_TYPES)
+                ->whereColumn('component_events.created_at', '>=', 'component_instances.transfer_started_at'))
+            ->get()
+            ->reject(fn (ComponentInstance $instance): bool => $instance->effectiveConditionStatus()
+                === ComponentInstance::CONDITION_STATUS_DAMAGED);
 
         foreach ($toEscalate as $instance) {
             $lifecycle->flagNeedsVerification($instance, [

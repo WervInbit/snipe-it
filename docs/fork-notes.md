@@ -13,11 +13,23 @@ Nothing changes in how pages or workflows behave.
   patches and their audit exceptions are gone. The patch mechanism itself stays.
 - New major versions come along: the backup package 9, the SAML library 4 and, for
   development only, PHPUnit 11 and Larastan 3. User provisioning (SCIM) uses the
-  Laravel 12 branch of the same package, with the same code.
+  Laravel 12 branch of the same package, which also has one small fix.
 - Encrypted custom fields for numbers and yes/no pass an extra argument that Laravel now
   requires. All encrypted field rules have a test.
 - Backups stay unencrypted, as before. `config/backup.php` now says so with an empty
   password, because the new package no longer accepts an empty encryption setting.
+
+The tray reminder flags a component once. Not deployed yet.
+
+- A component that lies in a tray for a day becomes "Unknown" once, with one line in its
+  history. The reminder used to do this again every 15 minutes, so the pages of the
+  component and of its device kept growing.
+- Poor and Broken stay, and so does a condition that someone set while the component was
+  in the tray. The reminder used to overwrite both.
+- The repeated lines of before stay in the database and show as one line that says how
+  often it was repeated. No migration and no setting.
+- Lines that the system wrote say "System" instead of `general.system`.
+- "My tray" and its labels are the same as before.
 
 ### 2026-12-29
 

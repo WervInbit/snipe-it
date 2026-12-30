@@ -13,7 +13,6 @@ use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\Company;
 use App\Models\ComponentDefinition;
-use App\Models\ComponentEvent;
 use App\Models\ComponentInstance;
 use App\Models\ComponentStorageLocation;
 use App\Models\ModelNumber;
@@ -27,6 +26,7 @@ use App\Services\LegacyWorkflowAttestationService;
 use App\Services\Assets\LegacyAssetAssignmentCleanupService;
 use App\Services\Assets\AssetStatusTransitionGuardService;
 use App\Services\Components\AttachedComponentIssueService;
+use App\Services\Components\ComponentHistoryService;
 use App\Services\ModelAttributes\EffectiveAttributeResolver;
 use App\Services\ModelAttributes\ModelAttributeManager;
 use Carbon\Carbon;
@@ -486,31 +486,7 @@ class AssetsController extends Controller
                 }
             }
 
-            $componentHistory = ComponentEvent::query()
-                ->with([
-                    'componentInstance' => fn ($query) => $query
-                        ->withTrashed()
-                        ->with([
-                            'componentDefinition.category',
-                            'componentDefinition.manufacturer',
-                            'storageLocation.siteLocation',
-                        ]),
-                    'performedBy',
-                    'fromAsset.model',
-                    'toAsset.model',
-                    'fromStorageLocation',
-                    'toStorageLocation',
-                ])
-                ->whereIn('component_instance_id', function ($query) use ($asset): void {
-                    $query->select('component_instance_id')
-                        ->from('component_events')
-                        ->where(function ($inner) use ($asset): void {
-                            $inner->where('from_asset_id', $asset->id)
-                                ->orWhere('to_asset_id', $asset->id);
-                        });
-                })
-                ->orderByDesc('created_at')
-                ->get();
+            $componentHistory = app(ComponentHistoryService::class)->forAsset($asset);
 
             $asset->load([
                 'tests.audits.user',

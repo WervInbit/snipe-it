@@ -843,6 +843,8 @@ return [
     'unknown' => 'Onbekend',
     'aging' => 'Loopt op',
     'fresh' => 'Nieuw',
+    'system' => 'Systeem',
+    'tray_reminder_repeated' => 'Nog :times keer herhaald, voor het laatst op :date.',
     'component_moved_to_tray' => 'Component naar tray verplaatst.',
     'component_installed' => 'Component geinstalleerd.',
     'component_moved_to_stock' => 'Component naar voorraad verplaatst.',
