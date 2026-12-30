@@ -100,6 +100,10 @@
                 </div>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-default pull-left device-label-ocr-retake">
+                    <i class="fas fa-camera" aria-hidden="true"></i>
+                    {{ trans('device_label_ocr.retake') }}
+                </button>
                 <button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('general.cancel') }}</button>
                 <button type="button" class="btn btn-primary" id="device-label-ocr-apply" disabled>
                     {{ trans('device_label_ocr.apply') }}
@@ -133,8 +137,16 @@
     'productUnknown' => trans('device_label_ocr.product_unknown'),
     'lowConfidence' => trans('device_label_ocr.low_confidence'),
     'similarReading' => trans('device_label_ocr.similar_reading'),
+    'whichCharacter' => trans('device_label_ocr.which_character'),
+    'or' => trans('device_label_ocr.or'),
+    'and' => trans('device_label_ocr.and'),
+    'letter' => trans('device_label_ocr.letter'),
+    'digit' => trans('device_label_ocr.digit'),
     'serialLength' => trans('device_label_ocr.serial_length'),
+    'retake' => trans('device_label_ocr.retake'),
     'source' => trans('device_label_ocr.source'),
+    'fromCode' => trans('device_label_ocr.from_code'),
+    'secondReading' => trans('device_label_ocr.second_reading'),
     'confidence' => trans('device_label_ocr.confidence'),
     'noLines' => trans('device_label_ocr.no_lines'),
     'copied' => trans('device_label_ocr.copied'),
@@ -156,12 +168,15 @@
         .device-label-ocr-loading { padding: 32px 0; }
         #device-label-ocr-text summary { display: list-item; font-weight: bold; cursor: pointer; padding: 10px 0; }
         #device-label-ocr-share-status { margin-top: 6px; }
-        .device-label-ocr-candidate { display: block; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-weight: normal; }
+        .device-label-ocr-candidate { display: block; position: relative; padding: 8px 8px 8px 40px; border: 1px solid #ddd; border-radius: 4px; font-weight: normal; }
         .device-label-ocr-candidate + .device-label-ocr-candidate { margin-top: 6px; }
-        .device-label-ocr-candidate input { margin-right: 8px; }
+        .device-label-ocr-candidate + .btn { margin: 6px 0; }
+        .device-label-ocr-candidate input { position: absolute; top: 7px; left: 8px; margin: 0; }
         .device-label-ocr-candidate .label { display: inline-block; white-space: normal; text-align: left; line-height: 1.4; }
-        .device-label-ocr-source { display: block; margin: 4px 0 0 24px; overflow-wrap: anywhere; }
+        .device-label-ocr-source { display: block; margin-top: 4px; overflow-wrap: anywhere; }
         .device-label-ocr-doubt { margin: 6px 0; padding: 6px 10px; }
+        .device-label-ocr-cut-out { width: 100%; max-height: 110px; object-fit: contain; border: 1px solid #ddd; border-radius: 4px; background: #fff; }
+        .device-label-ocr-differs { padding: 0 1px; background: #f39c12; color: #000; font-weight: bold; }
         .device-label-ocr-section { margin-bottom: 20px; }
         .device-label-ocr-section h5 { font-weight: 700; }
         #device-label-ocr-reopen { margin-left: 6px; }
@@ -179,6 +194,8 @@
         .device-label-ocr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
         @media (max-width: 767px) {
             #device-label-ocr-modal .modal-dialog { margin: 8px; }
+            #device-label-ocr-modal .modal-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+            #device-label-ocr-modal .modal-footer .btn { flex: 1 1 auto; margin: 0; }
             #device-label-ocr-reopen { margin: 6px 0 0; }
             .device-label-ocr-line, .device-label-ocr-actions .btn { padding: 8px 12px; }
         }

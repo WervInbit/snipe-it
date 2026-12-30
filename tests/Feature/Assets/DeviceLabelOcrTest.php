@@ -51,7 +51,139 @@ class DeviceLabelOcrTest extends TestCase
             ->assertOk()
             ->assertSee(trans('device_label_ocr.low_confidence'), false)
             ->assertSee(trans('device_label_ocr.similar_reading'), false)
+            ->assertSee(trans('device_label_ocr.which_character'), false)
             ->assertSee('serialLength', false);
+    }
+
+    public function test_review_offers_a_new_photo(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('hardware.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['device-label-ocr-retake">', trans('device_label_ocr.retake'), 'id="device-label-ocr-apply"'], false);
+    }
+
+    public function test_hps_square_code_gives_the_serial_and_the_product(): void
+    {
+        $number = ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);
+        // One character off, and in the catalogue as well.
+        ModelNumber::factory()->create(['code' => 'DEMO8EA#ABH']);
+        $this->fakeOcr([
+            ['text' => 'S/N: SCD1234567', 'confidence' => 0.99, 'box' => []],
+            ['text' => 'ProdID: DEMO8EA#ABH', 'confidence' => 0.99, 'box' => []],
+        ], [['format' => 'DataMatrix', 'text' => '5CD1234567,DEMO9EA#ABH,HP ProBook 450 G8,1y1y0y']]);
+
+        $response = $this->scan()->assertOk()
+            ->assertJsonCount(1, 'serial_candidates')
+            ->assertJsonPath('serial_candidates.0.value', '5CD1234567')
+            ->assertJsonPath('serial_candidates.0.from_code', true)
+            ->assertJsonMissingPath('serial_candidates.0.uncertain')
+            ->assertJsonCount(1, 'product_candidates')
+            ->assertJsonPath('product_candidates.0.value', 'DEMO9EA#ABH')
+            ->assertJsonPath('product_candidates.0.from_code', true)
+            ->assertJsonPath('product_candidates.0.matches.0.model_number_id', $number->id)
+            // The text that was read stays visible.
+            ->assertJsonPath('lines.0.text', 'S/N: SCD1234567');
+        $this->assertArrayNotHasKey('characters', $response->json('lines.0'));
+    }
+
+    public function test_hps_square_code_says_when_the_product_is_not_in_the_catalogue(): void
+    {
+        ModelNumber::factory()->create(['code' => 'DEMO8EA#ABH']);
+        $this->fakeOcr(
+            [['text' => 'ProdID: DEMO8EA#ABH', 'confidence' => 0.99, 'box' => []]],
+            [['format' => 'DataMatrix', 'text' => '5CD1234567,DEMO9EA#ABH,HP ProBook 450 G8,1y1y0y']]
+        );
+
+        $this->scan()->assertOk()
+            ->assertJsonCount(1, 'product_candidates')
+            ->assertJsonPath('product_candidates.0.value', 'DEMO9EA#ABH')
+            ->assertJsonPath('product_candidates.0.matches', []);
+    }
+
+    public function test_stripes_correct_a_serial_that_looked_certain(): void
+    {
+        $this->fakeOcr(
+            [['text' => 'SN: K7N0CX06123456', 'confidence' => 0.99, 'box' => []]],
+            [['format' => 'Code128', 'text' => '0A1B2C3D4E5F'], ['format' => 'Code39', 'text' => 'K7N0CX05123456']]
+        );
+
+        $this->scan()->assertOk()
+            ->assertJsonCount(1, 'serial_candidates')
+            ->assertJsonPath('serial_candidates.0.value', 'K7N0CX05123456')
+            ->assertJsonPath('serial_candidates.0.from_code', true)
+            ->assertJsonMissingPath('serial_candidates.0.uncertain');
+    }
+
+    public function test_a_serial_from_a_code_is_not_flagged_for_its_length(): void
+    {
+        $model = AssetModel::factory()->withoutModelNumber()->create();
+        ModelNumber::factory()->create(['model_id' => $model->id, 'code' => 'DEMO9EA#ABH']);
+        foreach (['DEMO000001', 'DEMO000002', 'DEMO000003', 'DEMO000004', 'DEMO000005'] as $serial) {
+            Asset::factory()->create(['model_id' => $model->id, 'serial' => $serial]);
+        }
+        $this->fakeOcr([], [['format' => 'DataMatrix', 'text' => 'DEMO0000061,DEMO9EA#ABH,HP ProBook 450 G8,1y1y0y']]);
+
+        $this->scan()->assertOk()
+            ->assertJsonPath('product_candidates.0.matches.0.model_id', $model->id)
+            ->assertJsonPath('serial_candidates.0.value', 'DEMO0000061')
+            ->assertJsonMissingPath('serial_candidates.0.expected_length');
+    }
+
+    public function test_a_doubtful_character_in_a_serial_gives_a_choice(): void
+    {
+        $existing = Asset::factory()->create(['serial' => 'DEMO1235']);
+        // The average of the line looks certain.
+        $this->fakeOcr([$this->line('SN: DEMO1236', 0.98, [11 => [0.76, '5', 0.23]])]);
+
+        $response = $this->scan()->assertOk()
+            ->assertJsonCount(2, 'serial_candidates')
+            ->assertJsonPath('serial_candidates.0.value', 'DEMO1236')
+            ->assertJsonPath('serial_candidates.0.confidence', 0.76)
+            ->assertJsonMissingPath('serial_candidates.0.second_reading')
+            ->assertJsonMissingPath('serial_candidates.0.existing_url')
+            ->assertJsonPath('serial_candidates.1.value', 'DEMO1235')
+            ->assertJsonPath('serial_candidates.1.confidence', 0.23)
+            ->assertJsonPath('serial_candidates.1.second_reading', true)
+            ->assertJsonPath('serial_candidates.1.existing_url', route('hardware.show', $existing));
+        $this->assertSame(['similar_reading', 'similar_reading'], array_column($response->json('serial_candidates'), 'uncertain'));
+        $this->assertArrayNotHasKey('characters', $response->json('serial_candidates.0'));
+    }
+
+    public function test_a_doubtful_character_in_a_product_code_only_gives_a_choice_the_catalogue_has(): void
+    {
+        ModelNumber::factory()->create(['code' => 'DEMO8EA#ABH']);
+        $line = $this->line('ProdID: DEMO8EA#ABH', 0.98, [12 => [0.76, '9', 0.23]]);
+        $this->fakeOcr([$line]);
+
+        $this->scan()->assertOk()
+            ->assertJsonCount(1, 'product_candidates')
+            ->assertJsonPath('product_candidates.0.value', 'DEMO8EA#ABH')
+            ->assertJsonPath('product_candidates.0.uncertain', 'low_confidence');
+
+        $other = ModelNumber::factory()->create(['code' => 'DEMO9EA#ABH']);
+
+        $this->scan()->assertOk()
+            ->assertJsonCount(2, 'product_candidates')
+            ->assertJsonPath('product_candidates.0.uncertain', 'similar_reading')
+            ->assertJsonPath('product_candidates.1.value', 'DEMO9EA#ABH')
+            ->assertJsonPath('product_candidates.1.second_reading', true)
+            ->assertJsonPath('product_candidates.1.uncertain', 'similar_reading')
+            ->assertJsonPath('product_candidates.1.matches.0.model_number_id', $other->id);
+    }
+
+    public function test_unusable_codes_and_characters_are_ignored(): void
+    {
+        $this->fakeOcr([
+            ['text' => 'S/N: DEMO1234XY', 'confidence' => 0.98, 'box' => [], 'characters' => [[0.1, '5', 0.9]]],
+            ['text' => 'S/N: OTHER12345', 'confidence' => 0.98, 'box' => [], 'characters' => array_fill(0, 15, 'x')],
+        ], ['text', ['format' => 'Code128'], ['text' => 'DEMO1234XZ'], ['format' => 'Code128', 'text' => ['DEMO1234XZ']]]);
+
+        $response = $this->scan()->assertOk();
+
+        $this->assertSame(['DEMO1234XY', 'OTHER12345'], array_column($response->json('serial_candidates'), 'value'));
+        $this->assertSame([0.98, 0.98], array_column($response->json('serial_candidates'), 'confidence'));
+        $response->assertJsonMissingPath('serial_candidates.0.uncertain')->assertJsonMissingPath('serial_candidates.0.from_code');
     }
 
     public function test_endpoint_requires_asset_create_permission(): void
@@ -465,13 +597,23 @@ class DeviceLabelOcrTest extends TestCase
             ]);
     }
 
-    private function fakeOcr(array $lines): void
+    private function fakeOcr(array $lines, ?array $codes = null): void
     {
         Http::fake([
             'http://device-label-ocr.test/v1/ocr' => Http::response([
                 'lines' => $lines,
                 'duration_ms' => 731,
+                ...($codes === null ? [] : ['codes' => $codes]),
             ]),
         ]);
+    }
+
+    /** A line of text in which the characters named, by position, are doubtful. */
+    private function line(string $text, float $confidence, array $doubtful): array
+    {
+        return ['text' => $text, 'confidence' => $confidence, 'box' => [], 'characters' => array_replace(
+            array_fill(0, mb_strlen($text), [0.999, 'X', 0.0001]),
+            $doubtful
+        )];
     }
 }

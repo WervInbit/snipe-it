@@ -56,7 +56,7 @@ class DeviceLabelCandidateExtractor
     private const MAX_SLANT_DEGREES = 30;
 
     /**
-     * @param  array<int, array{text: string, confidence: float, box?: array}>  $lines
+     * @param  array<int, array{text: string, confidence: float, box?: array, characters?: array|null}>  $lines
      * @return array{
      *   serial_candidates: array<int, array>,
      *   product_label_candidates: array<int, array>,
@@ -92,21 +92,20 @@ class DeviceLabelCandidateExtractor
                 }
 
                 $source = $lines[$sourceIndex];
-                $confidence = min($line['confidence'], $source['confidence']);
                 if (isset($field['imei']) && $field['imei'][1] >= 0) {
                     foreach ($this->digits($tail, 15) as $digits) {
-                        $candidate = $this->candidate($digits, $confidence, $sourceIndex, $source['text']);
+                        $candidate = $this->candidate($digits, $sourceIndex, $source, $line['confidence']);
                         $candidate['valid'] = $this->passesLuhn($digits);
                         $this->addUnique($imeis, $candidate);
                     }
                 } elseif (isset($field['eid']) && $field['eid'][1] >= 0) {
                     foreach ($this->digits($tail, 32) as $digits) {
-                        $candidate = $this->candidate($digits, $confidence, $sourceIndex, $source['text']);
+                        $candidate = $this->candidate($digits, $sourceIndex, $source, $line['confidence']);
                         $candidate['valid'] = true;
                         $this->addUnique($eids, $candidate);
                     }
                 } elseif (preg_match(self::TOKEN, $tail, $token)) {
-                    $candidate = $this->candidate($token[1], $confidence, $sourceIndex, $source['text']);
+                    $candidate = $this->candidate($token[1], $sourceIndex, $source, $line['confidence']);
                     if (isset($field['serial']) && $field['serial'][1] >= 0) {
                         if ($sourceIndex !== $index) {
                             $candidate['separate_line'] = true;
@@ -152,7 +151,7 @@ class DeviceLabelCandidateExtractor
             ) {
                 continue;
             }
-            $candidate = $this->candidate($text, $line['confidence'], $index, $line['text']);
+            $candidate = $this->candidate($text, $index, $line);
             $candidate['unlabelled'] = true;
             $this->addUnique($serials, $candidate);
         }
@@ -170,7 +169,7 @@ class DeviceLabelCandidateExtractor
                 continue;
             }
             foreach ($matches[1] as $value) {
-                $this->addUnique($products, $this->candidate($value, $line['confidence'], $index, $line['text']));
+                $this->addUnique($products, $this->candidate($value, $index, $line));
             }
         }
     }
@@ -259,14 +258,21 @@ class DeviceLabelCandidateExtractor
         }
     }
 
-    private function candidate(string $value, float $confidence, int $lineIndex, string $source): array
+    /** A value read from a line; `$heading` is the score of the line that announced it. */
+    private function candidate(string $value, int $lineIndex, array $line, float $heading = 1.0): array
     {
-        return [
+        $reading = DeviceLabelReading::of($value, $line);
+        $candidate = [
             'value' => $value,
-            'confidence' => round($confidence, 4),
+            'confidence' => $reading['confidence'],
             'line_index' => $lineIndex,
-            'source' => $source,
+            'source' => $line['text'],
         ];
+        if ($reading['characters'] === null) {
+            return [...$candidate, 'confidence' => round(min($reading['confidence'], $heading), 4)];
+        }
+
+        return [...$candidate, 'characters' => $reading['characters']];
     }
 
     private function addUnique(array &$candidates, array $candidate): void

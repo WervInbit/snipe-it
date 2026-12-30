@@ -67,7 +67,8 @@ class DeviceLabelSerialLengthCheck
         }
 
         foreach ($serials as $index => $serial) {
-            if (mb_strlen(IdentifierDuplicateService::normalize($serial['value'])) !== $usualLength) {
+            // A code on the label is read whole or not at all.
+            if (empty($serial['from_code']) && mb_strlen(IdentifierDuplicateService::normalize($serial['value'])) !== $usualLength) {
                 $serials[$index]['expected_length'] = $usualLength;
             }
         }

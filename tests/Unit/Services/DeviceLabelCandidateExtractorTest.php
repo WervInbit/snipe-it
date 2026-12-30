@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services;
 
 use App\Services\Ocr\DeviceLabelCandidateExtractor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DeviceLabelCandidateExtractorTest extends TestCase
@@ -113,9 +114,7 @@ class DeviceLabelCandidateExtractorTest extends TestCase
         $this->assertSame('TEST7654XYZ', $result['serial_candidates'][0]['value']);
     }
 
-    /**
-     * @dataProvider serialWordings
-     */
+    #[DataProvider('serialWordings')]
     public function test_recognises_common_serial_wordings(string $line): void
     {
         $result = (new DeviceLabelCandidateExtractor())->extract([
@@ -153,9 +152,7 @@ class DeviceLabelCandidateExtractorTest extends TestCase
         $this->assertSame([], $result['serial_candidates']);
     }
 
-    /**
-     * @dataProvider productIdWordings
-     */
+    #[DataProvider('productIdWordings')]
     public function test_recognises_short_product_id_wordings(string $line): void
     {
         $result = (new DeviceLabelCandidateExtractor())->extract([['text' => $line, 'confidence' => 0.9]]);
@@ -297,5 +294,23 @@ class DeviceLabelCandidateExtractorTest extends TestCase
         ]);
         $this->assertSame(['9XY123A45B'], array_column($result['serial_candidates'], 'value'));
         $this->assertTrue($result['serial_candidates'][0]['unlabelled']);
+    }
+
+    public function test_a_serial_has_the_certainty_of_its_own_characters(): void
+    {
+        $line = fn (string $text, array $doubtful): array => ['text' => $text, 'confidence' => 0.97, 'characters' => array_replace(
+            array_fill(0, mb_strlen($text), [0.999, 'X', 0.0001]),
+            $doubtful
+        )];
+        $serial = fn (array ...$lines): array => (new DeviceLabelCandidateExtractor())->extract($lines)['serial_candidates'][0];
+
+        // A doubtful character in the wording says nothing about the serial.
+        $this->assertSame(0.999, $serial($line('S/N: DEMO1236', [1 => [0.4, 'I', 0.3]]))['confidence']);
+        $this->assertSame(0.7, $serial($line('S/N: DEMO1236', [12 => [0.7, '5', 0.28]]))['confidence']);
+        // Not even when it stands on a line of its own.
+        $found = $serial($line('Serial number', [0 => [0.4, '5', 0.3]]), $line('DEMO1236', [7 => [0.7, '5', 0.28]]));
+        $this->assertSame(0.7, $found['confidence']);
+        $this->assertSame([0.7, '5', 0.28], $found['characters'][7]);
+        $this->assertTrue($found['separate_line']);
     }
 }
