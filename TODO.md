@@ -72,6 +72,11 @@ them fixed and agreed how on 2026-12-30.
 Still to do for all of them: look at them on a real phone and a computer after the
 deployment. Not part of this: about 700 other texts that are English for everyone.
 
+Two addresses give an error page, on the version before this release too. Nothing on the
+site links to them, so this can wait: `/hardware/{id}/asset-tests`, the old test list, and
+`/help/api-compatibility`, whose text is left out of the production image. The API does
+name that second address in its answers about old calls.
+
 ## Legacy Workflow Evidence - 2026-11-10
 
 - [x] Implement audited, item-level pre-Snipe-IT workflow attestations for the

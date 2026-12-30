@@ -223,9 +223,10 @@ scheduled refresh: run the same command once after going back.
 The previous release does not store which steps a list was finished with. When it was
 used on the migrated database and this version comes back, run the second migration's
 `up()` once more before anyone opens a device, and then the refresh. It adds what was
-finished in the meantime and changes nothing else:
+finished in the meantime and changes nothing else. With the production image, where
+`tinker` needs a folder in memory for its settings:
 
 ```bash
-php artisan tinker --execute='(require database_path("migrations/2026_12_28_120000_add_post_swap_component_checks.php"))->up();'
-php artisan workflow:refresh-readiness-cache
+"${production_compose[@]}" run --rm -e XDG_CONFIG_HOME=/tmp app php artisan tinker --execute='(require database_path("migrations/2026_12_28_120000_add_post_swap_component_checks.php"))->up();'
+"${production_compose[@]}" run --rm app php artisan workflow:refresh-readiness-cache
 ```

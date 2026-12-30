@@ -111,6 +111,21 @@
 - Not done: building the scan image with the new package zxing-cpp 3.2.3, a real phone,
   and production. No migration. Nothing was changed on production.
 
+## Finished Images Rehearsed On Production's Data (2026-12-30)
+
+- Full rounds on `3a05790ca`: 2,625 tests on SQLite and 2,625 on MariaDB 11.4.7, all
+  passed (two MariaDB-only tests are skipped on SQLite). After it only documents changed.
+- Built the app and web images from a clean export of `1356ec9c7`, and the scan image from
+  the same service code. Started all three with production's Compose files on a copy of
+  production's data: upgrade, all pages for four roles, real label photos, a swap with its
+  check, uploads, a backup, back to the running version and forward again. All as
+  expected; the numbers are in the fifth rehearsal of
+  `docs/releases/device-label-ocr-production-preparation-2026-12-21.md`.
+- The three browser tests pass with the scripts and styles from that image.
+- Corrected two documented `tinker` commands that failed in the production image.
+- Not done: the vulnerability scan of the images that GitHub does (it needs a current
+  list of known weaknesses), a real phone, a real label printer, the push and production.
+
 ## One Line Per Replaced Component In The Workflow List (2026-12-30)
 
 - On the owner's request the lines below a Post-Swap Component Check are short enough for

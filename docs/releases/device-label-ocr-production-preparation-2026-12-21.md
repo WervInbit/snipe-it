@@ -4,9 +4,9 @@
 
 **Not released yet.** The agreed
 [check for swapped components](../plans/part-swap-follow-up-check-2026-12-26.md),
-which held this branch up, is built, tested and rehearsed, also on a copy of
-production's own data (2026-12-30, see the
-[fourth rehearsal](#fourth-rehearsal-productions-own-data-2026-12-30)). The owner saw
+which held this branch up, is built, tested and rehearsed. The finished images were
+rehearsed on a copy of production's own data (2026-12-30, see the
+[fifth rehearsal](#fifth-rehearsal-the-finished-images-2026-12-30)). The owner saw
 its screens on 2026-12-30 and agreed, and settled the two open choices in that plan:
 both stay as built.
 
@@ -15,13 +15,14 @@ image, database, permission, service, printer or user data was changed while
 producing it. Production remains on application commit `e614545d1b`
 (deployed 2026-12-10).
 
-The candidate branch is `codex/ocr-serial-search`. The rehearsed code commit is
-`b89087006`. Markdown files are part of the application image, so a later
+The candidate branch is `claude/release-candidate`, which contains
+`codex/ocr-serial-search`. The rehearsed commit is `1356ec9c7`; the first rehearsal
+was of `b89087006`. Markdown files are part of the application image, so a later
 commit that only changes documentation still changes the app and web digests:
 build the release from the final pushed commit and repeat the image checks
 below for it. Never build production from a worktree.
 
-Three sets of code changes followed the rehearsal:
+Three sets of code changes followed the first rehearsal:
 
 - The OCR service now merges three detection passes and levels tilted photos,
   and the extractor reads more serial and product forms. Since 2026-12-30 it also
@@ -294,6 +295,48 @@ components with more than 11,500 of those lines each:
 | Lines the reminder adds in three runs | 6 | 0 |
 | A component marked as defective, after the reminder | "Unknown" | Still "Broken" |
 
+## Fifth rehearsal: the finished images (2026-12-30)
+
+All three images of this release, started with production's Compose files (managed
+dependencies, edge and OCR) and settings, on a copy of production's data. The running
+version came from its own images of 2026-12-10. On the work laptop, with every volume in
+memory.
+
+| Image | Commit | Local image ID |
+| --- | --- | --- |
+| app | `1356ec9c7` | `sha256:3d48f1788b93…` |
+| web | `1356ec9c7` | `sha256:909fb0720da0…` |
+| device-label-ocr | `7ed0eeb83`, same service code | `sha256:b7b62c11a646…` |
+
+1. `validate-config.sh` accepts the settings with `--managed-dependencies --edge --ocr`.
+   App and web pass `scripts/ci/verify-production-image.sh`.
+2. Maintenance: pages answer 503, `/health` answers 200. Dump and fingerprint made, 95
+   tables. Exactly the three migrations named above are pending.
+3. `migrate --force`: 6, 13 and 26 ms. Only `migrations` differs.
+4. The rebuild takes 14 seconds; the running version needs 39 on the same computer. Every
+   device is as ready as before, except the one that is ready again.
+5. From starting the new app to all nine services healthy and out of maintenance: 35
+   seconds.
+6. 515 pages opened as refurbisher, senior refurbisher, supervisor and admin: no errors.
+   124 other admin pages answer the same as on the running version.
+7. Nine real label photos through the app, sent by two people at the same time: all
+   eight serials right, and nothing for the photo that shows none. A photo takes 11 to
+   17 seconds with the limit of four processors, and up to 51 with the wait for the other
+   person. The service used 2.4 GB. Of four worse versions two were right, and the two
+   wrong ones had the warning.
+8. A battery was swapped: its check appeared, and the laptop went on after it. A photo
+   with a check and an image of a device were stored and shown. `snipeit:backup`
+   completed. The refresh ran every minute, in about a second.
+9. Back to `e614545d1b` on the upgraded database: healthy in 23 seconds, every device as
+   before the upgrade, 79 pages without an error. Forward again: nothing to migrate, and
+   every device as before going back.
+
+Corrected because of it: the `tinker` commands in this document and in the workflow
+guide failed in the production image, which can't write its own settings file. They now
+carry `-e XDG_CONFIG_HOME=/tmp`.
+
+The three browser tests also pass with the scripts and styles from this app image.
+
 ## Changes made during preparation
 
 - The OCR image pins its complete package set. The model converter used to
@@ -366,7 +409,7 @@ Before the maintenance window:
    `DEVICE_LABEL_OCR_ENABLED=true`, and select the new digests. Take the settings from
    the current `docker/production.env.example`: one engine
    (`DEVICE_LABEL_OCR_CONCURRENCY=1`), a memory limit of 4g and a limit of 0.97 for the
-   warning. All three images changed since the last rehearsal.
+   warning. All three images are new in this release.
 3. Run `validate-config.sh` with the deployment's options plus `--ocr`.
 4. Run `migrate:status` against production with the new image: only the three
    migrations named above may be pending.
@@ -380,10 +423,11 @@ In the window, follow the documented upgrade steps with these choices:
 - steps 6 and 7: recreate `web` with `app`, and the edge, as documented.
 
 To see which devices get an open Post-Swap Component Check, run this once after the
-upgrade. It only reads:
+upgrade. It only reads. The production container can't write a settings file of its own,
+so `tinker` gets a folder in memory for it:
 
 ```bash
-php artisan tinker --execute='$progression = app(\App\Services\WorkflowProgressionService::class); foreach (\App\Models\Asset::query()->orderBy("id")->cursor() as $asset) { if ($check = $progression->overview($asset)["open_check"]) { echo $asset->asset_tag, ": ", $check["title"], PHP_EOL; } }'
+"${production_compose[@]}" exec -T -e XDG_CONFIG_HOME=/tmp app php artisan tinker --execute='$progression = app(\App\Services\WorkflowProgressionService::class); foreach (\App\Models\Asset::query()->orderBy("id")->cursor() as $asset) { if ($check = $progression->overview($asset)["open_check"]) { echo $asset->asset_tag, ": ", $check["title"], PHP_EOL; } }'
 ```
 
 Right after cutover, test OCR on a phone with real labels: product match,
