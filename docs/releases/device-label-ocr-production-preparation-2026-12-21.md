@@ -67,10 +67,12 @@ Read from production without changing anything, and tried on a copy.
   device is ready any more; with this version nothing changes for finished devices.
   "Wireless - 802.11ax" has the same gap for Wifi and Bluetooth, on a variant without
   devices.
-- **Programeerbare toets is asked for nowhere.** The step is linked to a component that
-  no model has yet. Adding that component to a model has to wait for the release as
-  well: on the running version the finished laptops of that model are no longer ready
-  then, with this version they stay finished.
+- **Programeerbare toets is asked for nowhere.** The step is in Standard Diagnostics, but
+  tied to a component that no model has. It is about a key on the keyboard, not about a
+  component, so tie it to the attribute `Programmeerbare toets`: all 20 ProBook 450 G8
+  laptops have that, the 430 G3 does not. Also **after** the release: on the running
+  version no device is ready any more after this change, with this version nothing
+  changes for finished devices. Tried on the copy, through the admin page.
 - **Which workflows wait.** Windows waits for Laptop wipen, Standard Diagnostics for
   Windows, Cleaning for Standard Diagnostics and Shipping Laptop for Pre-Sale Check.
   Pre-Sale Check waits for nothing, so it can be started while a check for a swapped
@@ -357,12 +359,13 @@ a real workflow on the phone, and look at the device list: finished devices show
 device whose battery or storage was swapped after its workflows were finished: they
 are still finished, and the Post-Swap Component Check stands below them.
 
-When all of that is right, change the two settings in Admin: under Workflow Items, add
-both keyboards to the component definitions of the step Toetsenbord; under Workflow
-Profiles, add Cleaning to the dependencies of Pre-Sale Check. See
+When all of that is right, change three settings in Admin. Under Workflow Items: add
+both keyboards to the component definitions of the step Toetsenbord, and give the step
+Programeerbare toets the attribute `Programmeerbare toets` instead of its component.
+Under Workflow Profiles: add Cleaning to the dependencies of Pre-Sale Check. See
 [What production's data shows](#what-productions-data-shows-2026-12-30). After a rollback
-the first one makes every finished device count as changed; taking the links away
-again brings them back (tried on the copy).
+the first two make every finished device count as changed, so undo them then. For the
+keyboards that was tried on the copy: it brings everything back.
 
 Rollback: keep the database, select the previous app and web digests, start
 them with the previous Compose files, stop `device-label-ocr`, recreate `web`
