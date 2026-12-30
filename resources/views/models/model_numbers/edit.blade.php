@@ -103,5 +103,6 @@
 
 @section('moar_scripts')
     @parent
+    @include('partials.bootstrap-table', ['simple_view' => true])
     @include('models.model_numbers.partials.case-override-script')
 @endsection

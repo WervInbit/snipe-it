@@ -824,6 +824,13 @@
         <div class="box box-default">
             <div class="box-header with-border">
                 <h3 class="box-title">{{ trans('general.file_uploads') }}</h3>
+                @can('createFiles', $component)
+                    <div class="box-tools pull-right">
+                        <a href="#" data-toggle="modal" data-target="#uploadFileModal" class="btn btn-default btn-sm">
+                            <x-icon type="paperclip" /> {{ trans('button.upload') }}
+                        </a>
+                    </div>
+                @endcan
             </div>
             <div class="box-body">
                 <p class="text-muted">{{ __('Upload photos or files for this component here.') }}</p>
@@ -887,57 +894,33 @@
                             <td>{{ $event->performedBy?->present()->fullName() ?? trans('general.system') }}</td>
                             <td>
                                 @php
+                                    $assetLink = fn ($asset) => auth()->user()?->can('view', $asset) ? route('hardware.show', $asset) : null;
+                                    $task = $event->relatedWorkOrderTask;
                                     $details = collect([
-                                        $event->fromAsset ? 'From asset: '.$event->fromAsset->present()->name() : null,
-                                        $event->toAsset ? 'To asset: '.$event->toAsset->present()->name() : null,
-                                        $event->fromStorageLocation ? 'From location: '.$event->fromStorageLocation->name : null,
-                                        $event->toStorageLocation ? 'To location: '.$event->toStorageLocation->name : null,
-                                        $event->heldBy ? 'Held by: '.$event->heldBy->present()->fullName() : null,
-                                        $event->relatedWorkOrder ? 'Work order: '.$event->relatedWorkOrder->work_order_number : null,
-                                        $event->relatedWorkOrderTask ? 'Task: '.$event->relatedWorkOrderTask->title : null,
-                                        $event->isAutoAgedVerificationEscalation() ? 'Triggered automatically by tray aging.' : null,
-                                        $event->note,
-                                        $event->repeatNote('Y-m-d H:i'),
+                                        $event->fromAsset ? [__('From asset: :name', ['name' => $event->fromAsset->present()->name()]), $assetLink($event->fromAsset)] : null,
+                                        $event->toAsset ? [__('To asset: :name', ['name' => $event->toAsset->present()->name()]), $assetLink($event->toAsset)] : null,
+                                        $event->fromStorageLocation ? [__('From location: :name', ['name' => $event->fromStorageLocation->name]), null] : null,
+                                        $event->toStorageLocation ? [__('To location: :name', ['name' => $event->toStorageLocation->name]), null] : null,
+                                        $event->heldBy ? [__('Held by: :name', ['name' => $event->heldBy->present()->fullName()]), null] : null,
+                                        $event->relatedWorkOrder ? [__('Work order: :name', ['name' => $event->relatedWorkOrder->work_order_number]), route('work-orders.show', $event->relatedWorkOrder)] : null,
+                                        $task ? [__('Task: :name', ['name' => $task->title]), $task->workOrder ? route('work-orders.show', $task->workOrder).'#task-'.$task->id : null] : null,
+                                        $event->isAutoAgedVerificationEscalation() ? [__('Triggered automatically by tray aging.'), null] : null,
+                                        $event->note ? [$event->note, null] : null,
+                                        $event->repeats ? [$event->repeatNote('Y-m-d H:i'), null] : null,
                                     ])->filter()->values();
                                 @endphp
-                                @if($details->isEmpty())
-                                <span class="text-muted">{{ trans('general.na') }}</span>
-                                @else
-                                @php
-                                    $taskWorkOrder = $event->relatedWorkOrderTask?->workOrder;
-                                @endphp
-                                @if($event->relatedWorkOrder || $event->relatedWorkOrderTask)
-                                    @foreach($details as $detail)
-                                        @if(\Illuminate\Support\Str::startsWith($detail, 'From asset:') && $event->fromAsset && auth()->user()?->can('view', $event->fromAsset))
-                                        <a href="{{ route('hardware.show', $event->fromAsset) }}">{{ $detail }}</a>
-                                        @elseif(\Illuminate\Support\Str::startsWith($detail, 'To asset:') && $event->toAsset && auth()->user()?->can('view', $event->toAsset))
-                                        <a href="{{ route('hardware.show', $event->toAsset) }}">{{ $detail }}</a>
-                                        @elseif(\Illuminate\Support\Str::startsWith($detail, 'Work order:') && $event->relatedWorkOrder)
-                                        <a href="{{ route('work-orders.show', $event->relatedWorkOrder) }}">{{ $detail }}</a>
-                                        @elseif(\Illuminate\Support\Str::startsWith($detail, 'Task:') && $taskWorkOrder && $event->relatedWorkOrderTask)
-                                        <a href="{{ route('work-orders.show', $taskWorkOrder) }}#task-{{ $event->relatedWorkOrderTask->id }}">{{ $detail }}</a>
-                                        @else
+                                @forelse($details as [$detail, $detailUrl])
+                                    @if($detailUrl)
+                                        <a href="{{ $detailUrl }}">{{ $detail }}</a>
+                                    @else
                                         {{ $detail }}
-                                        @endif
-                                        @if(!$loop->last)
+                                    @endif
+                                    @if(!$loop->last)
                                         <span> | </span>
-                                        @endif
-                                    @endforeach
-                                @else
-                                    @foreach($details as $detail)
-                                        @if(\Illuminate\Support\Str::startsWith($detail, 'From asset:') && $event->fromAsset && auth()->user()?->can('view', $event->fromAsset))
-                                        <a href="{{ route('hardware.show', $event->fromAsset) }}">{{ $detail }}</a>
-                                        @elseif(\Illuminate\Support\Str::startsWith($detail, 'To asset:') && $event->toAsset && auth()->user()?->can('view', $event->toAsset))
-                                        <a href="{{ route('hardware.show', $event->toAsset) }}">{{ $detail }}</a>
-                                        @else
-                                        {{ $detail }}
-                                        @endif
-                                        @if(!$loop->last)
-                                        <span> | </span>
-                                        @endif
-                                    @endforeach
-                                @endif
-                                @endif
+                                    @endif
+                                @empty
+                                    <span class="text-muted">{{ trans('general.na') }}</span>
+                                @endforelse
                             </td>
                         </tr>
                     @empty
@@ -951,10 +934,14 @@
         </div>
     </div>
 </div>
+@can('createFiles', $component)
+    @include('modals.upload-file', ['item_type' => 'component-instances', 'item_id' => $component->id])
+@endcan
 @stop
 
 @section('moar_scripts')
     @parent
+    @include('partials.bootstrap-table', ['simple_view' => true])
     <script>
         (function () {
             var select = document.getElementById('component_status_transition');

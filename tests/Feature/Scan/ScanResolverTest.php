@@ -136,8 +136,7 @@ class ScanResolverTest extends TestCase
         foreach ([$outsideAsset->asset_tag, $outsideAsset->serial] as $code) {
             $this->actingAs($user)
                 ->get(route('scan.lookup', ['code' => $code]))
-                ->assertRedirect(route('hardware.index'))
-                ->assertSessionHas('search', $code);
+                ->assertRedirect(route('hardware.index', ['search' => $code]));
         }
     }
 

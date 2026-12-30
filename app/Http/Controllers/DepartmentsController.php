@@ -103,7 +103,7 @@ class DepartmentsController extends Controller
     public function destroy($id) : RedirectResponse
     {
         if (is_null($department = Department::find($id))) {
-            return redirect()->to(route('departments.index'))->with('error', trans('admin/departments/message.not_found'));
+            return redirect()->to(route('departments.index'))->with('error', trans('admin/departments/message.does_not_exist'));
         }
 
         $this->authorize('delete', $department);

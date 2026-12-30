@@ -160,14 +160,36 @@
         object-fit: contain;
     }
 
+    /* On a phone the buttons go below the name, so the name has the whole width. */
     @media (max-width: 767px) {
         .test-run-row__header {
-            align-items: center;
-            flex-wrap: nowrap;
+            flex-wrap: wrap;
+        }
+
+        .test-run-row__summary {
+            flex-basis: 100%;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0.25rem 0.75rem;
+        }
+
+        .test-run-row__primary {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .test-run-row__stats {
+            grid-row: 2;
+            white-space: normal;
+        }
+
+        .test-run-row__chevron {
+            grid-column: 2;
+            grid-row: 1;
         }
 
         .test-run-row__actions {
             flex-wrap: nowrap;
+            margin-left: auto;
         }
     }
 </style>

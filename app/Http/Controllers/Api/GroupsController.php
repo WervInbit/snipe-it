@@ -142,6 +142,6 @@ class GroupsController extends Controller
         $group = Group::findOrFail($id);
         $group->delete();
 
-        return response()->json(Helper::formatStandardApiResponse('success', null, trans('admin/groups/message.delete.success')));
+        return response()->json(Helper::formatStandardApiResponse('success', null, trans('admin/groups/message.success.delete')));
     }
 }

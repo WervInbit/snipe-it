@@ -135,6 +135,17 @@ class ModelNumberManagementTest extends TestCase
             ->assertSeeText('Edit Model Number: BREAD-001');
     }
 
+    public function test_model_number_edit_page_loads_the_file_list(): void
+    {
+        $model = AssetModel::factory()->create();
+        $modelNumber = $model->modelNumbers()->create(['code' => 'FILES-001']);
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('models.numbers.edit', [$model, $modelNumber]))->assertOk()
+            ->assertSee('id="model-numbers-FileUploadsTable"', false)
+            ->assertSee('bootstrap-table.js', false);
+    }
+
     public function test_model_number_spec_edit_page_shows_breadcrumbs(): void
     {
         $user = User::factory()->superuser()->create();

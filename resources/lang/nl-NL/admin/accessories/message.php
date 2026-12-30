@@ -37,7 +37,6 @@ return array(
         'error'   		=> 'Het accessoire is niet ingecheckt. Probeer het opnieuw.',
         'success' 		=> 'Het accessoire is ingecheckt.',
         'user_does_not_exist' => 'Deze gebruiker is ongeldig. Probeer het opnieuw.'
-    )
-
-
+    ),
+    'invalid_category_type' => 'De categorie moet een categorie voor accessoires zijn.',
 );

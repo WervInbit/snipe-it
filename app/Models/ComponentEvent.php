@@ -154,6 +154,6 @@ class ComponentEvent extends SnipeModel
             return __('Auto-Flagged Needs Verification');
         }
 
-        return Str::headline($this->event_type);
+        return __(Str::headline($this->event_type));
     }
 }

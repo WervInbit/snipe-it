@@ -493,5 +493,6 @@ return [
         'security'          => 'wachtwoord, wachtwoorden, vereisten, twee factor, twee-factor, veelgebruikte wachtwoorden, externe login, logout, authenticatie',
         'notifications'     => 'alerts, email, notifications, audit, threshold, email alerts, cc',
     ],
-
+    'qr_text_redundancy' => 'Print de tag ook als tekst bij de QR-code',
+    'qr_formats' => 'Formaten voor QR-labels',
 ];

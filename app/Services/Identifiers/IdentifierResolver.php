@@ -54,8 +54,13 @@ class IdentifierResolver
     {
         $matches = $this->exact($value);
         if ($matches->isEmpty()) {
-            return redirect()->route('hardware.index')->with('search', $value)
-                ->with('warning', trans('identifiers.not_found'));
+            // Part of a number: show the devices and components that contain it.
+            if ($this->suggestions($value, 1, 1)->total() > 0) {
+                return redirect()->route('identifiers.results', ['q' => $value]);
+            }
+
+            return redirect()->route('hardware.index', ['search' => $value])
+                ->with('warning', trans('identifiers.not_found', ['value' => $value]));
         }
         if ($matches->count() > 1) {
             return redirect()->route('identifiers.choose', ['field' => 'any', 'value' => $value]);

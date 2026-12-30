@@ -64,7 +64,7 @@ class StatuslabelsController extends Controller
         $statusLabel = new Statuslabel();
 
         if ($request->missing('statuslabel_types')) {
-            return redirect()->back()->withInput()->withErrors(['statuslabel_types' => trans('validation.statuslabel_type')]);
+            return redirect()->back()->withInput()->withErrors(['statuslabel_types' => trans('validation.custom.statuslabel_type')]);
         }
 
         $request->validate([
@@ -129,7 +129,7 @@ class StatuslabelsController extends Controller
         $this->authorize('update', Statuslabel::class);
 
         if (! $request->filled('statuslabel_types')) {
-            return redirect()->back()->withInput()->withErrors(['statuslabel_types' => trans('validation.statuslabel_type')]);
+            return redirect()->back()->withInput()->withErrors(['statuslabel_types' => trans('validation.custom.statuslabel_type')]);
         }
 
         $request->validate([
@@ -170,7 +170,7 @@ class StatuslabelsController extends Controller
         $this->authorize('delete', Statuslabel::class);
         // Check if the Statuslabel exists
         if (is_null($statuslabel = Statuslabel::find($statuslabelId))) {
-            return redirect()->route('statuslabels.index')->with('error', trans('admin/statuslabels/message.not_found'));
+            return redirect()->route('statuslabels.index')->with('error', trans('admin/statuslabels/message.does_not_exist'));
         }
 
         // Check that there are no assets associated

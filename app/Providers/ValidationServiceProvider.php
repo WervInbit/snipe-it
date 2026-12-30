@@ -40,7 +40,7 @@ class ValidationServiceProvider extends ServiceProvider
 
             $rules = ['alert_email.*'=>'email'];
             $messages = [
-                'alert_email.*' => trans('validation.custom.email_array'),
+                'alert_email.*' => trans('validation.email_array'),
             ];
 
             $validator = Validator::make($email_to_validate, $rules, $messages);

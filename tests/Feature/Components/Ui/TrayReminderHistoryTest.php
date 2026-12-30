@@ -44,14 +44,14 @@ class TrayReminderHistoryTest extends TestCase
         // The status history and the full history each have the line once.
         $this->assertSame(2, substr_count($page, $text));
         $this->assertSame(2, substr_count($page, $text.'2026-06-02 18:00.'));
-        $this->assertSame(1, substr_count($page, 'Auto-Flagged Needs Verification'));
+        $this->assertSame(1, substr_count($page, 'Automatisch gemarkeerd: controle nodig'));
         $this->assertStringContainsString('<td>Systeem</td>', $page);
         $this->assertStringNotContainsString('general.system', $page);
 
         $page = $this->actingAs($this->user)->get(route('hardware.show', $this->asset))->assertOk()->getContent();
         // Once in the table and once in the cards for a phone.
         $this->assertSame(2, substr_count($page, $text));
-        $this->assertSame(2, substr_count($page, 'Auto-Flagged Needs Verification'));
+        $this->assertSame(2, substr_count($page, 'Automatisch gemarkeerd: controle nodig'));
         $this->assertStringNotContainsString('general.system', $page);
 
         $events = $this->actingAsForApi($this->user)->getJson(route('api.components.show', $this->component))->assertOk()->json('events');

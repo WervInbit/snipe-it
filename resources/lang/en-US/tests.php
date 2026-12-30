@@ -64,7 +64,7 @@ return [
     'latest_run_missing_short' => 'No workflow run',
     'latest_run_updating_short' => 'Updating',
     'no_test_run_recorded' => 'No test run recorded.',
-    'missing_workflow_profiles' => 'Missing workflow profile runs: :profiles',
+    'missing_workflow_profiles' => 'These workflows have not passed yet: :profiles',
     'failed_list' => 'Failed: :tests',
     'incomplete_list' => 'Not executed: :tests',
     'status_change_warning' => 'Confirm status change',

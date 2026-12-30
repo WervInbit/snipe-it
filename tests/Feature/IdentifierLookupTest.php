@@ -29,8 +29,41 @@ class IdentifierLookupTest extends TestCase
             ->assertRedirect(route('components.show', $part));
         $this->get(route('scan.lookup', ['code' => 'mix-002']))
             ->assertRedirect(route('components.show', $part));
-        $this->get(route('findbyidentifier/hardware', ['q' => 'MIX-00']))
-            ->assertRedirect(route('hardware.index'))->assertSessionHas('search', 'MIX-00');
+    }
+
+    public function testPartOfANumberListsTheDevicesAndComponentsThatContainIt(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $asset = Asset::factory()->create(['asset_tag' => 'TEST-TAG', 'serial' => 'MIX-001']);
+        $part = ComponentInstance::factory()->create(['serial' => 'MIX-002']);
+        $other = Asset::factory()->create(['asset_tag' => 'ELSEWHERE', 'serial' => 'NOT-THIS-ONE']);
+
+        foreach (['findbyidentifier/hardware' => 'q', 'scan.lookup' => 'code'] as $route => $field) {
+            // Shorter than the four characters that suggestions need.
+            foreach (['MIX-00', 'mix'] as $text) {
+                $this->get(route($route, [$field => $text]))
+                    ->assertRedirect(route('identifiers.results', ['q' => $text]));
+                $this->get(route('identifiers.results', ['q' => $text]))->assertOk()
+                    ->assertSee(route('hardware.show', $asset), false)
+                    ->assertSee(route('components.show', $part), false)
+                    ->assertDontSee(route('hardware.show', $other).'"', false);
+            }
+        }
+    }
+
+    public function testANumberThatNobodyHasSearchesTheListInsteadOfShowingEverything(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        Asset::factory()->create(['asset_tag' => 'TEST-TAG']);
+        $list = route('hardware.index', ['search' => 'NO<b>BODY']);
+
+        $this->get(route('findbyidentifier/hardware', ['q' => 'NO<b>BODY']))->assertRedirect($list)
+            ->assertSessionHas('warning', trans('identifiers.not_found', ['value' => 'NO<b>BODY']));
+        $this->get($list)->assertOk()->assertDontSee('NO<b>BODY', false)
+            ->assertSee(e(trans('identifiers.not_found', ['value' => 'NO<b>BODY'])), false)
+            ->assertSee('data-search-text="NO&lt;b&gt;BODY"', false);
+        $this->get(route('findbytag/hardware', ['any' => 'NOBODY']))
+            ->assertRedirect(route('hardware.index', ['search' => 'NOBODY']));
     }
 
     public function testTagAndSerialCollisionRequiresExplicitVisibleChoiceWithoutChangingQr(): void

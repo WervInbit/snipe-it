@@ -150,7 +150,7 @@
                                         <label for="label2_asset_logo">{{ trans('admin/settings/general.label2_asset_logo') }}</label>
                                     </label>
                                     <p class="help-block">
-                                        {!! trans('admin/settings/general.label2_asset_logo_help', ['setting_name' => trans('admin/settings/general.brand').' &gt; '.trans('admin/settings/general.label_logo')]) !!}
+                                        {!! trans('admin/settings/general.label2_asset_logo_help', ['setting_name' => trans('admin/settings/general.brand').' &gt; '.trans('admin/settings/general.logo_labels.label_logo')]) !!}
                                     </p>
 
                                 </div>

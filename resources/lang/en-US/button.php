@@ -5,6 +5,7 @@ return [
     'add'    	                => 'Add New',
     'cancel'                    => 'Cancel',
     'checkin_and_delete'  	    => 'Checkin All / Delete User',
+    'create'                    => 'Create',
     'delete'  	                => 'Delete',
     'edit'    	                => 'Edit',
     'clone'    	                => 'Clone',
@@ -31,5 +32,6 @@ return [
         'create'    => 'Create New :item_type',
         'checkout'  => 'Checkout :item_type',
         'checkin'   => 'Checkin :item_type',
-    ]
+    ],
+    'save' => 'Save',
 ];

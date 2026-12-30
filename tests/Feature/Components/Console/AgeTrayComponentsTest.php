@@ -15,7 +15,7 @@ class AgeTrayComponentsTest extends TestCase
 
     public function testTrayAgingOnlyEscalatesStaleComponentsAndMarksHistoryAsAutomatic(): void
     {
-        $user = User::factory()->superuser()->create();
+        $user = User::factory()->superuser()->create(['locale' => 'en-US']);
         $staleComponent = ComponentInstance::factory()->inTray($user)->create([
             'transfer_started_at' => now()->subHours(30),
         ]);

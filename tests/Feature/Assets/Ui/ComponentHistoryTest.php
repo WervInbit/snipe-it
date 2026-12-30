@@ -38,7 +38,7 @@ class ComponentHistoryTest extends TestCase
 
     public function testAssetComponentConditionCanBeUpdatedFromAssetPage(): void
     {
-        $actor = User::factory()->superuser()->create();
+        $actor = User::factory()->superuser()->create(['locale' => 'en-US']);
         $asset = Asset::factory()->create();
         $component = ComponentInstance::factory()->installed($asset->id)->create([
             'display_name' => 'USB-C Port Board',
@@ -134,7 +134,7 @@ class ComponentHistoryTest extends TestCase
 
     public function testAssetHistoryShowsInstalledRemovedAndPostRemovalEventsForDeletedComponents(): void
     {
-        $actor = User::factory()->superuser()->create();
+        $actor = User::factory()->superuser()->create(['locale' => 'en-US']);
         $asset = Asset::factory()->create();
         $stock = ComponentStorageLocation::factory()->stock()->create();
 
@@ -312,7 +312,7 @@ class ComponentHistoryTest extends TestCase
 
     public function testAssetComponentsTabRendersHierarchyExpectedChildrenRemovedChildrenAndIssueBadges(): void
     {
-        $actor = User::factory()->superuser()->create();
+        $actor = User::factory()->superuser()->create(['locale' => 'en-US']);
         $model = AssetModel::factory()->create();
         $modelNumber = $model->ensurePrimaryModelNumber();
         $asset = Asset::factory()->for($model, 'model')->create([
