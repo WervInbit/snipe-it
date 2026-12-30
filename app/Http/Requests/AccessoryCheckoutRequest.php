@@ -54,7 +54,9 @@ class AccessoryCheckoutRequest extends ImageUploadRequest
                     'integer',
                 ],
 
+                // Compare with the stock only when the quantity is a whole number.
                 'checkout_qty' => [
+                    'bail',
                     'integer',
                     'lte:number_currently_remaining',
                     'min:1',

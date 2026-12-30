@@ -63,6 +63,20 @@ class AccessoryCheckoutTest extends TestCase implements TestsPermissionsRequirem
             ->json();
     }
 
+    public function testQuantityThatIsNotAWholeNumberIsNotComparedWithTheStock(): void
+    {
+        $response = $this->actingAsForApi(User::factory()->checkoutAccessories()->create())
+            ->postJson(route('api.accessories.checkout', Accessory::factory()->create(['qty' => 1])), [
+                'assigned_user' => User::factory()->create()->id,
+                'checkout_to_type' => 'user',
+                'checkout_qty' => '1.5',
+            ])
+            ->assertOk()
+            ->assertStatusMessageIs('error');
+
+        $this->assertCount(1, $response->json('messages.checkout_qty'));
+    }
+
     public function testAccessoryCanBeCheckedOutWithoutQty()
     {
         $accessory = Accessory::factory()->create();
