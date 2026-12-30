@@ -18,6 +18,24 @@ The tray reminder flags a component once. Not deployed yet.
 - Lines that the system wrote say "System" instead of `general.system`.
 - "My tray" and its labels are the same as before.
 
+The label scan reads more serials right and no longer hides a doubtful one. Not deployed
+yet. No migration. See [Device Label OCR](device-label-ocr.md#reviewing-the-suggestions).
+
+- The scan also reads the code on the label: HP's small square code, or the stripes that
+  belong to the serial. That value goes first, says where it comes from and gets no
+  warning.
+- The least certain character decides about the warning, not the average of the line.
+- One or two doubtful characters become a question, "6 of 5?", with both readings, the
+  differing characters marked and that line of the photo upright beside them. Nothing is
+  selected.
+- **Nieuwe foto** opens the camera again, from the bottom of the window and from the
+  message that nothing was recognised.
+- The scan service has one engine instead of two. Photos that come in at the same moment
+  are read one after the other, and the app waits up to 100 seconds for them. The
+  production image allows 20 PHP workers instead of 5, so waiting scans don't hold up the
+  other pages.
+- A new package in the scan image: zxing-cpp 3.2.3, for the codes.
+
 ### 2026-12-29
 
 Post-Swap Component Check. Not deployed yet. What was finished stays finished; a

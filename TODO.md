@@ -4,18 +4,20 @@
 
 Work the owner has accepted. The sections below it are the older backlog.
 
-- [ ] **Closer second look for the serial (accepted 2026-12-26).** When a label
-  scan finds the product code but the serial is missing or doubtful, enlarge the
-  part of the photo around the product code and read it again. Only those scans
-  take longer. On 72 copies of the reference label the product was right on 63;
-  on 18 of those the serial was wrong or missing. Not tried yet. Keep it only if
-  it clearly helps: more serials right and none lost. The test copies have to be
-  remade from the original photo, outside the repository.
-  **Tried on 2026-12-30: it does not help.** On 88 pictures made from eight real
-  labels the serial was never missing when the product code was found. Reading its
-  line twelve more times, in different versions, gave the right serial in most of
-  those readings for only 1 of the 32 that were wrong or doubtful. The owner decides
-  whether this item can go.
+- [x] **Better serials from the label scan (accepted 2026-12-26, changed 2026-12-30).**
+  The first idea was a closer second look at a doubtful serial. It was tried on 88
+  pictures made from eight real labels and does not help: twelve more readings settled
+  only 1 of the 32 serials that were wrong or doubtful. The owner approved these instead,
+  and they are built:
+  - a code on the label goes before the text;
+  - the least certain character decides about the warning;
+  - one or two doubtful characters are asked, "6 of 5?", beside that line of the photo;
+  - a button for a new photo.
+
+  On the same pictures no wrong serial goes without a warning any more (it was 14), and
+  45 are right instead of 34. See
+  [Device Label OCR](docs/device-label-ocr.md#reviewing-the-suggestions). Still to do: try
+  it on a real phone after the deployment.
 
 ### From the whole-project review (accepted 2026-12-26)
 
