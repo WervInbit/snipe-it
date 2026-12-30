@@ -111,6 +111,19 @@
 - Not done: building the scan image with the new package zxing-cpp 3.2.3, a real phone,
   and production. No migration. Nothing was changed on production.
 
+## One Line Per Replaced Component In The Workflow List (2026-12-30)
+
+- On the owner's request the lines below a Post-Swap Component Check are short enough for
+  one line on a phone: "Toetsenbord: vervangen op Wed Jan 06, 2027". The time and the word
+  "Component" are gone; the time is still in the component history and at the old answer.
+  Components that were swapped on the same day share one line.
+- Measured in the page at 360, 375, 390 and 412 pixels wide, with production's date format
+  and the names of all its component steps: only "Programeerbare toets" needs two lines, and
+  at 360 pixels "Hoofdcamera" as well.
+- Played through with three swaps at once and three times two swaps, with and without
+  finishing the check in between. The outcome is in
+  `docs/plans/part-swap-follow-up-check-2026-12-26.md`.
+
 ## Two Choices About Swapped Components Settled (2026-12-30)
 
 - The owner answered the two open questions in

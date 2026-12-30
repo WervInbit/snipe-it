@@ -268,25 +268,23 @@ class PostSwapCheckResolver
 
     /**
      * What happened to the device, in a line per open step or in one line when it
-     * is the same for all the steps in the title.
+     * is the same for all the steps in the title, such as swaps on one day.
      *
      * @param Collection<int, array<string, mixed>> $entries
      * @return Collection<int, string>
      */
     private function details(Collection $entries, bool $allAreOpen): Collection
     {
-        $lines = $entries->map(fn (array $entry): array => [
-            'step' => $entry['item']->name,
-            'text' => (new WorkflowChangeText($this->definitions, $entry['definition']))->forCheck(
-                $entry['change'],
-                $entry['item'],
-                $entry['component_missing']
-            ),
-        ]);
+        $lines = $entries->map(function (array $entry): array {
+            $text = new WorkflowChangeText($this->definitions, $entry['definition']);
+            $what = [$entry['change'], $entry['item'], $entry['component_missing']];
 
-        return $allAreOpen && $lines->pluck('text')->unique()->count() === 1
-            ? collect([$lines->first()['text']])
-            : $lines->map(fn (array $line): string => $line['step'] . ': ' . $line['text'])->values();
+            return ['alone' => $text->forCheck(...$what), 'with_step' => $text->forCheckedStep(...$what)];
+        });
+
+        return $allAreOpen && $lines->pluck('alone')->unique()->count() === 1
+            ? collect([$lines->first()['alone']])
+            : $lines->pluck('with_step')->values();
     }
 
     /**

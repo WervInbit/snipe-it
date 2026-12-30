@@ -81,6 +81,15 @@ The owner answered two on 2026-12-30. Both stay as built:
   "Unknown" after its check passes there, as in production. Only a component from a
   swap becomes "Good".
 
+Also on 2026-12-30 the owner asked what the list does after several swaps, and to keep
+every replacement on one line:
+
+- There is never more than one open check. What is swapped while it is open joins it, and
+  what already passed stays passed. A check that passed stays in the list, at the point
+  where the device was then, and the next swap gets its own.
+- Below the name stands only the date. Swaps on one day share one line; otherwise every
+  component has a line that fits on a phone. The time is in the component history.
+
 The others, not confirmed one by one:
 
 - A workflow is done from the first time all its required steps passed. Correcting

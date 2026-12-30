@@ -45,6 +45,20 @@ class TranslationKeysTest extends TestCase
         }
     }
 
+    /** Behind the name of a step in the workflow list, with the longest date and a long name. */
+    public function testWhatHappenedToAComponentFitsOnOneLineOfAPhone(): void
+    {
+        foreach (['nl-NL', 'en-US'] as $language) {
+            foreach (['replaced', 'placed', 'removed', 'missing'] as $what) {
+                $key = "tests.component_check_step_{$what}";
+                $line = 'Toetsenbord: '.trans($key, ['date' => 'Wed Dec 30, 2026'], $language);
+
+                $this->assertTrue(Lang::has($key, $language, false), $key);
+                $this->assertLessThanOrEqual(45, mb_strlen($line), $line);
+            }
+        }
+    }
+
     public function testTheDutchWorkflowListHasNoEnglishTexts(): void
     {
         $dutch = json_decode(File::get(lang_path('nl-NL.json')), true, flags: JSON_THROW_ON_ERROR);

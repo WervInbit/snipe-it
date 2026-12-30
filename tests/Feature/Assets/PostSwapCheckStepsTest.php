@@ -114,7 +114,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->placeNew($category);
 
         $this->assertSame(
-            [trans('tests.component_check_placed', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_placed', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $check = $this->startCheck();
@@ -135,13 +135,13 @@ class PostSwapCheckStepsTest extends TestCase
         $this->assertSame('Post-Swap Component Check: Geheugen', $check['title']);
         $this->assertTrue($check['can_be_done']);
         $this->assertSame(
-            [trans('tests.component_check_removed', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_removed', ['date' => $this->movedOn()])],
             $check['details']->all()
         );
 
         $this->placeNew($category);
         $this->assertSame(
-            [trans('tests.component_check_replaced', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_replaced', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->answerStep($this->startCheck(), 'Geheugen', TestResult::STATUS_PASS);
@@ -293,7 +293,7 @@ class PostSwapCheckStepsTest extends TestCase
             $this->forgetWhatAnswersWereAbout();
         }
         $this->takeOriginalOut($this->originals['battery']);
-        $removedAt = $this->movedAt();
+        $removedOn = $this->movedOn();
         $this->assertFalse($this->overview()['open_check']['can_be_done']);
 
         $battery = $this->placeCustom('Accu zonder merk');
@@ -301,7 +301,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->assertSame(['asset_id' => $this->asset->id, 'run_id' => null], session('component_check'));
         // The app can't know what it is, so it says what it does know.
         $this->assertSame(
-            [trans('tests.component_check_maybe_replaced', ['date' => $removedAt, 'names' => 'Accu zonder merk'])],
+            [trans('tests.component_check_maybe_replaced', ['date' => $removedOn, 'names' => 'Accu zonder merk'])],
             $this->overview()['open_check']['details']->all()
         );
         $this->assertNotReadyFor(['Post-Swap Component Check: Batterij'], ['Pre-Sale Check']);
@@ -338,7 +338,7 @@ class PostSwapCheckStepsTest extends TestCase
 
         $this->assertSame(
             [trans('tests.component_check_maybe_replaced', [
-                'date' => $this->movedAt(),
+                'date' => $this->movedOn(),
                 'names' => 'Accu zonder merk',
             ])],
             $this->overview()['open_check']['details']->all()
@@ -381,7 +381,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->placeCustom('Accu zonder merk');
 
         $this->assertSame(
-            [trans('tests.component_check_placed', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_placed', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->answerStep($this->startCheck(), 'Batterij', TestResult::STATUS_PASS);
@@ -417,7 +417,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->takeOriginalOut($this->originals['display']);
 
         $this->assertSame(
-            [trans('tests.component_check_missing', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_missing', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
     }
@@ -482,7 +482,6 @@ class PostSwapCheckStepsTest extends TestCase
         $this->finishUpTo('cleaning');
         $this->takeOriginalOut($this->originals['battery']);
         $this->takeOriginalOut($this->originals['display']);
-        $removedAt = $this->movedAt();
         $battery = $this->placeCustom('Accu zonder merk');
         $check = $this->startCheck();
         $this->answerStep($check, 'Batterij', TestResult::STATUS_PASS);
@@ -490,10 +489,7 @@ class PostSwapCheckStepsTest extends TestCase
         $display = $this->placeCustom('Scherm zonder merk');
 
         $this->assertSame(
-            ['Scherm: '.trans('tests.component_check_maybe_replaced', [
-                'date' => $removedAt,
-                'names' => 'Scherm zonder merk',
-            ])],
+            ['Scherm: '.trans('tests.component_check_step_maybe_replaced', ['names' => 'Scherm zonder merk'])],
             $this->overview()['open_check']['details']->all()
         );
         $this->answerStep($check, 'Scherm', TestResult::STATUS_PASS);
@@ -535,16 +531,16 @@ class PostSwapCheckStepsTest extends TestCase
         $this->finishUpTo('cleaning');
 
         $this->takeOriginalOut($this->originals['keys']);
-        $removedAt = $this->movedAt();
+        $removedOn = $this->movedOn();
         $this->assertSame(
-            [trans('tests.component_check_missing', ['date' => $removedAt])],
+            [trans('tests.component_check_missing', ['date' => $removedOn])],
             $this->overview()['open_check']['details']->all()
         );
 
         $keys = $this->placeCustom('Toetsenbord zonder merk');
         $this->assertSame(
             [trans('tests.component_check_maybe_replaced', [
-                'date' => $removedAt,
+                'date' => $removedOn,
                 'names' => 'Toetsenbord zonder merk',
             ])],
             $this->overview()['open_check']['details']->all()
@@ -587,7 +583,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->place($battery);
 
         $this->assertSame(
-            [trans('tests.component_check_replaced', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_replaced', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->openList($check)->assertOk();
@@ -672,7 +668,7 @@ class PostSwapCheckStepsTest extends TestCase
     {
         $this->finishUpTo('cleaning');
         $this->takeOriginalOut($this->originals['battery']);
-        $missing = trans('tests.component_check_missing', ['date' => $this->movedAt()]);
+        $missing = trans('tests.component_check_missing', ['date' => $this->movedOn()]);
 
         $this->placeNew(Category::factory()->forComponents()->create(['name' => 'Modem']));
 
@@ -693,7 +689,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->takeOut($modem);
 
         $this->assertSame(
-            [trans('tests.component_check_missing', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_missing', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->assertNotReadyFor([
@@ -724,7 +720,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->takeOut($second);
 
         $this->assertSame(
-            [trans('tests.component_check_missing', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_missing', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->assertNotReadyFor([
@@ -765,7 +761,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->takeOut($battery);
         $this->assertFalse($this->overview()['open_check']['can_be_done']);
         $this->assertSame(
-            [trans('tests.component_check_missing', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_missing', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
 
@@ -806,7 +802,7 @@ class PostSwapCheckStepsTest extends TestCase
         $this->takeOut(ComponentInstance::query()->where('parent_component_instance_id', $board->id)->sole());
 
         $this->assertSame(
-            [trans('tests.component_check_missing', ['date' => $this->movedAt()])],
+            [trans('tests.component_check_missing', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->assertNotReadyFor([

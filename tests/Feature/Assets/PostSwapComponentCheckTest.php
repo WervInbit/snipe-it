@@ -323,7 +323,11 @@ class PostSwapComponentCheckTest extends TestCase
             'Post-Swap Component Check: Batterij, Scherm: not_started',
             $this->listOnScreen()[4]
         );
-        $this->assertCount(2, $this->overview()['open_check']['details']);
+        // Both on one day: the title names them, so one line says it.
+        $this->assertSame(
+            [trans('tests.component_check_replaced', ['date' => $this->movedOn()])],
+            $this->overview()['open_check']['details']->all()
+        );
 
         $check = $this->startCheck();
         $this->assertSame(['Batterij', 'Scherm'], $this->linesIn($check));
@@ -333,7 +337,7 @@ class PostSwapComponentCheckTest extends TestCase
             $this->listOnScreen()[4]
         );
         $this->assertSame(
-            ['Scherm: ' . trans('tests.component_check_replaced', ['date' => $this->movedAt()])],
+            ['Scherm: ' . trans('tests.component_check_step_replaced', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->assertNotReadyFor(['Post-Swap Component Check: Scherm'], ['Pre-Sale Check']);
@@ -343,6 +347,30 @@ class PostSwapComponentCheckTest extends TestCase
             $this->listOnScreen()[4]
         );
         $this->assertSame(1, TestRun::query()->componentChecks()->count());
+    }
+
+    public function test_swaps_on_different_days_have_a_short_line_each(): void
+    {
+        $this->finishUpTo('cleaning');
+        $this->swapOriginal('battery');
+        $firstDay = $this->movedOn();
+        $this->travel(1)->days();
+        $this->takeOriginalOut($this->originals['display']);
+        $secondDay = $this->movedOn();
+        $battery = 'Batterij: ' . trans('tests.component_check_step_replaced', ['date' => $firstDay]);
+
+        $this->assertNotSame($firstDay, $secondDay);
+        $this->assertSame(
+            [$battery, 'Scherm: ' . trans('tests.component_check_step_missing', ['date' => $secondDay])],
+            $this->overview()['open_check']['details']->all()
+        );
+
+        $this->placeNew($this->categories['display']);
+
+        $this->assertSame(
+            [$battery, 'Scherm: ' . trans('tests.component_check_step_replaced', ['date' => $secondDay])],
+            $this->overview()['open_check']['details']->all()
+        );
     }
 
     public function test_a_second_swap_while_the_check_is_under_way_joins_it(): void
@@ -372,7 +400,7 @@ class PostSwapComponentCheckTest extends TestCase
             'Pre-Sale Check: not_started, waits for Post-Swap Component Check: Batterij',
             'Shipping Laptop: not_started, waits for Pre-Sale Check',
         ], $this->listOnScreen());
-        $missing = trans('tests.component_check_missing', ['date' => $this->movedAt()]);
+        $missing = trans('tests.component_check_missing', ['date' => $this->movedOn()]);
         $this->assertSame([$missing], $this->overview()['open_check']['details']->all());
         $this->assertNotReadyFor(
             [trans('tests.component_missing_label', ['check' => 'Post-Swap Component Check: Batterij'])],
@@ -538,7 +566,7 @@ class PostSwapComponentCheckTest extends TestCase
         $this->assertSame('Post-Swap Component Check: Opslag', $check['title']);
         $this->assertCount(1, $check['details']);
         $this->assertStringContainsString(
-            trans('tests.component_check_placed', ['date' => $this->movedAt()]),
+            trans('tests.component_check_placed', ['date' => $this->movedOn()]),
             $check['details']->first()
         );
     }

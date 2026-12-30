@@ -193,7 +193,7 @@ class PostSwapCheckScreensTest extends TestCase
         $this->finishUpTo('cleaning');
         $this->swapOriginal('battery');
         $order = ['Cleaning', 'Post-Swap Component Check: Batterij', 'Pre-Sale Check'];
-        $details = trans('tests.component_check_replaced', ['date' => $this->movedAt()]);
+        $details = trans('tests.component_check_replaced', ['date' => $this->movedOn()]);
 
         foreach ([$this->refurbisher, $this->supervisor] as $user) {
             $this->devicePage($user)
@@ -309,8 +309,10 @@ class PostSwapCheckScreensTest extends TestCase
         $runs = $this->finishUpTo('cleaning');
         $second = $this->swapOriginal('battery');
         $firstSwap = $this->movedAt();
+        $firstDay = $this->movedOn();
         $check = $this->startCheck();
         $this->answerStep($check, 'Batterij', TestResult::STATUS_FAIL);
+        $this->travel(1)->days();
         $this->takeOut($second);
         $this->placeNew($this->categories['battery']);
         $secondSwap = $this->movedAt();
@@ -322,7 +324,8 @@ class PostSwapCheckScreensTest extends TestCase
             ->assertDontSee(trans('tests.line_component_replaced', ['date' => $secondSwap]));
         $this->openList($check)
             ->assertOk()
-            ->assertSee(trans('tests.component_check_replaced', ['date' => $secondSwap]))
+            ->assertSee(trans('tests.component_check_replaced', ['date' => $this->movedOn()]))
+            ->assertDontSee(trans('tests.component_check_replaced', ['date' => $firstDay]))
             ->assertSee(trans('tests.line_component_replaced', ['date' => $secondSwap]))
             ->assertDontSee(trans('tests.line_component_replaced', ['date' => $firstSwap]));
     }
@@ -331,13 +334,14 @@ class PostSwapCheckScreensTest extends TestCase
     {
         $runs = $this->finishUpTo('cleaning');
         $this->placeNew($this->categories['battery']);
-        $placed = $this->movedAt();
+        $placedOn = $this->movedOn();
+        $this->travel(1)->days();
         $this->takeOriginalOut($this->originals['battery']);
         $leftAt = $this->movedAt();
 
-        $this->assertNotSame($placed, $leftAt);
+        $this->assertNotSame($placedOn, $this->movedOn());
         $this->assertSame(
-            [trans('tests.component_check_replaced', ['date' => $leftAt])],
+            [trans('tests.component_check_replaced', ['date' => $this->movedOn()])],
             $this->overview()['open_check']['details']->all()
         );
         $this->openList($runs['diagnostics'])

@@ -282,13 +282,21 @@ trait PlaysWorkflowsInARow
     /**
      * When the last component was placed or taken out.
      */
-    protected function movedAt(): string
+    protected function movedAt(string $type = 'datetime'): string
     {
         $event = ComponentEvent::query()
             ->whereIn('event_type', ['installed', 'removed_to_tray', 'extracted', 'created'])
             ->latest('id')
             ->firstOrFail();
 
-        return (string) Helper::getFormattedDateObject($event->created_at, 'datetime', false);
+        return (string) Helper::getFormattedDateObject($event->created_at, $type, false);
+    }
+
+    /**
+     * The day of that, as it stands below the name of a check.
+     */
+    protected function movedOn(): string
+    {
+        return $this->movedAt('date');
     }
 }

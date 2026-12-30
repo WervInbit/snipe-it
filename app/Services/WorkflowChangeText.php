@@ -7,7 +7,7 @@ use App\Models\TestType;
 use Carbon\CarbonInterface;
 
 /**
- * Says in one sentence what happened to a device after a check was answered.
+ * Says briefly what happened to a device after a check was answered.
  */
 class WorkflowChangeText
 {
@@ -24,34 +24,55 @@ class WorkflowChangeText
     }
 
     /**
-     * Why a step has to be checked again.
+     * Why a step has to be checked again. The day is enough here: the time is in
+     * the history of the components.
      */
     public function forCheck(WorkflowCheckChange $change, TestType $item, bool $componentIsMissing): string
     {
+        return $this->reason('component_check', ' ', $change, $item, $componentIsMissing);
+    }
+
+    /**
+     * The same behind the name of the step, in so few words that it fits on one
+     * line of a phone.
+     */
+    public function forCheckedStep(WorkflowCheckChange $change, TestType $item, bool $componentIsMissing): string
+    {
+        return $item->name . ': '
+            . $this->reason('component_check_step', ', ', $change, $item, $componentIsMissing);
+    }
+
+    private function reason(
+        string $texts,
+        string $separator,
+        WorkflowCheckChange $change,
+        TestType $item,
+        bool $componentIsMissing
+    ): string {
         if ($change->isValueChange()) {
-            return trans('tests.component_check_value', $this->values($change, $item));
+            return trans("tests.{$texts}_value", $this->values($change, $item));
         }
 
         $placedAt = $this->validity->placedAt($change->componentIds);
         $removedAt = $this->validity->removedAt($change->componentIds);
         $unlinked = $this->validity->namesOfUnlinked($item, $change->componentIds);
         $text = match (true) {
-            $componentIsMissing => trans('tests.component_check_missing', [
-                'date' => $this->date($this->validity->missingSince($change->componentIds, $item)),
+            $componentIsMissing => trans("tests.{$texts}_missing", [
+                'date' => $this->date($this->validity->missingSince($change->componentIds, $item), 'date'),
             ]),
-            $unlinked !== [] && $removedAt !== null => trans('tests.component_check_maybe_replaced', [
-                'date' => $this->date($removedAt),
+            $unlinked !== [] && $removedAt !== null => trans("tests.{$texts}_maybe_replaced", [
+                'date' => $this->date($removedAt, 'date'),
                 'names' => implode(', ', $unlinked),
             ]),
-            $placedAt && $removedAt => trans('tests.component_check_replaced', [
-                'date' => $this->date($placedAt->max($removedAt)),
+            $placedAt && $removedAt => trans("tests.{$texts}_replaced", [
+                'date' => $this->date($placedAt->max($removedAt), 'date'),
             ]),
-            $placedAt !== null => trans('tests.component_check_placed', ['date' => $this->date($placedAt)]),
-            default => trans('tests.component_check_removed', ['date' => $this->date($removedAt)]),
+            $placedAt !== null => trans("tests.{$texts}_placed", ['date' => $this->date($placedAt, 'date')]),
+            default => trans("tests.{$texts}_removed", ['date' => $this->date($removedAt, 'date')]),
         };
 
         return $change->before !== null && !$componentIsMissing
-            ? $text . ' ' . trans('tests.component_check_value', $this->values($change, $item))
+            ? $text . $separator . trans("tests.{$texts}_value", $this->values($change, $item))
             : $text;
     }
 
@@ -92,8 +113,8 @@ class WorkflowChangeText
         return ['before' => $format($change->before), 'after' => $format($change->after)];
     }
 
-    private function date(?CarbonInterface $date): string
+    private function date(?CarbonInterface $date, string $type = 'datetime'): string
     {
-        return (string) ($date ? Helper::getFormattedDateObject($date, 'datetime', false) : trans('general.unknown'));
+        return (string) ($date ? Helper::getFormattedDateObject($date, $type, false) : trans('general.unknown'));
     }
 }
